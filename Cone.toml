@@ -1,0 +1,38 @@
+schema = 1
+
+[workspace]
+members = [
+    "src/scoop.asyncio",
+    "src/scoop.audio",
+    "src/scoop.charset",
+    "src/scoop.cli",
+    "src/scoop.compression",
+    "src/scoop.concurrent",
+    "src/scoop.crypto",
+    "src/scoop.http",
+    "src/scoop.http.asyncio",
+    "src/scoop.http.client",
+    "src/scoop.http.server",
+    "src/scoop.idna",
+    "src/scoop.json",
+    "src/scoop.log",
+    "src/scoop.log.console",
+    "src/scoop.markdown",
+    "src/scoop.math",
+    "src/scoop.os.ios",
+    "src/scoop.os.linux",
+    "src/scoop.os.macos",
+    "src/scoop.os.nix",
+    "src/scoop.os.windows",
+    "src/scoop.readline",
+    "src/scoop.regex",
+    "src/scoop.terminal",
+    "src/scoop.terminal.asyncio",
+    "src/scoop.text.backend",
+    "src/scoop.tls",
+    "src/scoop.tls.asyncio",
+    "src/scoop.url",
+]
+
+[registry]
+default = "https://registry.scoop-lang.org/"

@@ -1,0 +1,6 @@
+package scoop.charset
+
+import scoop.text.backend.normalizeNfc as normalizeUnicodeNfc
+
+/** Returns complete text in Unicode canonical composition form NFC. */
+public fun normalizeNfc(text: String): String = normalizeUnicodeNfc(text)

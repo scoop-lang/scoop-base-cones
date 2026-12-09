@@ -1,0 +1,8 @@
+vendor/text_backend/unicode/SpecialCasing.txt whitespace=-blank-at-eof
+src/scoop.charset/src/data/**/*.bin binary
+src/scoop.idna/src/data/*.bin binary
+src/scoop.charset/tests/data/GraphemeBreakTest.txt whitespace=-blank-at-eol
+src/scoop.charset/tests/data/WordBreakTest.txt whitespace=-blank-at-eol
+vendor/text_backend/idna/IdnaMappingTable.txt whitespace=-blank-at-eof
+vendor/text_backend/idna/IdnaTestV2.txt whitespace=-blank-at-eol
+vendor/miniaudio/miniaudio.h whitespace=-blank-at-eol
