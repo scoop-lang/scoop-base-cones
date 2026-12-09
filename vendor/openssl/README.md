@@ -8,7 +8,7 @@ Source: https://github.com/openssl/openssl/releases/tag/openssl-3.5.9
 License: Apache-2.0. Upstream maintenance policy:
 https://openssl-library.org/policies/releasestrat/
 
-Run `python3 scripts/build_openssl.py --target <triple>` from the repository.
+Run `python3 scripts/build_openssl.py --target <triple>` from the Scoop toolchain checkout.
 The script invokes upstream Configure and make outside the repository, retaining
 the extracted sources. It builds the default provider with normal assembly and
 thread support, PIC on POSIX, and static libraries. Dynamic modules, DSO loading, engines,

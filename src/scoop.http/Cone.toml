@@ -34,3 +34,7 @@ path = "native/psl.c"
 [[publish.files]]
 from = "../../vendor/publicsuffix"
 to = "vendor/publicsuffix"
+
+[[publish.files]]
+from = "../../vendor/http-tables/LICENSE"
+to = "licenses/http-tables/LICENSE"

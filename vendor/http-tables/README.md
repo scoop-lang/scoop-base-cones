@@ -9,4 +9,4 @@ Appendix B 的 256 个字节符号；`huffman_dfa.bin` 为同一字母表生成�
 不下载输入、不生成 C 后端。正常库编译直接消费已提交的 Scoop 数据，不执行生成器，
 不链接 nghttp2。参考字母表的 MIT 许可在本目录 `LICENSE`，随既有发行许可流程携带。
 
-再生成后执行 `scoop fmt sysroot/src/scoop.http/src/backend/hpack/huffman_codes.scoop sysroot/src/scoop.http/src/backend/hpack/huffman_dfa.scoop`，再运行 HTTP Cone 中的 RFC 向量与错误码测试。
+再生成后执行 `scoop fmt src/scoop.http/src/backend/hpack/huffman_codes.scoop src/scoop.http/src/backend/hpack/huffman_dfa.scoop`，再运行 HTTP Cone 中的 RFC 向量与错误码测试。

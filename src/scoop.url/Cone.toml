@@ -12,3 +12,11 @@ kind = "library"
 "scoop:scoop.json" = "0.1.0"
 "scoop:scoop.platform" = "0.1.0"
 "scoop:scoop.test" = "0.1.0"
+
+[[publish.files]]
+from = "../../vendor/uriparser/COPYING.BSD-3-Clause"
+to = "licenses/uriparser/COPYING.BSD-3-Clause"
+
+[[publish.files]]
+from = "../../vendor/uriparser/AUTHORS"
+to = "licenses/uriparser/AUTHORS"
