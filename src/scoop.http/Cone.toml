@@ -13,9 +13,9 @@ kind = "library"
 "scoop:scoop.url" = "0.1.0"
 "scoop:scoop.charset" = "0.1.0"
 "scoop:scoop.crypto" = "0.1.0"
+"scoop:scoop.compression" = "0.1.0"
 
 [test-dependencies]
-"scoop:scoop.compression" = "0.1.0"
 "scoop:scoop.test" = "0.1.0"
 
 [native]
