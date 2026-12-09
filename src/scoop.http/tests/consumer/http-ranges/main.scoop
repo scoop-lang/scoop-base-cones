@@ -1,4 +1,4 @@
-package scoop.compression.tests.consumer.http_ranges
+package scoop.http.tests.consumer.http_ranges
 
 import scoop.test.*
 import scoop.http.*
