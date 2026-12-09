@@ -52,7 +52,7 @@ HTTP/2 允许短写和流控等待，应用实际读取或丢弃 DATA 后归还�
 ## 示例与参考
 
 - [HTTP/1 与 SSE 示例](examples/README.md)
-- [HTTP 规范](../../../docs/specs/SCOOP-HTTP-SPEC.md)
-- [EventStream 规范](../../../docs/specs/SCOOP-HTTP-EVENTSTREAM-SPEC.md)
-- [NDJSON 规范](../../../docs/specs/SCOOP-HTTP-NDJSON-SPEC.md)
+- [HTTP 规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-HTTP-SPEC.md)
+- [EventStream 规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-HTTP-EVENTSTREAM-SPEC.md)
+- [NDJSON 规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-HTTP-NDJSON-SPEC.md)
 - [异步协议传输](../scoop.http.asyncio/README.md)

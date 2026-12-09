@@ -1,6 +1,6 @@
 # scoop.cli 示例
 
-先完成[运行准备](../../../README.md#运行准备)，以下命令在本目录执行。
+先完成[运行准备](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/README.md#运行准备)，以下命令在本目录执行。
 
 | 文件 | 内容 |
 | --- | --- |
@@ -16,6 +16,6 @@ scoop run --release repeated_options.scoop
 
 示例的 Options.Companion 通过 `@GenerateWith("scoop.cli", ["CliArguments<Options>"])` 生成布局和绑定，参数解析错误使用 `CliParseException`。
 
-问候程序的参数、帮助和错误退出见 `scoop example cli/options`（[正文](../../../share/scoop/examples/topics/cli/options.md)）。
+问候程序的参数、帮助和错误退出见 `scoop example cli/options`（[正文](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/share/scoop/examples/topics/cli/options.md)）。
 
 重复选项示例只打印解析结果，不访问指定目录或写文件；不传参时输出 `mode=Fast` 和 `output=stdout`。

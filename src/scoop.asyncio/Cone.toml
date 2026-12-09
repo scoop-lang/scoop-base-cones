@@ -456,3 +456,7 @@ when = { os = "hmos" }
 [[test-cones]]
 name = "consumer"
 path = "consumer-tests"
+
+[[publish.files]]
+from = "../../vendor/liburing/2.15"
+to = "vendor/liburing/2.15"

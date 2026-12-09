@@ -3,7 +3,7 @@
 
 #include "system.h"
 
-#include "../../scoop.platform/native/windows_api.h"
+#include <scoop/platform/windows_api.h>
 #include <wincrypt.h>
 
 ScoopTlsStep scoop_tls_windows_verify(ScoopTlsVerification *work,

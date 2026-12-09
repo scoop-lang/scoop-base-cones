@@ -1,7 +1,7 @@
 #ifndef SCOOP_ASYNCIO_FILE_H
 #define SCOOP_ASYNCIO_FILE_H
 
-#include "../../../scoop.platform/native/file_handles.h"
+#include <scoop/platform/file_handles.h>
 #include "platform.h"
 #include "work.h"
 

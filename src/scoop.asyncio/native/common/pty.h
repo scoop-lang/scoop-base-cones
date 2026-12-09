@@ -1,7 +1,7 @@
 #ifndef SCOOP_ASYNCIO_COMMON_PTY_H
 #define SCOOP_ASYNCIO_COMMON_PTY_H
 
-#include "../../../scoop.platform/native/pty.h"
+#include <scoop/platform/pty.h>
 #include "work.h"
 
 ScoopIoStatus scoop_io_pty_associate(ScoopIoLoop *loop, ScoopPlatformPty *pty);

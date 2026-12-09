@@ -1,6 +1,6 @@
 # scoop.http.asyncio 示例
 
-先完成[运行准备](../../../README.md#运行准备)。两个终端都进入本目录，先启动服务端：
+先完成[运行准备](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/README.md#运行准备)。两个终端都进入本目录，先启动服务端：
 
 ```sh
 scoop run --release server.scoop

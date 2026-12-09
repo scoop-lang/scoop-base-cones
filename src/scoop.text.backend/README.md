@@ -30,6 +30,6 @@
 
 ## 示例与参考
 
-- [共享 Unicode 规范](../../../docs/specs/SCOOP-TEXT-BACKEND-SPEC.md)
+- [共享 Unicode 规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-TEXT-BACKEND-SPEC.md)
 - [数据说明](src/data/README.md)
 - [固定 Unicode 输入与许可](../../vendor/text_backend/unicode/README.md)

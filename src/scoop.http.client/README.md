@@ -59,7 +59,7 @@ URL／IDNA 的 profile 和 Unicode 基线由对应库定义，当前 IDNA 为 Un
 ## 示例与参考
 
 - [GET 与类型化 JSON 示例](examples/README.md)
-- [客户端规范](../../../docs/specs/SCOOP-HTTP-CLIENT-SPEC.md)
+- [客户端规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-HTTP-CLIENT-SPEC.md)
 - [URL](../scoop.url/README.md)
 - [IDNA](../scoop.idna/README.md)
 - [压缩](../scoop.compression/README.md)

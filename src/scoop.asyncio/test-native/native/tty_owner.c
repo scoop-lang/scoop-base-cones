@@ -1,4 +1,4 @@
-#include "../../../scoop.platform/native/tty/terminal.h"
+#include <scoop/platform/tty/terminal.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/wait.h>

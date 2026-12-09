@@ -2,7 +2,7 @@
 #define SCOOP_ASYNCIO_COMMON_TTY_H
 
 #include "../loop.h"
-#include "../../../scoop.platform/native/tty/terminal.h"
+#include <scoop/platform/tty/terminal.h>
 #include <errno.h>
 
 typedef struct {

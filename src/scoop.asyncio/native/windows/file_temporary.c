@@ -1,6 +1,6 @@
 #include "../common/temporary.h"
-#include "../../../scoop.platform/native/path_strings.h"
-#include "../../../scoop.platform/native/random.h"
+#include <scoop/platform/path_strings.h>
+#include <scoop/platform/random.h>
 #include <errno.h>
 
 typedef struct {

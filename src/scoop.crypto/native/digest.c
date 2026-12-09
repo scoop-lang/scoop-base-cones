@@ -1,4 +1,4 @@
-#include "common.h"
+#include "include/scoop_crypto_common.h"
 #include <openssl/rand.h>
 
 const char *scoop_crypto_digest_name(int algorithm) {

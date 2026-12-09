@@ -30,3 +30,7 @@ kind = "static"
 path = "native/eventstream.c"
 [[native.sources]]
 path = "native/psl.c"
+
+[[publish.files]]
+from = "../../vendor/publicsuffix"
+to = "vendor/publicsuffix"

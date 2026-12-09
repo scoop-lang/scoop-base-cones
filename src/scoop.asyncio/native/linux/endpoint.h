@@ -2,7 +2,7 @@
 #define SCOOP_ASYNCIO_LINUX_ENDPOINT_H
 
 #include "../common/socket.h"
-#include "../../../scoop.platform/native/tty/terminal.h"
+#include <scoop/platform/tty/terminal.h>
 #include "backend.h"
 
 typedef struct ScoopIoEndpoint {

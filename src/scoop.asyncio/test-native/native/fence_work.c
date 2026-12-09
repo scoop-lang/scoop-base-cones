@@ -3,7 +3,7 @@
 #include "../../native/common/work.h"
 #include <errno.h>
 #ifdef _WIN32
-#include "../../../scoop.platform/native/windows_api.h"
+#include <scoop/platform/windows_api.h>
 #define fence_lock(fence) AcquireSRWLockExclusive(&(fence)->mutex)
 #define fence_unlock(fence) ReleaseSRWLockExclusive(&(fence)->mutex)
 #define fence_wait(fence) SleepConditionVariableSRW(&(fence)->changed, &(fence)->mutex, INFINITE, 0)

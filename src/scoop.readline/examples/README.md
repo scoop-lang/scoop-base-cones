@@ -1,6 +1,6 @@
 # scoop.readline 示例
 
-先完成[运行准备](../../../README.md#运行准备)，以下命令在本目录执行。
+先完成[运行准备](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/README.md#运行准备)，以下命令在本目录执行。
 
 | 文件 | 内容 |
 | --- | --- |

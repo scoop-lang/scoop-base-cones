@@ -1,6 +1,6 @@
 # scoop.terminal.asyncio 示例
 
-先完成[运行准备](../../../README.md#运行准备)，以下命令在本目录的真实交互终端执行。会话需要 TTY，不能通过普通 pipe 提供输入。
+先完成[运行准备](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/README.md#运行准备)，以下命令在本目录的真实交互终端执行。会话需要 TTY，不能通过普通 pipe 提供输入。
 
 这两个会话示例适用于桌面目标。iOS 和 HMOS 提供显式 `AsyncByteSink.queue` / `execute`，沿用短写、取消和 flush 的字节流合同；它们不提供此处使用的控制终端会话。
 

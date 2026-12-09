@@ -39,5 +39,5 @@ fun watchOnce(root: Path) {
 
 ## 示例与参考
 
-- [macOS 目录事件规范](../../../docs/specs/SCOOP-OS-SPEC.md#macos-目录事件)
-- [平台文件接口](../scoop.platform/README.md)
+- [macOS 目录事件规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-OS-SPEC.md#macos-目录事件)
+- [平台文件接口](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/src/scoop.platform/README.md)

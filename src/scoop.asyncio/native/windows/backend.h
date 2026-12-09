@@ -1,7 +1,7 @@
 #ifndef SCOOP_ASYNCIO_WINDOWS_BACKEND_H
 #define SCOOP_ASYNCIO_WINDOWS_BACKEND_H
 
-#include "../../../scoop.platform/native/windows_api.h"
+#include <scoop/platform/windows_api.h>
 #include "../common/work.h"
 
 typedef struct ScoopIoRequest ScoopIoRequest;

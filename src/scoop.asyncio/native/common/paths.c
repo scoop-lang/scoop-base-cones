@@ -1,4 +1,4 @@
-#include "../../../scoop.platform/native/paths.h"
+#include <scoop/platform/paths.h>
 #include "platform.h"
 #include "work.h"
 #include <errno.h>

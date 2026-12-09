@@ -1,4 +1,4 @@
-// Algorithms adapted from num-bigint 0.5.1 (MIT); see sysroot/vendor/num-bigint.
+// Algorithms adapted from num-bigint 0.5.1 (MIT); see vendor/num-bigint.
 package scoop.math
 
 // Schoolbook below the crossover, Karatsuba above it; unbalanced operands split only the longer side.

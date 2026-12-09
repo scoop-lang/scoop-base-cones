@@ -43,4 +43,4 @@ file descriptor 只能在 `@Unsafe withFileDescriptor` 的借用回调中使用�
 
 ## 示例与参考
 
-- [Linux 事件计数器规范](../../../docs/specs/SCOOP-OS-SPEC.md#linux-事件计数器)
+- [Linux 事件计数器规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-OS-SPEC.md#linux-事件计数器)

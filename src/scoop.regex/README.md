@@ -46,5 +46,5 @@ fun main() {
 ## 示例与参考
 
 - [捕获、替换与分割示例](examples/README.md)
-- [正则规范](../../../docs/specs/SCOOP-REGEX-SPEC.md)
+- [正则规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-REGEX-SPEC.md)
 - [PCRE2 许可与来源](../../vendor/pcre2/README.md)

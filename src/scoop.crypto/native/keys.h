@@ -1,7 +1,7 @@
 #ifndef SCOOP_CRYPTO_KEYS_H
 #define SCOOP_CRYPTO_KEYS_H
 
-#include "common.h"
+#include "include/scoop_crypto_common.h"
 #include <openssl/core_names.h>
 #include <openssl/pem.h>
 #include <openssl/rsa.h>

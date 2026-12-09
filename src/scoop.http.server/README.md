@@ -53,5 +53,5 @@ staticFiles 使用普通操作系统路径，条件请求、Range 与读取使�
 ## 示例与参考
 
 - [启动、路由、SSE 与 SPA 示例](examples/README.md)
-- [服务端规范](../../../docs/specs/SCOOP-HTTP-SERVER-SPEC.md)
+- [服务端规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-HTTP-SERVER-SPEC.md)
 - [异步协议层](../scoop.http.asyncio/README.md)

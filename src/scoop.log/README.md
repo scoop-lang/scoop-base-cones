@@ -44,5 +44,5 @@ provider 可被并发调用，实现负责共享状态。setProvider 返回旧�
 ## 示例与参考
 
 - [自定义 provider 与失败处理示例](examples/README.md)
-- [日志规范](../../../docs/specs/SCOOP-LOG-SPEC.md)
+- [日志规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-LOG-SPEC.md)
 - [标准流 provider](../scoop.log.console/README.md)

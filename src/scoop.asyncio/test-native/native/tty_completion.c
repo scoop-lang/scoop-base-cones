@@ -2,7 +2,7 @@
 #include "completion_queue.h"
 #include <errno.h>
 #ifdef _WIN32
-#include "../../../scoop.platform/native/windows_api.h"
+#include <scoop/platform/windows_api.h>
 
 int scoop_test_tty_completion_ready(ScoopIoLoop *loop) {
     ULONGLONG started = GetTickCount64();

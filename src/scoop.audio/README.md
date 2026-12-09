@@ -40,6 +40,6 @@ consumedFrames 表示混音器已取走的帧，不等于设备已出声。drain
 
 ## 示例与参考
 
-- [音频规范](../../../docs/specs/SCOOP-AUDIO-SPEC.md)
+- [音频规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-AUDIO-SPEC.md)
 - [双人坦克示例](examples/battle-city/Cone.toml)
 - [音乐生产者](examples/battle-city/src/music.scoop)

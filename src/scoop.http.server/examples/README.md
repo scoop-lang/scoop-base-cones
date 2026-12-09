@@ -13,21 +13,21 @@
 
 ## 运行准备
 
-使用安装好的 Scoop 时，确保 sysroot 包含 `scoop.http.server` 及其依赖。在仓库中开发时，先按[准备脚本说明](../../../../scripts/README.md)准备目标 sysroot，再从仓库根目录执行：
+使用安装好的 Scoop 时，确保 sysroot 包含 `scoop.http.server` 及其依赖。在仓库中开发时，先按[准备脚本说明](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/scripts/README.md)准备目标 sysroot，再从仓库根目录执行：
 
 ```sh
 export PATH="$PWD/target/release:$PATH"
 export SCOOP_SYSROOT="$PWD/sysroot"
 mkdir -p "$PWD/target/http-server/examples/scratch"
 export TMPDIR="$PWD/target/http-server/examples/scratch"
-cd sysroot/src/scoop.http.server/examples
+cd src/scoop.http.server/examples
 ```
 
 下文命令均从此 `examples` 目录开始。长时间运行的示例默认监听 `127.0.0.1:8080`，每次只运行一个，按 Ctrl+C 结束前台进程。需要换端口时，在现有调用中传入 `HttpServer.listen(scope, port = 3000)`；预先构建 application 的形式则是 `HttpServer.listen(application, scope, port = 3000)`。`existing_connection.scoop` 使用临时回环端口并自动退出。
 
 事件循环仍由程序显式创建，`listen` 沿用调用方的 loop 和 scope。
 
-全部内置库示例见 [sysroot 示例索引](../../../README.md)。也可使用 [HTTP client 示例](../../scoop.http.client/examples/README.md)调用这里的 hello 和 JSON 服务。
+全部内置库示例见 [sysroot 示例索引](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/README.md)。也可使用 [HTTP client 示例](../../scoop.http.client/examples/README.md)调用这里的 hello 和 JSON 服务。
 
 ## 简单启动
 
@@ -152,4 +152,4 @@ curl -i http://127.0.0.1:8080/api/v1/missing
 
 末尾通配不匹配空后缀，示例另外注册了 `/`、`/api`、`/api/`、`/assets` 和 `/assets/`。入口文件路径显式写成 `root.resolve(Path.fromString("index.html"))`；fallback 自身缺失时仍返回 404。
 
-hello 服务与 GET 客户端的完整配对说明见 `scoop example http/get`（[正文](../../../share/scoop/examples/topics/http/get.md)）。
+hello 服务与 GET 客户端的完整配对说明见 `scoop example http/get`（[正文](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/share/scoop/examples/topics/http/get.md)）。

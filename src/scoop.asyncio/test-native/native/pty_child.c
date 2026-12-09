@@ -1,7 +1,7 @@
 #include <stdint.h>
 
 #ifdef _WIN32
-#include "../../../scoop.platform/native/windows_api.h"
+#include <scoop/platform/windows_api.h>
 #else
 #include <errno.h>
 #include <signal.h>

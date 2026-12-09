@@ -26,6 +26,7 @@ path = "tests"
 [native]
 include = [
     {sysroot = "openssl/include"},
+    "../scoop.crypto/native/include",
 ]
 c_flags = ["-Wextra", "-Werror"]
 
@@ -87,3 +88,7 @@ when = { os = "hmos" }
 [[test-cones]]
 name = "consumer"
 path = "consumer-tests"
+
+[[publish.files]]
+from = "../scoop.crypto/native/include"
+to = "native/crypto-include"

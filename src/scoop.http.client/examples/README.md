@@ -1,13 +1,13 @@
 # scoop.http.client 示例
 
-先完成[运行准备](../../../README.md#运行准备)，以下命令在本目录执行。
+先完成[运行准备](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/README.md#运行准备)，以下命令在本目录执行。
 
 | 文件 | 内容 |
 | --- | --- |
 | [get.scoop](get.scoop) | client 作用域、GET、成功状态检查、受限文本读取 |
 | [post_json.scoop](post_json.scoop) | 自动生成 codec 的请求/响应 DTO、JSON POST |
 
-GET 的完整本机 client/server 配对、运行顺序和响应生命周期见 `scoop example http/get`（[正文](../../../share/scoop/examples/topics/http/get.md)）。下面演示与 JSON 服务的另一种组合。
+GET 的完整本机 client/server 配对、运行顺序和响应生命周期见 `scoop example http/get`（[正文](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/share/scoop/examples/topics/http/get.md)）。下面演示与 JSON 服务的另一种组合。
 
 先在另一个终端启动 [HTTP server 的 JSON 示例](../../scoop.http.server/examples/json.scoop)：
 

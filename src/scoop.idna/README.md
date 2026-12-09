@@ -44,5 +44,5 @@ fun main() {
 ## 示例与参考
 
 - [IDNA 与 Punycode 示例](examples/README.md)
-- [IDNA 规范](../../../docs/specs/SCOOP-IDNA-SPEC.md)
+- [IDNA 规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-IDNA-SPEC.md)
 - [URL 与 IRI](../scoop.url/README.md)

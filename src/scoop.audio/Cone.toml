@@ -64,3 +64,7 @@ when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt",
 [[examples]]
 path = "examples/battle-city"
 when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[publish.files]]
+from = "../../vendor/miniaudio"
+to = "vendor/miniaudio"

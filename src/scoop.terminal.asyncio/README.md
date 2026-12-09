@@ -51,5 +51,5 @@ raw mode 的恢复由作用域处理，正常、异常与取消出口都必须�
 ## 示例与参考
 
 - [按键与倒计时示例](examples/README.md)
-- [终端规范](../../../docs/specs/SCOOP-TERMINAL-SPEC.md)
+- [终端规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-TERMINAL-SPEC.md)
 - [异步 I/O](../scoop.asyncio/README.md)

@@ -1,4 +1,4 @@
-#include "common.h"
+#include "include/scoop_crypto_common.h"
 #include <openssl/x509v3.h>
 
 ScoopCryptoResult scoop_crypto_certificate_names(uint64_t value) {

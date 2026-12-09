@@ -1,6 +1,6 @@
 # 数学库使用示例
 
-先按[运行准备](../../../README.md#运行准备)安装或准备包含 `scoop.math` 的 sysroot。每个文件首行的 `//! dep` 已声明依赖，可以单独运行；以下命令在本目录执行。
+先按[运行准备](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/README.md#运行准备)安装或准备包含 `scoop.math` 的 sysroot。每个文件首行的 `//! dep` 已声明依赖，可以单独运行；以下命令在本目录执行。
 
 ```sh
 scoop run --release scalars.scoop

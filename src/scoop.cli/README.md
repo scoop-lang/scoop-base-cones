@@ -50,4 +50,4 @@ fun main(args: Array<String>) {
 ## 示例与参考
 
 - [问候与重复选项示例](examples/README.md)
-- [命令行参数规范](../../../docs/specs/SCOOP-SPEC.md#127-独立命令行参数库)
+- [命令行参数规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-SPEC.md#127-独立命令行参数库)

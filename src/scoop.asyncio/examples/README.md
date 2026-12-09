@@ -1,8 +1,8 @@
 # scoop.asyncio 示例
 
-先完成[运行准备](../../../README.md#运行准备)，以下命令在本目录执行。
+先完成[运行准备](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/README.md#运行准备)，以下命令在本目录执行。
 
-HMOS 的 `aarch64-unknown-linux-ohos` 提供事件循环、文件、DNS、TCP / UDP 和多 worker 的 `AsyncRuntime`。后端使用 epoll / eventfd / timerfd，普通 HAP 的网络访问须声明 `ohos.permission.INTERNET`。在宿主正常回调中运行 Scoop 业务，或使用已有的 `EventLoopHost` 合同驱动循环；本库尚未提供 ArkTS / UI 宿主适配。首批源集合没有 `openTty` / `spawnPty`，因此下面的 PTY 示例只适用于桌面目标。目标准备与验证见 [HMOS asyncio](../../../../docs/harmonyos/ASYNCIO.md)。
+HMOS 的 `aarch64-unknown-linux-ohos` 提供事件循环、文件、DNS、TCP / UDP 和多 worker 的 `AsyncRuntime`。后端使用 epoll / eventfd / timerfd，普通 HAP 的网络访问须声明 `ohos.permission.INTERNET`。在宿主正常回调中运行 Scoop 业务，或使用已有的 `EventLoopHost` 合同驱动循环；本库尚未提供 ArkTS / UI 宿主适配。首批源集合没有 `openTty` / `spawnPty`，因此下面的 PTY 示例只适用于桌面目标。目标准备与验证见 [HMOS asyncio](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/harmonyos/ASYNCIO.md)。
 
 | 文件 | 内容 |
 | --- | --- |
@@ -16,7 +16,7 @@ scoop run --release tcp_echo.scoop
 scoop run --release pty.scoop
 ```
 
-任务示例的完整说明见 `scoop example async/tasks`（[正文](../../../share/scoop/examples/topics/async/tasks.md)）。
+任务示例的完整说明见 `scoop example async/tasks`（[正文](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/share/scoop/examples/topics/async/tasks.md)）。
 
 TCP 示例绑定 `127.0.0.1:0`，由系统分配空闲端口，输出 `Hello over TCP!` 后结束；不需要外部服务器。`useAsync` 关闭连接和 listener，`NativeByteBuffer.use suspend` 在挂起期间保持缓冲有效。
 

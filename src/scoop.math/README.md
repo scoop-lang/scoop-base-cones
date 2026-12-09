@@ -44,5 +44,5 @@ fun main() {
 ## 示例与参考
 
 - [标量、大数与舍入示例](examples/README.md)
-- [数学库规范](../../../docs/specs/SCOOP-MATH-SPEC.md)
+- [数学库规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-MATH-SPEC.md)
 - [算法参考与许可](../../vendor/num-bigint/README.scoop.md)

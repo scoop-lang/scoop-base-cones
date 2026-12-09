@@ -1,4 +1,4 @@
-#include "../../../scoop.platform/native/windows_api.h"
+#include <scoop/platform/windows_api.h>
 #include <stdbool.h>
 #include <stdint.h>
 

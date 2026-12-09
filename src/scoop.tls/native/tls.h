@@ -1,7 +1,7 @@
 #ifndef SCOOP_TLS_H
 #define SCOOP_TLS_H
 
-#include "../../scoop.crypto/native/common.h"
+#include <scoop_crypto_common.h>
 #include <openssl/ssl.h>
 #include <stdatomic.h>
 

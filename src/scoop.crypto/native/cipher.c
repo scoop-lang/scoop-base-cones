@@ -1,4 +1,4 @@
-#include "common.h"
+#include "include/scoop_crypto_common.h"
 #include <limits.h>
 
 static int update(EVP_CIPHER_CTX *ctx, unsigned char *output,

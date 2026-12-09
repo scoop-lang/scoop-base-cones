@@ -1,6 +1,6 @@
 # 日志 facade 与 provider 示例
 
-先完成[运行准备](../../../README.md#运行准备)，以下命令在本目录执行。日常使用先看 [console 示例](../../scoop.log.console/examples/README.md)；这里的两个程序只依赖 facade，演示 provider 协议和异常恢复。
+先完成[运行准备](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/README.md#运行准备)，以下命令在本目录执行。日常使用先看 [console 示例](../../scoop.log.console/examples/README.md)；这里的两个程序只依赖 facade，演示 provider 协议和异常恢复。
 
 | 文件 | 用法 |
 | --- | --- |
@@ -52,4 +52,4 @@ scoop build --release fallback.scoop -o target/fallback
 
 它仍输出 `continued normally` 并正常退出。stderr fallback 是 best effort，构造或写出再次失败时直接丢弃，不重试、不递归、不改写到 stdout，也不把异常抛回业务。
 
-消息构造异常通过同一个 provider 记录，写出异常才进入 stderr fallback；业务 cause 与消息闭包异常的用法见 [exceptions.scoop](../../scoop.log.console/examples/exceptions.scoop)。完整合同见[日志库规范](../../../../docs/specs/SCOOP-LOG-SPEC.md)。
+消息构造异常通过同一个 provider 记录，写出异常才进入 stderr fallback；业务 cause 与消息闭包异常的用法见 [exceptions.scoop](../../scoop.log.console/examples/exceptions.scoop)。完整合同见[日志库规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-LOG-SPEC.md)。

@@ -40,5 +40,5 @@ val inode = metadata.inode
 
 ## 示例与参考
 
-- [Unix 扩展规范](../../../docs/specs/SCOOP-OS-SPEC.md#unix-文件系统)
-- [平台文件接口](../scoop.platform/README.md)
+- [Unix 扩展规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-OS-SPEC.md#unix-文件系统)
+- [平台文件接口](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/src/scoop.platform/README.md)

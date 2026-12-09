@@ -1,6 +1,6 @@
 # scoop.json 示例
 
-先完成[运行准备](../../../README.md#运行准备)，以下命令在本目录执行。
+先完成[运行准备](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/README.md#运行准备)，以下命令在本目录执行。
 
 | 文件 | 内容 |
 | --- | --- |
@@ -12,6 +12,6 @@ scoop run --release typed.scoop
 scoop run --release value_tree.scoop
 ```
 
-类型示例的完整说明见 `scoop example json/typed`（[正文](../../../share/scoop/examples/topics/json/typed.md)）；单文件依赖组织见 `scoop example start/single-file`。
+类型示例的完整说明见 `scoop example json/typed`（[正文](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/share/scoop/examples/topics/json/typed.md)）；单文件依赖组织见 `scoop example start/single-file`。
 
 值树示例先输出 `Scoop`、`3` 和两个 `true`，再输出包含原对象与 `[null]` 的新对象；缺失字段为 None，显式 JSON null 则是包含 Null 值的 Some。

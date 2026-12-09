@@ -13,7 +13,7 @@ Scoop 内置的纯文档库。解析、UTF-8 源码映射、持久化编辑、�
 
 编辑段末的带样式文字时，`MarkdownInlineContent.isAfterClosingDelimiter(position)` 可判断源码光标是否已经越过闭合标记。
 
-纯 Scoop 的独立 Markdown 文档库，不依赖 UI、window、graphics 或 native Markdown 后端。核心文档与扩展框架按[设计](../../../docs/markdown/DESIGN.md)实施，已验证范围见[实施记录](../../../docs/ui/markdown/PERFORMANCE.md)。
+纯 Scoop 的独立 Markdown 文档库，不依赖 UI、window、graphics 或 native Markdown 后端。核心文档与扩展框架按[设计](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/markdown/DESIGN.md)实施，已验证范围见[实施记录](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/ui/markdown/PERFORMANCE.md)。
 
 当前源码模型支持持久化快照、UTF-8 范围、CR／LF／CRLF 行索引、原子多范围替换、位置映射、逆向修改和内容订阅：
 
@@ -115,7 +115,7 @@ val source = notes.toMarkdown()
 
 `markdownText(options) { ... }` 直接返回字符串。`MarkdownWriteOptions` 控制新源码的换行、最终换行、无序列表符号和缩进；生成不会修改旧文档或触发解析。块接口还包括 blockQuote、orderedList、thematicBreak 和 table；表格先 header，再 row，每行通过 cell 收集行内内容。完整消费代码见 [generation.scoop](examples/source/tests/generation.scoop)。
 
-`text` 保留文字的显示内容并转义 Markdown；`rawMarkdown` 显式接收源码。GFM 的邮箱自动链接仍由解析配置控制。行内还支持 emphasis、strong、strikethrough、code、link、image、softBreak 和 hardBreak；代码和链接各自选择合适的定界与转义。源码事务与默认保存继续保留原有字节，生成器只负责新的内容。可表示的结构及参数边界见[生成规范](../../../docs/specs/SCOOP-MARKDOWN-SPEC.md#7-markdown-生成)。
+`text` 保留文字的显示内容并转义 Markdown；`rawMarkdown` 显式接收源码。GFM 的邮箱自动链接仍由解析配置控制。行内还支持 emphasis、strong、strikethrough、code、link、image、softBreak 和 hardBreak；代码和链接各自选择合适的定界与转义。源码事务与默认保存继续保留原有字节，生成器只负责新的内容。可表示的结构及参数边界见[生成规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-MARKDOWN-SPEC.md#7-markdown-生成)。
 
 HTML 文件或剪贴板片段可在无 UI 程序中转换为新的 Markdown：
 
@@ -129,7 +129,7 @@ val converted = MarkdownDocument.fromText(imported.markdown)
 
 `MarkdownHtmlImportOptions` 的 profile 默认 Gfm，write 默认不加最终换行；baseUri 仅解析相对链接与图片，不访问资源或读取 HTML 的 base 元素。`MarkdownHtmlImportResult` 提供 markdown、sourceRange 和 diagnostics，范围均是原 HTML 的 UTF-8 字节；完整的 StartFragment／EndFragment 注释对限定剪贴板片段，属性及 script／style 中的同名字串不参与定位。已有文档使用 `parsed.replaceMarkdown(range, imported.markdown)` 准备一次语义修改，再 `applyTo(document)` 发布，原文件其他范围与精确撤销保持原有合同。完整消费见 [HTML 导入测试](examples/source/tests/html.scoop)。
 
-转换覆盖段落、标题、引用、列表、任务框、常见文字格式、链接、图片、代码、分隔线和普通矩形表格；HTML 空白与字符实体按 HTML 规则处理，pre 保留代码空白。常见 CSS 字重、斜体和删除线可转换，字体、颜色、class 和布局不重建；已转换元素仅保留对应 Markdown 语义属性。profile 关闭的语法、合并单元格／嵌套／不规则表格、无法表示的列表编号及未知元素保留原 HTML 并给出诊断。未知子树保留原始属性，head、脚本、样式、template 与元数据不作为正文。导入不执行脚本，也不构造完整浏览器 DOM；常见可省略结束标签得到恢复，其他错位或未闭合输入报告范围。详细边界见 [HTML 导入规范](../../../docs/specs/SCOOP-MARKDOWN-SPEC.md#71-html-导入)。
+转换覆盖段落、标题、引用、列表、任务框、常见文字格式、链接、图片、代码、分隔线和普通矩形表格；HTML 空白与字符实体按 HTML 规则处理，pre 保留代码空白。常见 CSS 字重、斜体和删除线可转换，字体、颜色、class 和布局不重建；已转换元素仅保留对应 Markdown 语义属性。profile 关闭的语法、合并单元格／嵌套／不规则表格、无法表示的列表编号及未知元素保留原 HTML 并给出诊断。未知子树保留原始属性，head、脚本、样式、template 与元数据不作为正文。导入不执行脚本，也不构造完整浏览器 DOM；常见可省略结束标签得到恢复，其他错位或未闭合输入报告范围。详细边界见 [HTML 导入规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-MARKDOWN-SPEC.md#71-html-导入)。
 
 现有文档通过结构事务改写：
 
@@ -144,7 +144,7 @@ document.apply(MarkdownEdit(document.revision, change.inverseReplacements))
 
 `snapshot.prepare(edit)` 与 `syntax.prepareTransform { ... }` 返回尚未发布的 `MarkdownChange`。可以先以 `region.after(change).parse()` 检查结构或定位结果光标，再调用 `change.applyTo(document)`；文档必须仍持有同一个 before 快照。准备不发送观察通知，不改变 revision；其 after 正是成功发布后的文档快照。完整消费用例见 `examples/source/tests/editing.scoop`。
 
-`transform` 要求当前文档、当前 revision 的解析结果。同一批命令基于同一份原始坐标，按源码顺序准备后一次发布；冲突或错误参数不留下部分修改。除了标题／段落转换，还可以 replaceText、setInlineContent、wrapInline／unwrapInline、setLinkTarget、setReferenceDefinition、setTask，以及表格单元格、行列和矩形修改。节点未涉及的源片段继续保留原始写法，引用和列表的续行沿用本地前缀及换行。修改一个引用链接的 target 会生成独立 inline link；修改共享定义使用明确的 setReferenceDefinition。完整消费示例见 [editing.scoop](examples/source/tests/editing.scoop)，边界见[结构事务规范](../../../docs/specs/SCOOP-MARKDOWN-SPEC.md#8-结构事务)。
+`transform` 要求当前文档、当前 revision 的解析结果。同一批命令基于同一份原始坐标，按源码顺序准备后一次发布；冲突或错误参数不留下部分修改。除了标题／段落转换，还可以 replaceText、setInlineContent、wrapInline／unwrapInline、setLinkTarget、setReferenceDefinition、setTask，以及表格单元格、行列和矩形修改。节点未涉及的源片段继续保留原始写法，引用和列表的续行沿用本地前缀及换行。修改一个引用链接的 target 会生成独立 inline link；修改共享定义使用明确的 setReferenceDefinition。完整消费示例见 [editing.scoop](examples/source/tests/editing.scoop)，边界见[结构事务规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-MARKDOWN-SPEC.md#8-结构事务)。
 
 `transform`／`prepareTransform` 还提供连续同级块的 `wrapBlockQuote(first, last)`、`wrapBulletList`、`wrapOrderedList(start)` 和 `wrapTaskList`，每个接口的 last 默认 first。包装保留原始正文，只改变必要的容器前缀和分隔；任务列表要求段落，任务首段须先解除任务框才能包装引用等不相容结构。`unwrapBlockQuote(id)` 移除一层引用及该层缩进，处理 Tab 和懒续行；引用紧跟列表标记时把子块移到列表续行，保留代码正文和后续块。`setFencedCode(first, last, info)` 将段落／标题的原始行内 Markdown 作为代码正文，并选择不冲突的围栏。无 UI 调用示例见 [tests/blocks.scoop](examples/source/tests/blocks.scoop)。
 
@@ -156,9 +156,9 @@ document.apply(MarkdownEdit(document.revision, change.inverseReplacements))
 
 `indentListItem(id)` 将条目移到前一个兄弟条目下，首项不能缩进。`outdentListItem(id)` 提升一级，原来的后续兄弟与父条目尾部内容留在它下面；当前列表不直接属于条目时，解除当前项的列表标记。`unwrapListItem(id)` 明确解除当前项，移除任务框并用必要空行分隔前后列表。它们只调整实际容器前缀，保持正文、代码围栏及扩展内容；Tab、懒续行和引用容器由解析时的来源信息处理。
 
-`setBulletList(id, marker = '-')` 修改整个 ListBlock 的无序标记；`setOrderedList(id, start = 1L, delimiter = '.')` 转为有序列表并显式顺序编号，可选 `)` 分隔符。编号限于 0～999999999，宽度变化同步调整续行；普通层级操作不重编号其他条目。错误参数或同批重叠编辑不发布修改，所有命令继续提供精确 inverseReplacements。详细边界见[列表规范](../../../docs/specs/SCOOP-MARKDOWN-SPEC.md#83-列表层级与标记修改)。
+`setBulletList(id, marker = '-')` 修改整个 ListBlock 的无序标记；`setOrderedList(id, start = 1L, delimiter = '.')` 转为有序列表并显式顺序编号，可选 `)` 分隔符。编号限于 0～999999999，宽度变化同步调整续行；普通层级操作不重编号其他条目。错误参数或同批重叠编辑不发布修改，所有命令继续提供精确 inverseReplacements。详细边界见[列表规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-MARKDOWN-SPEC.md#83-列表层级与标记修改)。
 
-`parsed.splitBlock(id, range)` 删除段落／标题中的显示选区后拆分块，返回带结果源码光标的 `MarkdownBlockEdit`。左侧保留标题种类，右侧为段落；直接在列表项中的块延续下一项，新任务框未勾选，空列表项退出一层。`parsed.joinBlocks(first, second)` 合并同一容器中相邻的段落／标题并把光标放在连接处。准备不修改文档，调用 `applyTo(document)` 一次发布；行内格式在分界处正确闭合，反向事务恢复原字节。完整范围与容器规则见[块编辑规范](../../../docs/specs/SCOOP-MARKDOWN-SPEC.md#84-块拆分与合并)。
+`parsed.splitBlock(id, range)` 删除段落／标题中的显示选区后拆分块，返回带结果源码光标的 `MarkdownBlockEdit`。左侧保留标题种类，右侧为段落；直接在列表项中的块延续下一项，新任务框未勾选，空列表项退出一层。`parsed.joinBlocks(first, second)` 合并同一容器中相邻的段落／标题并把光标放在连接处。准备不修改文档，调用 `applyTo(document)` 一次发布；行内格式在分界处正确闭合，反向事务恢复原字节。完整范围与容器规则见[块编辑规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-MARKDOWN-SPEC.md#84-块拆分与合并)。
 
 完整解析的 `region(range)` 提供包含完整顶层块及相邻块的 `MarkdownRegion`。用 `after(change)` 跟随原文档的区内修改，再用 `parse()` 显式解析当前区域，得到 `ParsedMarkdownRegion`；这些调用不另建可保存文档或历史。局部树与完整树都通过 `MarkdownSyntax` 提供节点查询、行内编辑和结构事务，范围始终是原文档的全局字节位置。区域保留区外引用定义与脚注标签，但不承担任意源码变化的跨区域传播；调用方只在编辑保持区外块边界时沿用区域，其他情况等待完整解析。
 
@@ -197,17 +197,17 @@ prepared.applyTo(document)
 
 同容器段落和同级列表项可合并，保留起始块种类和两端未选文字；不同容器及表格网格保留结构，只清除选中内容。整篇选择可替换整个文档。`content.edit { ... }` 按当前显示坐标准备多个操作，`restore(savedContent)` 恢复同一上下文原来的完整块和确切字节。`inlineContent` 在可用时提供当前插入边界的行内结构，`region` 提供局部树；它们不意味着整个 surrounding text 只有一段。
 
-`MarkdownTextContent.setStyle(range, style, enabled)` 按相交行内块准备一次格式事务，支持跨段落、标题、列表、引用和表格单元格。显示文字、选区范围与表格网格保持，代码／扩展等原子块原样保留；`styleState` 对同一范围汇总样式。单独 setStyle 的 insertedRange 为空；在 `content.edit { replaceText(...); setStyle(insertedRange, ...); select(...) }` 中给新文字加格式，builder.insertedRange 仍对应实际插入文字。详细边界见[多块编辑规范](../../../docs/specs/SCOOP-MARKDOWN-SPEC.md#85-多块显示内容的编辑)。重排全文源码的显式格式化继续按设计实施。
+`MarkdownTextContent.setStyle(range, style, enabled)` 按相交行内块准备一次格式事务，支持跨段落、标题、列表、引用和表格单元格。显示文字、选区范围与表格网格保持，代码／扩展等原子块原样保留；`styleState` 对同一范围汇总样式。单独 setStyle 的 insertedRange 为空；在 `content.edit { replaceText(...); setStyle(insertedRange, ...); select(...) }` 中给新文字加格式，builder.insertedRange 仍对应实际插入文字。详细边界见[多块编辑规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-MARKDOWN-SPEC.md#85-多块显示内容的编辑)。重排全文源码的显式格式化继续按设计实施。
 
-完整的独立消费示例见 [examples/source](examples/source/src/main.scoop)，其 Cone 使用普通系统依赖，直接消费已准备的 `scoop.markdown`。维护者改变库源码后，按 [准备说明](../../../scripts/README.md)显式更新开发 sysroot；普通应用构建不承担系统库准备职责。
+完整的独立消费示例见 [examples/source](examples/source/src/main.scoop)，其 Cone 使用普通系统依赖，直接消费已准备的 `scoop.markdown`。维护者改变库源码后，按 [准备说明](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/scripts/README.md)显式更新开发 sysroot；普通应用构建不承担系统库准备职责。
 
 本机使用已准备的工具链与系统库：
 
 ```sh
-scoop fmt sysroot/src/scoop.markdown
-scoop check sysroot/src/scoop.markdown --tests --release
-scoop test sysroot/src/scoop.markdown --release
-scoop test sysroot/src/scoop.markdown/examples/source --release
+scoop fmt src/scoop.markdown
+scoop check src/scoop.markdown --tests --release
+scoop test src/scoop.markdown --release
+scoop test src/scoop.markdown/examples/source --release
 ```
 
 ## Markdown 片段

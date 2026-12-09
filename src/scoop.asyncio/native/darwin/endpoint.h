@@ -1,7 +1,7 @@
 #ifndef SCOOP_ASYNCIO_DARWIN_ENDPOINT_H
 #define SCOOP_ASYNCIO_DARWIN_ENDPOINT_H
 
-#include "../../../scoop.platform/native/tty/terminal.h"
+#include <scoop/platform/tty/terminal.h>
 #include "../common/socket.h"
 #include "wait.h"
 

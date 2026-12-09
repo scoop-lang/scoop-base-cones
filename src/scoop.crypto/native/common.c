@@ -1,4 +1,4 @@
-#include "common.h"
+#include "include/scoop_crypto_common.h"
 #include <stdio.h>
 #include <string.h>
 

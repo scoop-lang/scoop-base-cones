@@ -1,5 +1,5 @@
 #define _GNU_SOURCE 1
-#include "../../scoop.platform/native/files.h"
+#include <scoop/platform/files.h>
 #include <sys/stat.h>
 
 typedef struct {

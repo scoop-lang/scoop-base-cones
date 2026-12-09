@@ -31,5 +31,5 @@ val available = isProtectedDataAvailable()
 
 ## 示例与参考
 
-- [iOS 受保护数据规范](../../../docs/specs/SCOOP-OS-SPEC.md#ios-受保护数据)
-- [iOS 应用工具](../../../tooling/scoop-ios/README.md)
+- [iOS 受保护数据规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-OS-SPEC.md#ios-受保护数据)
+- [iOS 应用工具](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/tooling/scoop-ios/README.md)

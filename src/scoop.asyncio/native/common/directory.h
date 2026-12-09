@@ -1,7 +1,7 @@
 #ifndef SCOOP_ASYNCIO_DIRECTORY_H
 #define SCOOP_ASYNCIO_DIRECTORY_H
 
-#include "../../../scoop.platform/native/directory_owner.h"
+#include <scoop/platform/directory_owner.h>
 #include "platform.h"
 #include "work.h"
 

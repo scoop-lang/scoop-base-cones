@@ -48,7 +48,7 @@ internal fun resolveUri(base: Url, reference: Url): Url {
     )
 }
 
-// Segment rules adapted from uriparser 1.0.2 (BSD-3-Clause); see sysroot/vendor/uriparser.
+// Segment rules adapted from uriparser 1.0.2 (BSD-3-Clause); see vendor/uriparser.
 // Empty segments and essential leading dots retain the existing URI reference meaning.
 internal fun removeUriDots(path: String, authority: Boolean, merged: Boolean = false): String {
     if (path.charLength == 0L) return path
