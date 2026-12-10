@@ -44,4 +44,4 @@ context 的信任、证书和 ALPN 规则与同步 TLS 相同。context 本身�
 
 - [异步客户端、服务端与 CA 加载示例](examples/README.md)
 - [TLS 规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-TLS-SPEC.md)
-- [异步 I/O](../scoop.asyncio/README.md)
+- [异步 I/O](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/README.md)

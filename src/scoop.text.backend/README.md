@@ -20,7 +20,7 @@
 "scoop:scoop.text.backend" = "0.1.0"
 ```
 
-普通应用优先使用 [scoop.charset](../scoop.charset/README.md) 的文本入口和 [scoop.idna](../scoop.idna/README.md) 的域名入口。必要的跨 Cone 基础函数标为 DocHidden，不进入默认 API 导航或默认导入。
+普通应用优先使用 [scoop.charset](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.charset/README.md) 的文本入口和 [scoop.idna](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.idna/README.md) 的域名入口。必要的跨 Cone 基础函数标为 DocHidden，不进入默认 API 导航或默认导入。
 
 ## 使用约定
 
@@ -32,4 +32,4 @@
 
 - [共享 Unicode 规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-TEXT-BACKEND-SPEC.md)
 - [数据说明](src/data/README.md)
-- [固定 Unicode 输入与许可](../../vendor/text_backend/unicode/README.md)
+- [固定 Unicode 输入与许可](https://github.com/scoop-lang/scoop-base-cones/blob/main/vendor/text_backend/unicode/README.md)

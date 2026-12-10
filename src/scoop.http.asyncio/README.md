@@ -46,5 +46,5 @@ HTTP/1 接受升级后可移交含剩余后缀的 transport。WebSocket 正常�
 - [TCP 请求与响应示例](examples/README.md)
 - [HTTP 规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-HTTP-SPEC.md)
 - [异步 WebSocket 规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-HTTP-WEBSOCKET-ASYNC-SPEC.md)
-- [应用客户端](../scoop.http.client/README.md)
-- [应用服务端](../scoop.http.server/README.md)
+- [应用客户端](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.client/README.md)
+- [应用服务端](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/README.md)

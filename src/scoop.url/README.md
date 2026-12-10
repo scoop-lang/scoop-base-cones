@@ -46,6 +46,6 @@ query 保留重复项、顺序、无值与空值。普通 query 中 `+` 是加�
 
 - [解析、构建与表单示例](examples/README.md)
 - [URL 规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-URL-SPEC.md)
-- [国际化域名](../scoop.idna/README.md)
+- [国际化域名](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.idna/README.md)
 
 `Url.backendVersion` 返回 `Scoop / RFC 3986 / RFC 3987`，说明当前实现与规范基线。格式错误使用 `UrlParseException`；旧原生后端的 `UrlBackendException` 和 C 错误码已移除。

@@ -47,4 +47,4 @@ fun main() {
 
 - [级别、格式与配置示例](examples/README.md)
 - [日志规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-LOG-SPEC.md)
-- [日志门面](../scoop.log/README.md)
+- [日志门面](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.log/README.md)

@@ -45,4 +45,4 @@ fun main() {
 
 - [IDNA 与 Punycode 示例](examples/README.md)
 - [IDNA 规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-IDNA-SPEC.md)
-- [URL 与 IRI](../scoop.url/README.md)
+- [URL 与 IRI](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.url/README.md)
