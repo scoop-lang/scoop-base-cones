@@ -50,4 +50,4 @@ fun main() {
 
 - [任务、TCP 与 PTY 示例](examples/README.md)
 - [异步 I/O 规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-ASYNCIO-SPEC.md)
-- [窗口异步桥](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/src/scoop.window.asyncio/README.md)
+- [窗口异步桥](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/src/scoop.window.asyncio/README.md)

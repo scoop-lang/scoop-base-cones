@@ -43,4 +43,4 @@ val value = RegistryHive
 ## 示例与参考
 
 - [Windows 注册表规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-OS-SPEC.md#windows-注册表)
-- [平台字符串](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/src/scoop.platform/README.md)
+- [平台字符串](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/src/scoop.platform/README.md)

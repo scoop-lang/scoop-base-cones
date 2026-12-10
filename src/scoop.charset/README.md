@@ -46,4 +46,4 @@ BOM 和字节序通过 `CharsetDecodeOptions`／`CharsetEncodeOptions` 控制。
 - [转码与 Unicode 示例](examples/README.md)
 - [编码名称列表](ENCODINGS.md)
 - [字符集规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-CHARSET-SPEC.md)
-- [共享 Unicode 基础](../scoop.text.backend/README.md)
+- [共享 Unicode 基础](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.text.backend/README.md)

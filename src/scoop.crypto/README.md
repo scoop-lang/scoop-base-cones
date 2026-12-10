@@ -46,4 +46,4 @@ TLS 连接由 `scoop.tls` 处理；JSON Web Signature 验证的结果不替应�
 
 - [摘要与 HMAC 示例](examples/README.md)
 - [密码学规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-CRYPTO-SPEC.md)
-- [TLS](../scoop.tls/README.md)
+- [TLS](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.tls/README.md)
