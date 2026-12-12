@@ -22,7 +22,14 @@ def main():
         raise ValueError("Set the R2_ENDPOINT_URL repository variable")
     bucket = os.environ["R2_BUCKET_NAME"]
     client = boto3.client(
-        "s3", endpoint_url=endpoint, region_name="auto", config=Config(signature_version="s3v4")
+        "s3",
+        endpoint_url=endpoint,
+        region_name="auto",
+        config=Config(
+            signature_version="s3v4",
+            request_checksum_calculation="when_required",
+            response_checksum_validation="when_required",
+        ),
     )
     publish_candidate(client, bucket, args.candidate)
 

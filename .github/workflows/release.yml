@@ -19,11 +19,12 @@ concurrency:
 
 jobs:
   ci:
-    if: github.event.deleted != true
+    if: github.event_name == 'push' && github.event.deleted != true
     uses: ./.github/workflows/ci.yml
 
   release:
     needs: ci
+    if: ${{ !cancelled() && (needs.ci.result == 'success' || github.event_name == 'workflow_dispatch') }}
     uses: ./.github/workflows/publish-cone.yml
     with:
       tag: ${{ inputs.tag || github.ref_name }}
