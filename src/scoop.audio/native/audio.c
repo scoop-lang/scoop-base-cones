@@ -375,6 +375,14 @@ int64_t scoop_audio_stream_consumed(PcmStream *stream) {
   return stream->submitted - ma_pcm_rb_available_read(&stream->ring);
 }
 
+int32_t scoop_audio_stream_set_paused(PcmStream *stream, bool paused) {
+  int32_t status = scoop_audio_status(stream->output);
+  if (status != MA_SUCCESS)
+    return status;
+  return ma_node_set_state(&stream->node, paused ? ma_node_state_stopped
+                                                 : ma_node_state_started);
+}
+
 int32_t scoop_audio_stream_wait(PcmStream *stream, bool drain) {
   Output *out = stream->output;
   int32_t status = MA_SUCCESS;

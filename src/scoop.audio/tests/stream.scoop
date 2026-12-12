@@ -38,6 +38,36 @@ private class ObservedSamples(
 @Test
 private class PcmStreamTest {
     @Test
+    fun `pause preserves queued frames while other streams continue and resume keeps the cursor`() {
+        AudioOutput()
+            .use { output ->
+                val stream = output.openStream(4)
+                val other = output.openStream(4)
+                assertEquals(3L, stream.tryWrite(stereoPcm([10, 20, 30])))
+                assertEquals(2L, other.tryWrite(stereoPcm([1, 2])))
+                stream.pause()
+                stream.pause()
+                expectMix(output, [1, 2])
+                assertEquals(0L, stream.consumedFrames)
+                assertEquals(2L, other.consumedFrames)
+                assertEquals(1L, stream.tryWrite(stereoPcm([40])))
+                stream.resume()
+                stream.resume()
+                expectMix(output, [10, 20])
+                assertEquals(2L, stream.consumedFrames)
+                stream.pause()
+                expectMix(output, [0, 0])
+                assertEquals(2L, stream.consumedFrames)
+                stream.resume()
+                expectMix(output, [30, 40])
+                assertEquals(4L, stream.consumedFrames)
+                stream.close()
+                assertFailsWith<IllegalStateException> { stream.pause() }
+                assertFailsWith<IllegalStateException> { stream.resume() }
+            }
+    }
+
+    @Test
     fun `backpressure reads only accepted samples and application callbacks can close the stream`() {
         AudioOutput()
             .use { output ->
