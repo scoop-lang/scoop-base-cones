@@ -1,0 +1,32 @@
+name: Install Scoop
+description: Install the released toolchain and expose its commands to subsequent steps
+inputs:
+  version:
+    description: Scoop toolchain version
+    default: '0.1.0-alpha.1'
+  target:
+    description: Additional target SDK to install
+    default: ''
+runs:
+  using: composite
+  steps:
+    - if: runner.os != 'Windows'
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        TARGET: ${{ inputs.target }}
+        SCOOP_NO_MODIFY_PATH: '1'
+      run: |
+        args=("$VERSION" --skip-docs)
+        if [[ -n "$TARGET" ]]; then args+=(--target "$TARGET"); fi
+        curl -fsSL --retry 3 https://scoop-lang.org/install.sh | sh -s -- "${args[@]}"
+        echo "$HOME/.scoop/bin" >> "$GITHUB_PATH"
+    - if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        VERSION: ${{ inputs.version }}
+        SCOOP_NO_MODIFY_PATH: '1'
+      run: |
+        $installer = (Invoke-WebRequest https://scoop-lang.org/install.ps1).Content
+        & ([scriptblock]::Create($installer)) $env:VERSION --skip-docs
+        "$HOME\.scoop\bin" >> $env:GITHUB_PATH
