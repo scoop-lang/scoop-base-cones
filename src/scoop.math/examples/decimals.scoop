@@ -1,4 +1,4 @@
-//! dep: scoop:scoop.math:0.1.0
+//! dep: scoop:scoop.math:0.1.1
 
 import scoop.math.*
 import scoop.collections.HashMap
@@ -22,7 +22,9 @@ fun main() {
     println(f"distinct numeric keys: ${prices.size}")
     println(f"shortest binary input: ${BigDecimal.fromDouble(0.1)}")
     println(f"exact binary input: ${BigDecimal.fromDoubleExact(0.1)}")
-    println(f"scientific: ${"1.20e5".toBigDecimal()}, plain: ${"1.20e5".toBigDecimal().toPlainString()}")
+    println(
+        f"scientific: ${"1.20e5".toBigDecimal()}, plain: ${"1.20e5".toBigDecimal().toPlainString()}"
+    )
     try {
         BigDecimal.ONE / BigDecimal(3L)
     } catch (_: ArithmeticException) {
