@@ -50,7 +50,10 @@ jobs:
         run: |
           "$DRIVER" test src/scoop.json --release
           "$DRIVER" test src/scoop.concurrent --release
-          "$DRIVER" test --release -p scoop:scoop.db -p scoop:scoop.db.sql -p scoop:scoop.db.sqlite
+          cargo build --locked --release --manifest-path tools/scoop-db-generator/Cargo.toml
+          generator="$GITHUB_WORKSPACE/tools/scoop-db-generator/target/release/scoop-db-generator"
+          if [[ "$RUNNER_OS" == Windows ]]; then generator="$generator.exe"; fi
+          "$DRIVER" test --release -p scoop:scoop.db -p scoop:scoop.db.sql -p scoop:scoop.db.sqlite --generator "scoop.db=$generator"
           "$DRIVER" test --release -p scoop:scoop.toml -p scoop:scoop.handlebars -p scoop:scoop.terminal.emulator
 
   package:
