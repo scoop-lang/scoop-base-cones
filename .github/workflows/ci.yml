@@ -46,16 +46,11 @@ jobs:
           arch: amd64
       - name: Check the workspace sources for this target
         run: python scripts/check_workspace.py "$TARGET" --driver "$DRIVER"
-      - name: Build the standalone database generator
-        shell: pwsh
-        run: cargo build --locked --release --manifest-path tools/scoop-db-generator/Cargo.toml
       - name: Run release-mode Cone tests
         run: |
           "$DRIVER" test src/scoop.json --release
           "$DRIVER" test src/scoop.concurrent --release
-          generator="$GITHUB_WORKSPACE/tools/scoop-db-generator/target/release/scoop-db-generator"
-          if [[ "$RUNNER_OS" == Windows ]]; then generator="$generator.exe"; fi
-          "$DRIVER" test --release -p scoop:scoop.db -p scoop:scoop.db.sql -p scoop:scoop.db.sqlite --generator "scoop.db=$generator"
+          "$DRIVER" test --release -p scoop:scoop.db -p scoop:scoop.db.sql -p scoop:scoop.db.sqlite
           "$DRIVER" test --release -p scoop:scoop.toml -p scoop:scoop.handlebars -p scoop:scoop.terminal.emulator
 
   package:
