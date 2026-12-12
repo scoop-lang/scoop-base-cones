@@ -1,0 +1,140 @@
+package scoop.toml
+
+import scoop.test.*
+
+@Test
+private class StringAndKeyTests {
+    @Test
+    fun `four string forms preserve their values`() {
+        assertEquals("hello", Toml.parseValue("\"hello\"").asString())
+        assertEquals("C:\\work\\x", Toml.parseValue("'C:\\work\\x'").asString())
+        assertEquals("first\nsecond", Toml.parseValue("\"\"\"\nfirst\nsecond\"\"\"").asString())
+        assertEquals("first\n\\second", Toml.parseValue("'''\nfirst\n\\second'''").asString())
+    }
+
+    @Test
+    fun `all TOML escapes and supplementary scalars`() {
+        val encoded = "\"\\b\\t\\n\\f\\r\\e\\\"\\\\\\xE9\\u4e2d\\U0001F600\""
+        assertEquals("\u{8}\t\n\u{c}\r\u{1b}\"\\é中😀", Toml.parseValue(encoded).asString())
+        assertEquals("\u{0}ÿ", Toml.parseValue("\"\\x00\\xFF\"").asString())
+    }
+
+    @Test
+    fun `line continuation trims horizontal and vertical whitespace`() {
+        val text = "\"\"\"\nThe quick \\ \t\r\n\n  brown \\\n fox.\"\"\""
+        assertEquals("The quick brown fox.", Toml.parseValue(text).asString())
+        assertEquals("value", Toml.parseValue("\"\"\"\\\n value\\\n \"\"\"").asString())
+    }
+
+    @Test
+    fun `multiline quote runs are decoded without swallowing delimiters`() {
+        assertEquals("\"x\"", Toml.parseValue("\"\"\"\"x\"\"\"\"").asString())
+        assertEquals("\"\"x\"\"", Toml.parseValue("\"\"\"\"\"x\"\"\"\"\"").asString())
+        assertEquals("'x'", Toml.parseValue("''''x''''").asString())
+        assertEquals("''x''", Toml.parseValue("'''''x'''''").asString())
+        assertFailsWith<TomlParseException> { Toml.parseValue("\"\"\"x\"\"\"\"\"\"") }
+    }
+
+    @Test
+    fun `CRLF is normalized only in multiline string content`() {
+        assertEquals("a\nb", Toml.parseValue("\"\"\"\r\na\r\nb\"\"\"").asString())
+        assertEquals("a\nb", Toml.parseValue("'''\r\na\r\nb'''").asString())
+        assertEquals("\r", Toml.parseValue("\"\\r\"").asString())
+        assertFailsWith<TomlParseException> { Toml.parseValue("'''a\rb'''") }
+    }
+
+    @Test
+    fun `invalid escapes surrogates and raw controls fail`() {
+        for (
+            text in [
+                "\"\\a\"",
+                "\"\\v\"",
+                "\"\\/\"",
+                "\"\\x0\"",
+                "\"\\uD800\"",
+                "\"\\U00110000\"",
+                "\"\\uD800\\uDC00\"",
+                "\"line\nline\"",
+                "'a\u{7f}'",
+                "\"a\u{0}\"",
+                "\"unterminated",
+                "'''unterminated",
+                "\"\"\"a\\  x\"\"\""
+            ]
+        ) {
+            assertFailsWith<TomlParseException>(Some(text)) { Toml.parseValue(text) }
+        }
+    }
+
+    @Test
+    fun `all string scalars generate valid escaped TOML`() {
+        val text = StringBuilder()
+        var code = 0
+        while (code < 160) {
+            text.append(code.toChar())
+            code += 1
+        }
+        text.append("中文😀\u{10ffff}")
+        val value = text.toString()
+        assertEquals(
+            value,
+            Toml.parseValue(Toml.stringifyValue(TomlValue.fromString(value))).asString()
+        )
+    }
+
+    @Test
+    fun `quoted dotted and empty keys remain distinct`() {
+        val root = Toml.parse("'' = 1\n123 = 2\n'雪.dot' = 3\na . \"b.c\" . d = 4\n").root
+        assertEquals(1L, root[""]!!.asLong())
+        assertEquals(2L, root["123"]!!.asLong())
+        assertEquals(3L, root["雪.dot"]!!.asLong())
+        assertEquals(4L, root["a"]!!["b.c"]!!["d"]!!.asLong())
+        assertEquals(4L, Toml.parse(Toml.stringify(root)).root["a"]!!["b.c"]!!["d"]!!.asLong())
+    }
+
+    @Test
+    fun `bare keys and keys cannot cross lines`() {
+        for (
+            text in [
+                "= 1",
+                "雪 = 1",
+                "a+ = 1",
+                "a..b = 1",
+                "\"\"\"key\"\"\" = 1",
+                "a\n= 1",
+                "a =\n1",
+                "a = 1 b = 2",
+                "[a\nb]",
+                "[[]]"
+            ]
+        ) {
+            assertFailsWith<TomlParseException>(Some(text)) { Toml.parse(text) }
+        }
+    }
+
+    @Test
+    fun `escaped keys participate in duplicate checks`() {
+        assertFailsWith<TomlParseException> { Toml.parse("a = 1\n\"\\x61\" = 2") }
+        assertFailsWith<TomlParseException> { Toml.parse("'a' = 1\n\"a\" = 2") }
+        assertFailsWith<TomlParseException> { Toml.parse("[a]\n[\"\\u0061\"]") }
+    }
+
+    @Test
+    fun `syntax diagnostics retain pointer path and scalar position`() {
+        val error = assertFailsWith<TomlParseException> { Toml.parse("x = 1\n\"a/b~\" = ]") }
+        assertEquals("/a~1b~0", error.path)
+        assertEquals(2L, error.line)
+        assertEquals(10L, error.column)
+        assertEquals(15L, error.offset)
+        assertFailsWith<TomlParseException> { Toml.parse("x = 1\ry = 2") }
+        assertFailsWith<TomlParseException> { Toml.parse("\u{feff}x = 1") }
+    }
+
+    @Test
+    fun `duplicate diagnostics stay on the conflicting statement line`() {
+        val error = assertFailsWith<TomlParseException> { Toml.parse("a = 1\na = 2\n") }
+        assertEquals("/a", error.path)
+        assertEquals(2L, error.line)
+        assertEquals(6L, error.column)
+    }
+}

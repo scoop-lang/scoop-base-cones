@@ -1,0 +1,56 @@
+package scoop.toml
+
+/** A comment's text after the hash, including its original spacing but excluding the newline. */
+public class TomlComment public constructor(public val text: String) : Equals<TomlComment> {
+    init {
+        for (character in text) {
+            if ((character.code < 32 && character != '\t') || character.code == 127) {
+                throw IllegalArgumentException(Some("invalid control character in a TOML comment"))
+            }
+        }
+    }
+
+    public override operator fun equals(other: TomlComment): Boolean = text == other.text
+}
+
+/** Immutable comments belonging to one value, table header, or container. */
+public struct TomlComments(
+    val leading: Array<TomlComment> = [],
+    val inlineComment: TomlComment? = None,
+    val trailing: Array<TomlComment> = []
+)
+
+/** A table root plus comments that belong to the document rather than to a value. */
+public class TomlDocument public constructor(
+    public val root: TomlValue,
+    public val leadingComments: Array<TomlComment> = [],
+    public val trailingComments: Array<TomlComment> = []
+) {
+    init {
+        if (root.kind != TomlKind.Table) {
+            throw IllegalArgumentException(Some("a TOML document root must be a table"))
+        }
+    }
+
+    /** Replaces the root while retaining both document comment lists. */
+    public fun withRoot(value: TomlValue): TomlDocument = TomlDocument(
+        value,
+        leadingComments,
+        trailingComments
+    )
+
+    /** Replaces the document comments while sharing the immutable root. */
+    public fun withComments(
+        leading: Array<TomlComment>,
+        trailing: Array<TomlComment>
+    ): TomlDocument = TomlDocument(root, leading, trailing)
+}
+
+/** Syntax failure at a one-based line/column and a zero-based Unicode scalar offset. */
+public class TomlParseException public constructor(
+    public val path: String,
+    public val line: Long,
+    public val column: Long,
+    public val offset: Long,
+    message: String
+) : Exception(Some(message + " at line " + line.toString() + ", column " + column.toString()))

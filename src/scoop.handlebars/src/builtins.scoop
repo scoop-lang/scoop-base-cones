@@ -1,0 +1,167 @@
+package scoop.handlebars
+
+internal fun Renderer.builtin(name: String, options: HelperOptions): Value {
+    when (name) {
+        "if", "unless" -> {
+            requireBlockArgument(options, 1L)
+            if (name == "unless") {
+                when (helper("if")) {
+                    case Some(val conditional) -> {
+                        val main: BlockCallback = { context, aliases, data ->
+                            options.inverse(context, aliases, data)
+                        }
+                        val alternate: BlockCallback = { context, aliases, data ->
+                            options.fn(context, aliases, data)
+                        }
+                        return conditional(
+                            HelperOptions(
+                                options.name,
+                                options.arguments,
+                                options.hash,
+                                options.context,
+                                options.data,
+                                options.location,
+                                true,
+                                main,
+                                alternate
+                            )
+                        )
+                    }
+
+                    case None -> Unit
+                }
+            }
+            val conditional = options[0L].resolve(options.context)
+            val truth = conditional.isTruthy(jsTruthy(options.hash["includeZero"]))
+            return Value
+                .text(
+                    if (truth != (name == "unless")) options.fn() else options.inverse()
+                )
+        }
+
+        "with" -> {
+            requireBlockArgument(options, 1L)
+            val context = options[0L].resolve(options.context)
+            return Value
+                .text(
+                    if (context.isTruthy(true))
+                        options.fn(context, [context])
+                    else
+                        options.inverse()
+                )
+        }
+
+        "each" -> {
+            requireBlockArgument(options, 1L)
+            return Value.text(renderEach(options[0L].resolve(options.context), options))
+        }
+
+        "lookup" -> {
+            if (options.arguments.size != 2L)
+                throw TemplateException("lookup requires two arguments", options.location)
+            val value = options[0L]
+            return if (!jsTruthy(value)) value else value[propertyKey(options[1L])]
+        }
+
+        "log" -> {
+            var level = options.hash["level"]
+            if (isNullish(level)) level = options.data["level"]
+            if (isNullish(level)) level = Value.number(1)
+            engine.logger(level, options.arguments)
+            return Value.undefined()
+        }
+
+        "helperMissing" -> {
+            if (options.arguments.size != 0L)
+                throw TemplateException(f"Missing helper '${options.name}'", options.location)
+            return Value.undefined()
+        }
+
+        "blockHelperMissing" -> {
+            requireBlockArgument(options, 1L)
+            val value = options[0L]
+            return Value
+                .text(
+                    when (value.node) {
+                        case ValueNode.BooleanValue(val truth) ->
+                            if (truth) options.fn() else options.inverse()
+                        case ValueNode.Undefined -> options.inverse()
+                        case ValueNode.Null -> options.inverse()
+
+                        case ValueNode.Sequence(_) -> {
+                            val each = helper("each")
+                            if (each.isPresent())
+                                each!!(options).toText()
+                            else
+                                renderEach(value, options)
+                        }
+
+                        else -> options.fn(value)
+                    }
+                )
+        }
+
+        else -> throw TemplateException(f"Missing helper '${name}'", options.location)
+    }
+}
+
+private fun requireBlockArgument(options: HelperOptions, count: Long) {
+    if (options.arguments.size != count)
+        throw TemplateException(
+            f"${options.name} requires exactly ${count} argument(s)",
+            options.location
+        )
+    if (!options.isBlock)
+        throw TemplateException(f"${options.name} requires a block", options.location)
+}
+
+private fun renderEach(value: Value, options: HelperOptions): String {
+    val output = StringBuilder()
+    if (value.kind != ValueKind.Array && value.kind != ValueKind.Object) return options.inverse()
+    if (value.size == 0L) return options.inverse()
+    if (value.kind == ValueKind.Array) {
+        var index = 0L
+        for (item in value.elements()) {
+            val key = Value.number(index)
+            output
+                .append(
+                    options
+                        .fn(item, [item, key], iterationData(options.data, key, index, value.size))
+                )
+            index += 1L
+        }
+    } else {
+        var index = 0L
+        for ((name, item) in value.members()) {
+            val key = Value.text(name)
+            output
+                .append(
+                    options
+                        .fn(item, [item, key], iterationData(options.data, key, index, value.size))
+                )
+            index += 1L
+        }
+    }
+    return output.toString()
+}
+
+private fun iterationData(data: Value, key: Value, index: Long, count: Long): Value = mergeValues(
+    data,
+    [
+        ("key", key),
+        ("index", Value.number(index)),
+        ("first", Value.boolean(index == 0L)),
+        ("last", Value.boolean(index + 1L == count))
+    ]
+)
+
+internal fun isNullish(value: Value): Boolean = value.kind ==
+    ValueKind.Undefined ||
+    value.kind ==
+    ValueKind.Null
+
+internal fun jsTruthy(value: Value): Boolean = value.kind == ValueKind.Array || value.isTruthy()
+
+internal fun propertyKey(value: Value): String = if (value.kind == ValueKind.Null)
+    "null"
+else if (value.kind == ValueKind.Undefined) "undefined" else value.toText()

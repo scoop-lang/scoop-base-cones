@@ -1,0 +1,117 @@
+package scoop.toml
+
+internal fun readTomlString(reader: TomlReader, path: String, key: Boolean = false): String {
+    val quote = reader.take(path)
+    val multiline = reader.peek() == Some(quote) && reader.peek(1L) == Some(quote)
+    if (multiline) {
+        if (key) throw reader.error(path, "a key cannot use a multiline string")
+        reader.take(path)
+        reader.take(path)
+        reader.newline(path)
+    }
+    val result = StringBuilder()
+    while (reader.peek() != None) {
+        val character = reader.take(path)
+        if (character == quote) {
+            if (!multiline) return result.toString()
+            var count = 1
+            while (count < 5 && reader.peek() == Some(quote)) {
+                reader.take(path)
+                count += 1
+            }
+            if (count >= 3) {
+                var extra = count - 3
+                while (extra > 0) {
+                    result.append(quote)
+                    extra -= 1
+                }
+                return result.toString()
+            }
+            result.append(quote)
+            if (count == 2) result.append(quote)
+        } else if (character == '\\' && quote == '"') {
+            if (multiline &&
+                (
+                    reader.peek() ==
+                        Some(' ') ||
+                        reader.peek() ==
+                        Some('\t') ||
+                        reader.peek() ==
+                        Some('\n') ||
+                        reader.peek() ==
+                        Some('\r')
+                )
+            ) {
+                reader.horizontal()
+                if (!reader.newline(path))
+                    throw reader.error(path, "a line continuation requires a newline")
+                while (true) {
+                    reader.horizontal()
+                    if (!reader.newline(path)) break
+                }
+            } else
+                result.append(readTomlEscape(reader, path))
+        } else if (character == '\n' || character == '\r') {
+            if (!multiline) throw reader.error(path, "newline in a single-line string")
+            if (character == '\r') reader.expect('\n', path)
+            result.append('\n')
+        } else {
+            if ((character.code < 32 && character != '\t') || character.code == 127) {
+                throw reader.error(path, "unescaped control character in string")
+            }
+            result.append(character)
+        }
+    }
+    throw reader.error(path, "unterminated string")
+}
+
+private fun readTomlEscape(reader: TomlReader, path: String): Char = when (reader.take(path)) {
+    case 'b' -> '\u{8}'
+    case 't' -> '\t'
+    case 'n' -> '\n'
+    case 'f' -> '\u{c}'
+    case 'r' -> '\r'
+    case 'e' -> '\u{1b}'
+    case '"' -> '"'
+    case '\\' -> '\\'
+    case 'x' -> readTomlUnicode(reader, path, 2)
+    case 'u' -> readTomlUnicode(reader, path, 4)
+    case 'U' -> readTomlUnicode(reader, path, 8)
+    else -> throw reader.error(path, "invalid string escape")
+}
+
+private fun readTomlUnicode(reader: TomlReader, path: String, count: Int): Char {
+    var value = 0L
+    var index = 0
+    while (index < count) {
+        val digit = radixDigit(reader.take(path))
+        if (digit < 0) throw reader.error(path, "expected a hexadecimal digit")
+        value = value * 16L + digit.toLong()
+        index += 1
+    }
+    if (value > 1114111L || (value >= 55296L && value <= 57343L)) {
+        throw reader.error(path, "escape is not a Unicode scalar value")
+    }
+    return value.toInt().toChar()
+}
+
+internal fun readTomlKey(reader: TomlReader, path: String): Array<String> {
+    val parts = ArrayList<String>()
+    while (true) {
+        reader.horizontal()
+        if (reader.peek() == Some('"') || reader.peek() == Some('\'')) {
+            parts.add(readTomlString(reader, path, true))
+        } else {
+            val part = StringBuilder()
+            var size = 0L
+            while (reader.peek() != None && bareKeyCharacter(reader.peek()!!)) {
+                part.append(reader.take(path))
+                size += 1L
+            }
+            if (size == 0L) throw reader.error(path, "expected a key")
+            parts.add(part.toString())
+        }
+        reader.horizontal()
+        if (!reader.accept('.')) return parts.toArray()
+    }
+}

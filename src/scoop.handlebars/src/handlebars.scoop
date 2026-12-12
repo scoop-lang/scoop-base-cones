@@ -1,0 +1,91 @@
+package scoop.handlebars
+
+import scoop.collections.*
+import scoop.json.JsonValue
+
+/** An independent registry. Compile once and render repeatedly with different data. */
+public class Handlebars public constructor() {
+    internal val helpers: HashMap<String, Helper> = HashMap<String, Helper>()
+    internal val partials: HashMap<String, PartialDefinition> = HashMap<String, PartialDefinition>()
+    internal val decorators: HashMap<String, Decorator> = HashMap<String, Decorator>()
+
+    /** The log helper delegates here. The default writes argument text to standard output. */
+    public var logger: Logger = { _, arguments ->
+        val text = StringBuilder()
+        var first = true
+        for (argument in arguments) {
+            if (!first) text.append(" ")
+            first = false
+            text.append(argument.toText())
+        }
+        println(text.toString())
+    }
+
+    /** Parses immediately. Syntax errors report the supplied template name and position. */
+    public fun compile(
+        source: String,
+        name: String = "<template>",
+        options: CompileOptions = CompileOptions()
+    ): Template = Template(this, Parser(Source(name, source), options).parse(), name, options)
+
+    public fun render(
+        source: String,
+        context: Value = Value.undefined(),
+        options: RenderOptions = RenderOptions()
+    ): String = compile(source).render(context, options)
+
+    public fun render(
+        source: String,
+        context: JsonValue,
+        options: RenderOptions = RenderOptions()
+    ): String = render(source, Value.fromJson(context), options)
+
+    public fun registerHelper(name: String, helper: Helper) {
+        helpers[name] = helper
+    }
+    public fun unregisterHelper(name: String) {
+        helpers.remove(name)
+    }
+
+    /** Source partials compile lazily with the invoking template's compile options. */
+    public fun registerPartial(name: String, source: String) {
+        partials[name] = PartialDefinition.SourceText(source)
+    }
+    public fun registerPartial(name: String, template: Template) {
+        partials[name] = PartialDefinition.Compiled(template)
+    }
+    public fun registerPartial(name: String, partial: Partial) {
+        partials[name] = PartialDefinition.Callback(partial)
+    }
+    public fun unregisterPartial(name: String) {
+        partials.remove(name)
+    }
+    public fun registerDecorator(name: String, decorator: Decorator) {
+        decorators[name] = decorator
+    }
+    public fun unregisterDecorator(name: String) {
+        decorators.remove(name)
+    }
+}
+
+/** Immutable compiled syntax; each render allocates its own context and lexical scopes. */
+public class Template internal constructor(
+    internal val engine: Handlebars,
+    internal val program: Program,
+    public val name: String,
+    internal val options: CompileOptions
+) {
+    public fun render(
+        context: Value = Value.undefined(),
+        options: RenderOptions = RenderOptions()
+    ): String = Renderer(engine, this.options, options).render(program, context)
+
+    public fun render(context: JsonValue, options: RenderOptions = RenderOptions()): String =
+        render(Value.fromJson(context), options)
+}
+
+internal enum PartialDefinition {
+    SourceText(String), Compiled(Template), Inline(Program, CompileOptions, Scope), Callback(
+        Partial
+    )
+}

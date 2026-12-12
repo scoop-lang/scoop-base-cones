@@ -1,0 +1,134 @@
+package scoop.handlebars
+
+internal fun Renderer.evaluate(
+    expression: Expression,
+    scope: Scope,
+    config: CompileOptions,
+    strict: Boolean
+): Value = when (expression) {
+    case Expression.Literal(val value) -> value
+    case Expression.Lookup(val path) -> lookupPath(path, scope, config, strict)
+    case Expression.Subexpression(val call) -> invoke(call, scope, config, None, None, true)
+}
+
+internal fun Renderer.evaluateArguments(call: Call, scope: Scope, config: CompileOptions): Array<
+    Value
+> = Array<Value>(call.arguments.size) { index ->
+    evaluate(call.arguments[index], scope, config, false)
+}
+
+internal fun Renderer.evaluateHash(call: Call, scope: Scope, config: CompileOptions): Value {
+    val fields = ArrayList<(String, Value)>()
+    for (argument in call.hash)
+        fields.add((argument.name, evaluate(argument.value, scope, config, false)))
+    return Value.objectValue(fields)
+}
+
+internal fun Renderer.helperOptions(
+    call: Call,
+    scope: Scope,
+    config: CompileOptions,
+    body: Option<Program>,
+    inverse: Option<Program>,
+    arguments: Array<Value>
+): HelperOptions {
+    val main: BlockCallback = { context, aliases, data ->
+        if (!body.isPresent())
+            ""
+        else
+            renderProgram(
+                body!!,
+                scope.child(context, data, body!!.blockParams, aliases),
+                config
+            )
+    }
+    val alternate: BlockCallback = { context, aliases, data ->
+        if (!inverse.isPresent())
+            ""
+        else
+            renderProgram(
+                inverse!!,
+                scope.child(context, data, inverse!!.blockParams, aliases),
+                config
+            )
+    }
+    return HelperOptions(
+        call.name,
+        arguments,
+        evaluateHash(call, scope, config),
+        scope.context.value,
+        scope.data.value,
+        call.location,
+        body.isPresent(),
+        main,
+        alternate
+    )
+}
+
+internal fun Renderer.invoke(
+    call: Call,
+    scope: Scope,
+    config: CompileOptions,
+    body: Option<Program>,
+    inverse: Option<Program>,
+    subexpression: Boolean
+): Value {
+    val arguments = evaluateArguments(call, scope, config)
+    val options = helperOptions(call, scope, config, body, inverse, arguments)
+    val explicitCall = arguments.size > 0L || call.hash.size > 0L || subexpression
+    var name: String? = when (call.head) {
+        case Expression.Lookup(val path) -> path.helperName
+        case Expression.Literal(_) -> Some(call.name)
+        case Expression.Subexpression(_) -> None
+    }
+    if (name.isPresent() && scope.findAlias(name!!).isPresent()) name = None
+    if (name.isPresent() && config.knownHelpersOnly) {
+        var known = isBuiltinName(name!!)
+        for (item in config.knownHelpers)
+            if (item == name!!) known = true
+        if (!known) name = None
+    }
+    if (name.isPresent()) {
+        val registered = helper(name!!)
+        if (registered.isPresent()) return registered!!(options)
+        if (isBuiltinName(name!!)) return builtin(name!!, options)
+    }
+    val value = when (call.head) {
+        case Expression.Lookup(val path) -> lookupPath(path, scope, config, true)
+        case Expression.Literal(_) -> scope.context.value[call.name]
+        case Expression.Subexpression(val nested) ->
+            invoke(
+                nested,
+                scope,
+                config,
+                None,
+                None,
+                true
+            )
+    }
+    if (explicitCall) {
+        if (value.kind == ValueKind.Function) return value.resolve(scope.context.value)
+        if (value.kind != ValueKind.Undefined)
+            throw TemplateException(f"'${call.name}' is not a helper", call.location)
+        val missing = helper("helperMissing")
+        if (missing.isPresent()) return missing!!(options)
+        if (arguments.size == 0L) return Value.undefined()
+        throw TemplateException(f"Missing helper '${call.name}'", call.location)
+    }
+    var resolved = value.resolve(scope.context.value)
+    if (resolved.kind == ValueKind.Undefined && name.isPresent()) {
+        when (helper("helperMissing")) {
+            case Some(val missing) -> resolved = missing(options)
+            case None -> Unit
+        }
+    }
+    if (body.isPresent()) {
+        val missing = helper("blockHelperMissing")
+        val sectionOptions = helperOptions(call, scope, config, body, inverse, [resolved])
+        return if (!missing.isPresent())
+            builtin("blockHelperMissing", sectionOptions)
+        else
+            missing!!(sectionOptions)
+    }
+    return resolved
+}

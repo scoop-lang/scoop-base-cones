@@ -166,8 +166,9 @@ def stage(project, data, native):
         prepare_helper(root, project, manifest)
     facts = data["facts"]
     native_assets(manifest, root, sorted(facts), facts, native, project / "vendor", {})
-    for license in ("LICENSE-MIT", "LICENSE-APACHE"):
-        filecopy(project / license, root / license)
+    if not (root / "LICENSE").is_file():
+        for license in ("LICENSE-MIT", "LICENSE-APACHE"):
+            filecopy(project / license, root / license)
     (root / "Cone.toml").write_text(tomli_w.dumps(manifest), encoding="utf-8")
     workspace = read_manifest(project)
     workspace["workspace"]["members"] = [data["path"]]

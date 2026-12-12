@@ -1,0 +1,213 @@
+package scoop.toml
+
+import scoop.collections.Map
+import scoop.collections.LinkedHashMap
+import scoop.datetime.LocalDate
+import scoop.json.Json
+import scoop.test.*
+
+@Test
+private class CodecTests {
+    @Test
+    fun `same generated codec serves TOML and JSON`() {
+        val value = CodecConfig("demo", (9L, "point"), Some("hello"))
+        val toml = Toml.decodeFromString<CodecConfig>(Toml.encodeToString(value))
+        val json = Json.decodeFromString<CodecConfig>(Json.encodeToString(value))
+        assertEquals(value, toml)
+        assertEquals(value, json)
+        val root = Toml.encodeToValue(value)
+        assertTrue(root.containsKey("app_name"))
+        assertFalse(root.containsKey("name"))
+        assertFalse(root.containsKey("cached"))
+    }
+
+    @Test
+    fun `missing defaults and optional values follow generator semantics`() {
+        val value = Toml
+            .decodeFromString<CodecConfig>(
+                "app_name = 'demo'\ncoordinates = [9, 'point']\nunknown = 7"
+            )
+        assertEquals("demo", value.name)
+        assertEquals(None, value.note)
+        assertTrue(value.enabled)
+        assertEquals(17L, value.cached)
+        assertFalse(Toml.encodeToValue(value).containsKey("note"))
+        assertFailsWith<DecodingException> {
+            Toml.decodeFromString<CodecConfig>("coordinates = [9, 'point']")
+        }
+    }
+
+    @Test
+    fun `enum unit named and positional payloads roundtrip`() {
+        for (
+            value in [
+                CodecChoice.Empty,
+                CodecChoice.Position(3L, "x"),
+                CodecChoice.Named("n", true)
+            ]
+        ) {
+            assertEquals(value, Toml.decodeFromString<CodecChoice>(Toml.encodeToString(value)))
+        }
+        assertTrue(Toml.encodeToValue(CodecChoice.Empty).containsKey("empty"))
+        assertFailsWith<DecodingException> { Toml.decodeFromString<CodecChoice>("[Unknown]") }
+        assertFailsWith<DecodingException> {
+            Toml.decodeFromString<CodecChoice>("[empty]\n[Named]\nname='n'\nenabled=true")
+        }
+    }
+
+    @Test
+    fun `recursive generated codecs compose nested containers`() {
+        val tree = CodecTree(
+            "root",
+            [CodecTree("branch", [CodecTree("leaf", [])]), CodecTree("last", [])]
+        )
+        val result = Toml.decodeFromString<CodecTree>(Toml.encodeToString(tree))
+        assertEquals("root", result.name)
+        assertEquals(2L, result.children.size)
+        assertEquals("leaf", result.children[0L].children[0L].name)
+        assertEquals(0L, result.children[1L].children.size)
+    }
+
+    @Test
+    fun `generic codec dependencies are reused in fields and arrays`() {
+        val encoder = ValueEncoderFunction<Long> { value, target ->
+            Long.encode(value + 10L, target)
+        }
+        val decoder = ValueDecoderFunction<Long> { source -> Long.decode(source) - 10L }
+        val value = CodecBox<Long>(2L, [3L, 4L])
+        val text = Toml.encodeToString(value, CodecBoxEncoder<Long>(encoder))
+        val root = Toml.parse(text).root
+        assertEquals(12L, root["item"]!!.asLong())
+        assertEquals(13L, root["extras"]!![0L].asLong())
+        val result = Toml.decodeFromString(text, CodecBoxDecoder<Long>(decoder))
+        assertEquals(2L, result.item)
+        assertEquals(4L, result.extras[1L])
+    }
+
+    @Test
+    fun `nested generic codecs accept explicit strategies`() {
+        val value = CodecBox<CodecBox<Long>>(CodecBox<Long>(1L, [2L]), [])
+        val encoder = CodecBoxEncoder<CodecBox<Long>>(CodecBoxEncoder<Long>(Long.Companion))
+        val decoder = CodecBoxDecoder<CodecBox<Long>>(CodecBoxDecoder<Long>(Long.Companion))
+        val result = Toml.decodeFromString(Toml.encodeToString(value, encoder), decoder)
+        assertEquals(1L, result.item.item)
+        assertEquals(2L, result.item.extras[0L])
+    }
+
+    @Test
+    fun `dynamic subtrees retain comments through generated codecs`() {
+        val decoded = Toml
+            .decodeFromString<CodecDynamic>(
+                "title='demo'\n# data\n[data] # table\nvalue=3 # v\n"
+            )
+        assertEquals(" data", decoded.data.comments.leading[0L].text)
+        assertEquals(" table", decoded.data.comments.inlineComment!!.text)
+        assertEquals(" v", decoded.data["value"]!!.comments.inlineComment!!.text)
+        val again = Toml.decodeFromString<CodecDynamic>(Toml.encodeToString(decoded))
+        assertEquals(" v", again.data["value"]!!.comments.inlineComment!!.text)
+        assertEquals(3L, again.data["value"]!!.asLong())
+    }
+
+    @Test
+    fun `native temporal companions work in generated records`() {
+        val time = TomlTime(12, 34, 56, "123456789012")
+        val dateTime = TomlOffsetDateTime(
+            TomlLocalDateTime(LocalDate(2024, 2, 29), time),
+            TomlOffset(0, true)
+        )
+        val value = CodecNativeTime(time, dateTime)
+        val root = Toml.encodeToValue(value)
+        assertEquals(TomlKind.LocalTime, root["time"]!!.kind)
+        assertEquals(TomlKind.OffsetDateTime, root["changed"]!!.kind)
+        val result = Toml.decodeFromString<CodecNativeTime>(Toml.stringify(root))
+        assertEquals(time, result.time)
+        assertEquals(dateTime, result.changed)
+    }
+
+    @Test
+    fun `explicit null requests fail instead of dropping values`() {
+        val required = assertFailsWith<EncodingException> { Toml.encodeToString(CodecRequired()) }
+        assertEquals("/value", required.path)
+        val explicit = assertFailsWith<EncodingException> { Toml.encodeToString(CodecNull()) }
+        assertEquals("/value", explicit.path)
+        assertFailsWith<EncodingException> { Toml.encodeToValue(Unit, UnitEncoder) }
+        assertFailsWith<EncodingException> {
+            Toml.encodeToValue(None, Option<Long>.Companion.encoder(Long.Companion))
+        }
+        val array = assertFailsWith<EncodingException> {
+            Toml.encodeToValue<Array<Long?>>([Some(1L), None])
+        }
+        assertEquals("/1", array.path)
+        assertFailsWith<DecodingException> { Toml.decodeFromString<CodecRequired>("") }
+        assertEquals(Some(2L), Toml.decodeFromString<CodecRequired>("value=2").value)
+    }
+
+    @Test
+    fun `None cannot silently replace a non None default`() {
+        assertEquals(Some(4L), Toml.decodeFromString<CodecDefaultOption>("").value)
+        assertFailsWith<EncodingException> { Toml.encodeToString(CodecDefaultOption(None)) }
+        assertEquals(Some(9L), Toml.decodeFromString<CodecDefaultOption>("value=9").value)
+    }
+
+    @Test
+    fun `generic Option data does not gain field omission`() {
+        val encoder = CodecBoxEncoder<Long?>(Option<Long>.Companion.encoder(Long.Companion))
+        val error = assertFailsWith<EncodingException> {
+            Toml.encodeToString(CodecBox<Long?>(None, []), encoder)
+        }
+        assertEquals("/item", error.path)
+    }
+
+    @Test
+    fun `String key maps have explicit table strategies`() {
+        val values = LinkedHashMap<String, Long>()
+        values.put("first", 1L)
+        values.put("a.b", 2L)
+        val map: Map<String, Long> = values
+        val text = Toml.encodeToString(map, Toml.tableEncoder<Long>())
+        val result = Toml.decodeFromString(text, Toml.tableDecoder<Long>())
+        assertEquals(Some(1L), result["first"])
+        assertEquals(Some(2L), result["a.b"])
+        assertEquals("first", Toml.parse(text).root.keys()[0L])
+    }
+
+    @Test
+    fun `document APIs enforce a table root but value APIs allow scalars`() {
+        assertEquals(3L, Toml.decodeFromValue<Long>(Toml.encodeToValue(3L)))
+        assertFailsWith<EncodingException> { Toml.encodeToString(3L) }
+        assertFailsWith<EncodingException> { Toml.encodeToDocument([1L, 2L]) }
+        assertFailsWith<IllegalArgumentException> { TomlDocument(TomlValue.fromLong(3L)) }
+        val value = CodecConfig("demo", (2L, "point"))
+        assertEquals(value, Toml.decodeFromDocument<CodecConfig>(Toml.encodeToDocument(value)))
+    }
+
+    @Test
+    fun `whole input is validated even when decoder ignores it`() {
+        val ignore = ValueDecoderFunction<Long> { _ -> 42L }
+        assertEquals(42L, Toml.decodeFromString("valid=1\nunknown={a=2}", ignore))
+        assertFailsWith<TomlParseException> {
+            Toml.decodeFromString("valid=1\nunknown={a=2,a=3}", ignore)
+        }
+        assertFailsWith<TomlParseException> { Toml.decodeFromString("valid=1\ntrailing", ignore) }
+    }
+
+    @Test
+    fun `user and constructor exceptions propagate without rewriting`() {
+        val encode = ValueEncoderFunction<Long> { _, _ -> throw CodecConstructorException() }
+        val decode = ValueDecoderFunction<Long> { _ -> throw CodecConstructorException() }
+        assertFailsWith<CodecConstructorException> { Toml.encodeToValue(1L, encode) }
+        assertFailsWith<CodecConstructorException> { Toml.decodeFromString("x=1", decode) }
+        assertFailsWith<CodecConstructorException> {
+            Toml.decodeFromString<CodecGuarded>("number=-1")
+        }
+        assertEquals(1L, Toml.decodeFromString<CodecGuarded>("number=1").number)
+    }
+
+    @Test
+    fun `native TOML value and date codecs reject other formats`() {
+        assertFailsWith<EncodingException> { Json.encodeToString(TomlValue.fromLong(1L)) }
+        assertFailsWith<DecodingException> { Json.decodeFromString<TomlValue>("1") }
+        assertFailsWith<EncodingException> { Json.encodeToString(TomlTime(12, 30)) }
+        assertFailsWith<DecodingException> { Json.decodeFromString<TomlTime>("\"12:30\"") }
+    }
+}

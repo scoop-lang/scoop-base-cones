@@ -1,0 +1,197 @@
+package scoop.handlebars
+
+import scoop.json.*
+import scoop.test.*
+
+@Test
+private class ExtensionTests {
+    @Test
+    fun `missing helper hook participates in inline subexpression and block resolution`() {
+        val engine = Handlebars()
+        engine.registerHelper("helperMissing", { options -> Value.text("missing:" + options.name) })
+        engine.registerHelper("echo", { options -> options[0L] })
+        assertEquals(
+            "missing:x/missing:x/yes=missing:x",
+            engine.render("{{x}}/{{echo (x)}}/{{#x}}yes={{this}}{{else}}no{{/x}}")
+        )
+    }
+
+    @Test
+    fun `block missing hook receives resolved values and renderer callbacks`() {
+        val engine = Handlebars()
+        engine
+            .registerHelper(
+                "blockHelperMissing",
+                { o -> Value.text("[" + o[0L].toText() + ":" + o.fn() + "]") }
+            )
+        assertEquals(
+            "[Ada:body]",
+            engine.render("{{#name}}body{{/name}}", Json.parse("{\"name\":\"Ada\"}"))
+        )
+    }
+
+    @Test
+    fun `unless delegates to an overridden if helper`() {
+        val engine = Handlebars()
+        engine.registerHelper("if", { options -> Value.text(options.fn()) })
+        assertEquals("inverse", engine.render("{{#unless true}}main{{else}}inverse{{/unless}}"))
+    }
+
+    @Test
+    fun `implicit array sections respect an overridden each helper`() {
+        val engine = Handlebars()
+        engine.registerHelper("each", { _ -> Value.text("override") })
+        assertEquals(
+            "override",
+            engine.render("{{#items}}body{{/items}}", Json.parse("{\"items\":[1]}"))
+        )
+    }
+
+    @Test
+    fun `programmatic partials receive hashes data and caller block`() {
+        val engine = Handlebars()
+        val partial: Partial = { options ->
+            assertTrue(options.hasBlock)
+            assertEquals("frame", options.name)
+            assertEquals("value", options.hash["label"].toText())
+            assertEquals("root", options.data["root"]["name"].toText())
+            "<" + options.fn(options.context["child"]) + ">"
+        }
+        engine.registerPartial("frame", partial)
+        assertEquals(
+            "<leaf/root>",
+            engine
+                .render(
+                    "{{#> frame label='value'}}{{name}}/{{../name}}{{/frame}}",
+                    Json.parse("{\"name\":\"root\",\"child\":{\"name\":\"leaf\"}}")
+                )
+        )
+        engine.unregisterPartial("frame")
+        assertEquals("fallback", engine.render("{{#> frame}}fallback{{/frame}}"))
+    }
+
+    @Test
+    fun `compiled partials use runtime registrations`() {
+        val engine = Handlebars()
+        val compiler = Handlebars()
+        engine.registerPartial("p", compiler.compile("{{label}} {{name}}"))
+        engine.registerHelper("label", { _ -> Value.text("Hello") })
+        assertEquals(
+            "Hello Ada",
+            engine.render("{{> p user}}", Json.parse("{\"user\":{\"name\":\"Ada\"}}"))
+        )
+    }
+
+    @Test
+    fun `inline partials keep definition depths and can shadow recursively`() {
+        val engine = Handlebars()
+        assertEquals(
+            "O/ROOT",
+            engine
+                .render(
+                    "{{#with user}}{{#*inline 'p'}}{{name}}/{{../name}}{{/inline}}{{> p other}}{{/with}}",
+                    Json
+                        .parse(
+                            "{\"name\":\"ROOT\",\"user\":{\"name\":\"U\",\"other\":{\"name\":\"O\"}}}"
+                        )
+                )
+        )
+        assertEquals(
+            "abc",
+            engine
+                .render(
+                    "{{#*inline 'node'}}{{name}}{{#each children}}{{> node}}{{/each}}{{/inline}}{{> node tree}}",
+                    Json
+                        .parse(
+                            "{\"tree\":{\"name\":\"a\",\"children\":[{\"name\":\"b\",\"children\":[{\"name\":\"c\"}]}]}}"
+                        )
+                )
+        )
+    }
+
+    @Test
+    fun `throwing extensions preserve their original exception and do not leak local partials`() {
+        val engine = Handlebars()
+        val failure = IllegalArgumentException(Some("extension failure"))
+        engine.registerHelper("explode", { _ -> throw failure })
+        val error = assertFailsWith<IllegalArgumentException> {
+            engine.render("{{#*inline 'p'}}local{{/inline}}{{explode}}")
+        }
+        assertTrue(error === failure)
+        assertFailsWith<TemplateException> { engine.render("{{> p}}") }
+    }
+
+    @Test
+    fun `engine instances and runtime data remain independent`() {
+        val first = Handlebars()
+        val second = Handlebars()
+        first.registerHelper("custom", { _ -> Value.text("first") })
+        assertEquals("first", first.render("{{custom}}"))
+        assertEquals("", second.render("{{custom}}"))
+        val data = Value.objectValue([("site", Value.text("test"))])
+        assertEquals(
+            "test/root",
+            first
+                .compile("{{@site}}/{{@root.name}}")
+                .render(
+                    Value.objectValue([("name", Value.text("root"))]),
+                    RenderOptions(data = data)
+                )
+        )
+        assertEquals(ValueKind.Undefined, data["root"].kind)
+    }
+
+    @Test
+    fun `container factories snapshot arrays and duplicate fields preserve key position`() {
+        val values = ArrayList<Value>()
+        values.add(Value.text("first"))
+        val array = Value.array(values)
+        values[0L] = Value.text("changed")
+        values.add(Value.text("later"))
+        assertEquals("first", array.toText())
+        val objectValue = Value
+            .objectValue(
+                [("b", Value.number(1)), ("a", Value.number(2)), ("b", Value.number(3))]
+            )
+        assertEquals("b", objectValue.members()[0L]._1)
+        assertEquals("3", objectValue["b"].toText())
+        assertEquals(ValueKind.Undefined, objectValue["missing"].kind)
+    }
+
+    @Test
+    fun `nonfinite values follow Handlebars conditional and string semantics`() {
+        val values = Value
+            .objectValue(
+                [
+                    ("nan", Value.number(Double.NaN)),
+                    ("positive", Value.number(Double.POSITIVE_INFINITY)),
+                    ("negative", Value.number(Double.NEGATIVE_INFINITY))
+                ]
+            )
+        assertEquals(
+            "NaN/Infinity/-Infinity/no",
+            Handlebars()
+                .render(
+                    "{{nan}}/{{positive}}/{{negative}}/{{#if nan}}yes{{else}}no{{/if}}",
+                    values
+                )
+        )
+        assertEquals("Infinity", Handlebars().render("{{this}}", Json.parse("1e400")))
+        assertEquals("-Infinity", Handlebars().render("{{this}}", Json.parse("-1e400")))
+        assertEquals("0", Handlebars().render("{{this}}", Json.parse("1e-400")))
+    }
+
+    @Test
+    fun `compiled template can render a substantial collection repeatedly`() {
+        val items = Array<Value>(5000L) { index -> Value.number(index) }
+        val expected = StringBuilder()
+        for (index in 0L..4999L) {
+            expected.append(index);
+            expected.append(';')
+        }
+        val template = Handlebars().compile("{{#each this}}{{this}};{{/each}}")
+        assertEquals(expected.toString(), template.render(Value.array(items)))
+        assertEquals("", template.render(Value.array([])))
+        assertEquals("7;", template.render(Value.array([Value.number(7)])))
+    }
+}

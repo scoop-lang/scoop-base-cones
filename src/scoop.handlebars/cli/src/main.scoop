@@ -1,0 +1,203 @@
+package scoop.handlebars.cli
+
+import scoop.cli.*
+import scoop.handlebars.*
+import scoop.json.*
+import scoop.platform.fs.*
+import scoop.platform.io.*
+import scoop.text.*
+
+private struct Options(
+    @CliArgument(
+        position = 0L,
+        help = "Template file, or - for stdin",
+        valueName = "TEMPLATE"
+    ) val source: String,
+    @CliOption(
+        names = ["--data", "-d"],
+        help = "JSON data file, or - for stdin",
+        valueName = "FILE"
+    ) val data: String? = None,
+    @CliOption(
+        names = ["--output", "-o"],
+        help = "Write to a file instead of stdout",
+        valueName = "FILE"
+    ) val output: String? = None,
+    @CliOption(
+        names = ["--partial", "-p"],
+        help = "Register a partial; may be repeated",
+        valueName = "NAME=FILE"
+    ) val partials: Array<String> = [],
+    @CliFlag(
+        names = ["--precompile"],
+        help = "Emit a portable precompiled JSON AST"
+    ) val precompile: Boolean = false,
+    @CliFlag(
+        names = ["--compiled"],
+        help = "Read TEMPLATE as a precompiled JSON AST"
+    ) val compiled: Boolean = false,
+    @CliFlag(
+        names = ["--strict"],
+        help = "Reject missing interpolation paths"
+    ) val strict: Boolean = false,
+    @CliFlag(names = ["--no-escape"], help = "Disable HTML escaping") val noEscape: Boolean = false,
+    @CliFlag(names = ["--compat"], help = "Enable recursive context lookup") val compat: Boolean =
+        false,
+    @CliFlag(
+        names = ["--ignore-standalone"],
+        help = "Keep standalone tag whitespace"
+    ) val ignoreStandalone: Boolean = false,
+    @CliFlag(
+        names = ["--prevent-indent"],
+        help = "Do not indent every line of partial output"
+    ) val preventIndent: Boolean = false,
+    @CliFlag(
+        names = ["--explicit-partial-context"],
+        help = "Require explicit context for partials"
+    ) val explicitPartialContext: Boolean = false
+) {
+    @GenerateWith("scoop.cli", ["CliArguments<Options>"])
+    companion object : CliArguments<Options> {
+        // Keep binding linear while the generator supplies the argument layout.
+        public override fun bind(values: CliValues): Options {
+            val defaults = Options(values.required("source").readString())
+            val partials = when (values.optional("partials")) {
+                case Some(val field) ->
+                    CliParsers
+                        .array(CliParsers.stringValue)
+                        .parseValue(
+                            field
+                        )
+                case None -> defaults.partials
+            }
+            return Options(
+                source = defaults.source,
+                data = values.optional("data")?.readString(),
+                output = values.optional("output")?.readString(),
+                partials = partials,
+                precompile = values.optional("precompile")?.readBoolean() ?: defaults.precompile,
+                compiled = values.optional("compiled")?.readBoolean() ?: defaults.compiled,
+                strict = values.optional("strict")?.readBoolean() ?: defaults.strict,
+                noEscape = values.optional("noEscape")?.readBoolean() ?: defaults.noEscape,
+                compat = values.optional("compat")?.readBoolean() ?: defaults.compat,
+                ignoreStandalone = values.optional("ignoreStandalone")?.readBoolean() ?:
+                    defaults.ignoreStandalone,
+                preventIndent = values.optional("preventIndent")?.readBoolean() ?:
+                    defaults.preventIndent,
+                explicitPartialContext = values.optional("explicitPartialContext")?.readBoolean() ?:
+                    defaults.explicitPartialContext
+            )
+        }
+    }
+}
+
+fun main(args: Array<String>): Int {
+    val parser = CliParser(
+        CliConfig("scoop-handlebars", "Render Handlebars templates with JSON data"),
+        Options.Companion
+    )
+    val parsed = try {
+        parser.parseCommandLine(args)
+    } catch (error: CliParseException) {
+        standardError.writeLine(error.message ?: "Invalid command line")
+        return 2
+    }
+    val options = when (parsed) {
+        case CliResult.HelpRequested -> {
+            print(parser.help());
+            return 0
+        }
+
+        case CliResult.Parsed(val options) -> options
+    }
+    try {
+        validateOptions(options)
+    } catch (error: IllegalArgumentException) {
+        standardError.writeLine(error.message ?: "Invalid option combination")
+        return 2
+    }
+    try {
+        val output = execute(options)
+        when (options.output) {
+            case Some(val path) -> Path.fromString(path).writeText(output)
+            case None -> standardOutput.writeText(output)
+        }
+    } catch (error: Exception) {
+        standardError.writeLine(error.message ?: "Template operation failed")
+        return 1
+    }
+    return 0
+}
+
+private fun validateOptions(options: Options) {
+    if (options.precompile && options.compiled)
+        throw IllegalArgumentException(Some("--precompile and --compiled cannot be combined"))
+    if (options.precompile && (options.data != None || options.partials.size > 0L))
+        throw IllegalArgumentException(
+            Some("--data and --partial apply to rendering, not precompilation")
+        )
+    if (options.compiled &&
+        (
+            options.strict ||
+                options.noEscape ||
+                options.compat ||
+                options.ignoreStandalone ||
+                options.preventIndent ||
+                options.explicitPartialContext
+        )
+    )
+        throw IllegalArgumentException(
+            Some("A precompiled template already contains its compile options")
+        )
+    if (options.source == "-" && options.data == Some("-"))
+        throw IllegalArgumentException(Some("Template and data cannot both read stdin"))
+    for (partial in options.partials) {
+        val separator = partial.indexOf('=')
+        if (separator <= 0L || separator + 1L == partial.charLength)
+            throw IllegalArgumentException(Some("--partial expects NAME=FILE"))
+    }
+}
+
+private fun execute(options: Options): String {
+    val engine = Handlebars()
+    engine.logger = { _, arguments ->
+        val message = StringBuilder()
+        var first = true
+        for (argument in arguments) {
+            if (!first) message.append(" ")
+            first = false
+            message.append(argument.toText())
+        }
+        standardError.writeLine(message.toString())
+    }
+    val config = CompileOptions(
+        strict = options.strict,
+        noEscape = options.noEscape,
+        compat = options.compat,
+        ignoreStandalone = options.ignoreStandalone,
+        preventIndent = options.preventIndent,
+        explicitPartialContext = options.explicitPartialContext
+    )
+    val source = readInput(options.source)
+    if (options.precompile) return engine.precompile(source, options.source, config) + "\n"
+    for (partial in options.partials) {
+        val separator = partial.indexOf('=')
+        val name = partial.slice(0L, separator)
+        val path = partial.slice(separator + 1L, partial.charLength)
+        engine.registerPartial(name, Path.fromString(path).readText())
+    }
+    val context = when (options.data) {
+        case Some(val path) -> Json.parse(readInput(path))
+        case None -> JsonValue.nullValue()
+    }
+    val template = if (options.compiled)
+        engine.template(source)
+    else
+        engine.compile(source, options.source, config)
+    return template.render(context)
+}
+
+private fun readInput(path: String): String = if (path == "-")
+    standardInput.readText()
+else
+    Path.fromString(path).readText()

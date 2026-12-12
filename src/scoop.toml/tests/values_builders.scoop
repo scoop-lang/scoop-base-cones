@@ -1,0 +1,130 @@
+package scoop.toml
+
+import scoop.test.*
+
+@Test
+private class ValueAndBuilderTests {
+    @Test
+    fun `table and array factories snapshot mutable input lists`() {
+        val members = ArrayList<(String, TomlValue)>()
+        members.add(("one", TomlValue.fromLong(1L)))
+        val table = TomlValue.fromTable(members)
+        members.add(("two", TomlValue.fromLong(2L)))
+        assertEquals(1L, table.size)
+        assertFalse(table.containsKey("two"))
+        val elements = ArrayList<TomlValue>()
+        elements.add(table)
+        val array = TomlValue.fromArray(elements)
+        elements.add(TomlValue.fromLong(3L))
+        assertEquals(1L, array.size)
+        assertEquals(1L, array[0L]["one"]!!.asLong())
+    }
+
+    @Test
+    fun `builders remain reusable without mutating old snapshots`() {
+        val table = TomlTableBuilder()
+        table.add("a", TomlValue.fromLong(1L))
+        val first = table.build()
+        table.add("b", TomlValue.fromLong(2L))
+        assertEquals(1L, first.size)
+        assertEquals(2L, table.build().size)
+        val array = TomlArrayBuilder()
+        array.add(first)
+        val original = array.build()
+        array.add(table.build())
+        assertEquals(1L, original.size)
+        assertEquals(2L, array.build().size)
+    }
+
+    @Test
+    fun `duplicates fail without replacing the earlier field`() {
+        val builder = TomlTableBuilder()
+        builder.add("key", TomlValue.fromLong(1L))
+        assertFailsWith<EncodingException> { builder.add("key", TomlValue.fromLong(2L)) }
+        assertEquals(1L, builder.build()["key"]!!.asLong())
+        assertFailsWith<EncodingException> {
+            TomlValue.fromTable([("key", TomlValue.fromLong(1L)), ("key", TomlValue.fromLong(2L))])
+        }
+    }
+
+    @Test
+    fun `field updates retain order and leave the old tree unchanged`() {
+        val original = tomlTable {
+            add("a", TomlValue.fromLong(1L))
+            add("b", TomlValue.fromLong(2L))
+        }
+            .withComments(TomlComments(inlineComment = Some(TomlComment(" table"))))
+        val changed = original
+            .withField("a", TomlValue.fromLong(9L))
+            .withField("c", TomlValue.fromLong(3L))
+        assertEquals("a", changed.keys()[0L])
+        assertEquals("b", changed.keys()[1L])
+        assertEquals("c", changed.keys()[2L])
+        assertEquals(1L, original["a"]!!.asLong())
+        assertEquals(9L, changed["a"]!!.asLong())
+        assertEquals(" table", changed.comments.inlineComment!!.text)
+        assertEquals(2L, changed.withoutField("b").size)
+        assertFalse(changed.withoutField("b").containsKey("b"))
+        assertEquals(3L, changed.withoutField("absent").size)
+    }
+
+    @Test
+    fun `array updates are immutable and validate indices and table shape`() {
+        val original = tomlArray { add(TomlValue.fromLong(1L)) }
+        assertEquals(2L, original.withElement(0L, TomlValue.fromLong(2L))[0L].asLong())
+        assertEquals(1L, original[0L].asLong())
+        assertFailsWith<IndexOutOfBoundsException> {
+            original.withElement(-1L, TomlValue.fromLong(2L))
+        }
+        assertFailsWith<IndexOutOfBoundsException> {
+            original.withElement(1L, TomlValue.fromLong(2L))
+        }
+        val tables = tomlArray(true) { add(tomlTable()) }
+        assertFailsWith<IllegalArgumentException> { tables.withElement(0L, TomlValue.fromLong(2L)) }
+        assertFailsWith<EncodingException> { TomlValue.fromArray([], true) }
+        assertFailsWith<EncodingException> { TomlValue.fromArray([TomlValue.fromLong(1L)], true) }
+    }
+
+    @Test
+    fun `type access and missing values are explicit`() {
+        val table = tomlTable { add("a", TomlValue.fromLong(1L)) }
+        assertFalse(table.containsKey("b"))
+        when (table["b"]) {
+            case Some(_) -> fail(Some("expected a missing member"))
+            case None -> Unit
+        }
+        assertFailsWith<DecodingException> { table.asLong() }
+        assertFailsWith<DecodingException> { table.elements() }
+        assertFailsWith<DecodingException> { TomlValue.fromLong(1L)["a"] }
+        assertFailsWith<DecodingException> { TomlValue.fromLong(1L).size }
+        assertFailsWith<IndexOutOfBoundsException> { tomlArray()[0L] }
+    }
+
+    @Test
+    fun `array of tables can be constructed and embedded as an inline value`() {
+        val tables = tomlArray(true) {
+            add(tomlTable { add("id", TomlValue.fromLong(1L)) })
+            add(tomlTable())
+        }
+        val root = tomlTable { add("items", tables) }
+        val decoded = Toml.parse(Toml.stringify(root)).root["items"]!!
+        assertTrue(decoded.isArrayOfTables)
+        assertEquals(2L, decoded.size)
+        val fragment = Toml.parseValue(Toml.stringifyValue(tables))
+        assertEquals(1L, fragment[0L]["id"]!!.asLong())
+        assertEquals(0L, fragment[1L].size)
+    }
+
+    @Test
+    fun `empty and control containing keys generate legal TOML`() {
+        for (name in ["", "a.b", "a b", "a#b", "a\"b", "a\\b", "\n", "\u{0}", "雪😀", "'"]) {
+            val root = tomlTable { add(name, TomlValue.fromString("value")) }
+            assertEquals("value", Toml.parse(Toml.stringify(root)).root[name]!!.asString())
+            val nested = tomlTable { add(name, root) }
+            assertEquals(
+                "value",
+                Toml.parse(Toml.stringify(nested)).root[name]!![name]!!.asString()
+            )
+        }
+    }
+}

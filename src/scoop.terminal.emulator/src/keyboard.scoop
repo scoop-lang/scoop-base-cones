@@ -1,0 +1,128 @@
+package scoop.terminal.emulator
+
+public enum TerminalKeyAction {
+    Press, Repeat, Release
+}
+
+/** The two negotiated enhancements operate independently on each screen. */
+internal class TerminalKeyboardModes {
+    var flags = 0
+    private val saved = ArrayList<Int>()
+
+    fun apply(terminal: TerminalState, command: VtCsi): Boolean {
+        val value = command.argument(0L, 0)
+        val supported = value and 3
+        when (command.prefix.toChar()) {
+            case '?' -> {
+                terminal.reply(f"\u001b[?${flags}u");
+                return false
+            }
+
+            case '>' -> {
+                if (saved.size == 32L) saved.removeAt(0L)
+                saved.add(flags)
+                flags = supported
+            }
+
+            case '<' -> {
+                var count = command.count().toLong()
+                while (count > 0L && saved.size > 0L) {
+                    flags = saved.removeAt(saved.size - 1L)
+                    count -= 1L
+                }
+                if (count > 0L) flags = 0
+            }
+
+            case '=' ->
+                when (command.argument(1L, 1)) {
+                    case 1 -> flags = supported
+                    case 2 -> flags = flags or supported
+                    case 3 -> flags = flags and supported.inv()
+                    case _ -> return false
+                }
+            case _ -> return false
+        }
+        return true
+    }
+}
+
+private struct KittyKey(val code: Int, val final: Char = 'u')
+
+private fun kittyKey(key: TerminalKey): KittyKey? = when (key) {
+    case Character(val ch) -> Some(KittyKey(if (ch >= 'A' && ch <= 'Z') ch.code + 32 else ch.code))
+    case Escape -> Some(KittyKey(27))
+    case Enter -> Some(KittyKey(13))
+    case Tab -> Some(KittyKey(9))
+    case Backspace -> Some(KittyKey(127))
+    case Up -> Some(KittyKey(1, 'A'))
+    case Down -> Some(KittyKey(1, 'B'))
+    case Right -> Some(KittyKey(1, 'C'))
+    case Left -> Some(KittyKey(1, 'D'))
+    case End -> Some(KittyKey(1, 'F'))
+    case Home -> Some(KittyKey(1, 'H'))
+    case Insert -> Some(KittyKey(2, '~'))
+    case Delete -> Some(KittyKey(3, '~'))
+    case PageUp -> Some(KittyKey(5, '~'))
+    case PageDown -> Some(KittyKey(6, '~'))
+
+    case Function(val n) -> {
+        val codes: Array<Int> = [11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 23, 24]
+        if (n >= 1 && n <= 12)
+            Some(KittyKey(codes[n.toLong() - 1L], '~'))
+        else if (n >= 13 && n <= 35) Some(KittyKey(57363 + n)) else None
+    }
+
+    case Keypad(val ch) -> {
+        val chars = "0123456789./*-+\r=,"
+        var i = 0
+        var code = 0
+        for (value in chars) {
+            if (value == ch) code = 57399 + i
+            i += 1
+        }
+        if (code == 0) None else Some(KittyKey(code))
+    }
+}
+
+internal fun keyboardSequence(
+    terminal: TerminalState,
+    key: TerminalKey,
+    mods: TerminalModifiers,
+    action: TerminalKeyAction
+): String {
+    val flags = terminal.keyboard.flags
+    val events = (flags and 2) != 0
+    if (action == TerminalKeyAction.Release && !events) return ""
+    val disambiguate = (flags and 1) != 0
+    val modified = mods.control || mods.alt || mods.superKey
+    val raw = when (key) {
+        case Character(_) -> !modified
+        case Escape -> !disambiguate && !modified
+        case Enter -> !modified && !mods.shift
+        case Backspace -> !modified && !mods.shift
+        case Tab -> !modified && !mods.shift
+        case _ -> false
+    }
+    if (flags == 0 || raw || (!disambiguate && action == TerminalKeyAction.Press))
+        return if (action == TerminalKeyAction.Release)
+            ""
+        else
+            keySequence(key, mods, terminal.modes)
+    val encoded = kittyKey(key) ?: return ""
+    val modifier = 1 +
+        (if (mods.shift) 1 else 0) +
+        (if (mods.alt) 2 else 0) +
+        (if (mods.control) 4 else 0) +
+        (if (mods.superKey) 8 else 0) +
+        (if (mods.capsLock) 64 else 0) +
+        (if (mods.numLock) 128 else 0)
+    val kind = if (!events || action == TerminalKeyAction.Press)
+        ""
+    else if (action == TerminalKeyAction.Repeat) ":2" else ":3"
+    val parameter = if (modifier == 1 && kind == "") "" else f";${modifier}${kind}"
+    val number = if (encoded.code == 1 && parameter == "" && encoded.final != 'u')
+        ""
+    else
+        encoded.code.toString()
+    return f"\u001b[${number}${parameter}${encoded.final}"
+}

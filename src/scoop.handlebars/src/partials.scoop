@@ -1,0 +1,181 @@
+package scoop.handlebars
+
+import scoop.collections.*
+import scoop.orElse
+
+internal class ParsedPartial(
+    val name: String,
+    val source: String,
+    val config: CompileOptions,
+    val template: Template
+)
+
+internal fun Renderer.renderPartial(
+    call: Call,
+    indent: String,
+    body: Option<Program>,
+    scope: Scope,
+    config: CompileOptions
+): String {
+    val name = when (call.head) {
+        case Expression.Subexpression(_) ->
+            propertyKey(
+                evaluate(call.head, scope, config, true)
+            )
+        case Expression.Literal(val value) -> propertyKey(value)
+        case Expression.Lookup(val path) -> path.original
+    }
+    val context = if (call.arguments.size == 1L)
+        evaluate(call.arguments[0L], scope, config, false)
+    else if (config.explicitPartialContext) Value.undefined() else scope.context.value
+    val hash = evaluateHash(call, scope, config)
+    val value = mergeValues(context, hash.members())
+    var active = scope
+    if (body.isPresent()) {
+        active = scope.local()
+        installInline(body!!, active, config)
+    }
+    var partialBlock = active.partialBlock
+    if (body.isPresent()) partialBlock = Some(PartialBlock(body!!, active, config))
+    val child = active.child(value, active.data.value, [], [])
+    val invocationData = if (body.isPresent())
+        DataFrame(child.data.value, Some(child.data))
+    else
+        child.data
+    val partialContext = if (config.compat) child.context else ContextFrame(value, None)
+    val invocation = Scope(
+        partialContext,
+        invocationData,
+        Some(active),
+        child.aliases,
+        child.partials,
+        partialBlock,
+        false
+    )
+    val output: String = if (name == "@partial-block") {
+        if (!scope.partialBlock.isPresent())
+            throw TemplateException(
+                "The partial @partial-block could not be found",
+                call.location
+            )
+        renderPartialBlock(scope.partialBlock!!, value, invocation.data)
+    } else {
+        val definition = active
+            .findPartial(name)
+            .orElse { localPartials[name] }
+            .orElse { engine.partials[name] }
+        if (!definition.isPresent()) {
+            if (!body.isPresent())
+                throw TemplateException(
+                    f"The partial '${name}' could not be found",
+                    call.location
+                )
+            renderPartialBlock(partialBlock!!, value, invocation.data)
+        } else {
+            when (definition!!) {
+                case PartialDefinition.Inline(
+                    val program,
+                    val partialConfig,
+                    val definitionScope
+                ) -> {
+                    val inlineScope = Scope(
+                        ContextFrame(value, definitionScope.context.parent),
+                        invocation.data,
+                        Some(definitionScope),
+                        HashMap<String, Value>(),
+                        invocation.partials,
+                        partialBlock
+                    )
+                    renderProgram(program, inlineScope, partialConfig)
+                }
+
+                case PartialDefinition.Callback(val callback) -> {
+                    val block = partialBlock
+                    val renderBody: (Value, Value) -> String = { context, data ->
+                        when (block) {
+                            case Some(val body) -> {
+                                val frame = if (data === invocation.data.value)
+                                    invocation.data
+                                else
+                                    DataFrame(data, Some(invocation.data))
+                                renderPartialBlock(body, context, frame)
+                            }
+
+                            case None -> ""
+                        }
+                    }
+                    callback(
+                        PartialOptions(
+                            name,
+                            value,
+                            hash,
+                            invocation.data.value,
+                            call.location,
+                            block.isPresent(),
+                            renderBody
+                        )
+                    )
+                }
+
+                case PartialDefinition.Compiled(val template) ->
+                    renderProgram(
+                        template.program,
+                        invocation,
+                        template.options
+                    )
+
+                case PartialDefinition.SourceText(val source) -> {
+                    val template = compilePartial(name, source, config)
+                    renderProgram(template.program, invocation, config)
+                }
+            }
+        }
+    }
+    return if (config.preventIndent || indent.byteLength == 0L)
+        output
+    else
+        indentPartial(output, indent)
+}
+
+internal fun Renderer.compilePartial(
+    name: String,
+    source: String,
+    config: CompileOptions
+): Template {
+    for (entry in compiledPartials)
+        if (entry.name == name && entry.source == source && sameCompileOptions(entry.config, config)
+        )
+            return entry.template
+    val template = engine.compile(source, name, config)
+    compiledPartials.add(ParsedPartial(name, source, config, template))
+    return template
+}
+
+private fun Renderer.renderPartialBlock(
+    block: PartialBlock,
+    context: Value,
+    data: DataFrame
+): String {
+    val child = block.scope.child(context, data.value, [], [])
+    val callback = Scope(
+        child.context,
+        DataFrame(data.value, Some(data)),
+        Some(block.scope),
+        child.aliases,
+        child.partials,
+        block.scope.partialBlock
+    )
+    return renderProgram(block.program, callback, block.options)
+}
+
+private fun indentPartial(text: String, indent: String): String {
+    if (text.byteLength == 0L) return text
+    val output = StringBuilder()
+    var lineStart = true
+    for (character in text) {
+        if (lineStart) output.append(indent)
+        output.append(character)
+        lineStart = character == '\n'
+    }
+    return output.toString()
+}

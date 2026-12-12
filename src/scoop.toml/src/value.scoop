@@ -1,0 +1,253 @@
+package scoop.toml
+
+import scoop.collections.HashSet
+import scoop.datetime.LocalDate
+
+/** An immutable TOML value with editable-by-copy comments and immutable children. */
+public class TomlValue internal constructor(
+    internal val node: TomlNode,
+    public val comments: TomlComments = TomlComments()
+) {
+    public val kind: TomlKind get() = nodeKind(node)
+
+    /** True only for a table intended to be rendered inside braces. */
+    public val isInlineTable: Boolean
+        get() = when (node) {
+            case TomlNode.Table(_, val inlineTable) -> inlineTable
+            else -> false
+        }
+
+    /** True only for an array represented by repeated double-bracket table headers. */
+    public val isArrayOfTables: Boolean
+        get() = when (node) {
+            case TomlNode.Sequence(_, val tables) -> tables
+            else -> false
+        }
+
+    public fun asString(): String = when (node) {
+        case TomlNode.Text(val value) -> value
+        else -> throw DecodingException("", "expected a String")
+    }
+
+    public fun asLong(): Long = when (node) {
+        case TomlNode.IntegerValue(val value) -> value
+        else -> throw DecodingException("", "expected an integer")
+    }
+
+    public fun asDouble(): Double = when (node) {
+        case TomlNode.Floating(val text) -> floatingDouble(text, "")
+        case TomlNode.IntegerValue(val value) -> floatingDouble(value.toString(), "")
+        else -> throw DecodingException("", "expected a number")
+    }
+
+    public fun asFloat(): Float = when (node) {
+        case TomlNode.Floating(val text) -> floatingFloat(text, "")
+        case TomlNode.IntegerValue(val value) -> floatingFloat(value.toString(), "")
+        else -> throw DecodingException("", "expected a number")
+    }
+
+    public fun asBoolean(): Boolean = when (node) {
+        case TomlNode.BooleanValue(val value) -> value
+        else -> throw DecodingException("", "expected a Boolean")
+    }
+
+    public fun asLocalDate(): LocalDate = when (node) {
+        case TomlNode.LocalDate(val value) -> value
+        else -> throw DecodingException("", "expected a local date")
+    }
+
+    public fun asLocalTime(): TomlTime = when (node) {
+        case TomlNode.LocalTime(val value) -> value
+        else -> throw DecodingException("", "expected a local time")
+    }
+
+    public fun asLocalDateTime(): TomlLocalDateTime = when (node) {
+        case TomlNode.LocalDateTime(val value) -> value
+        else -> throw DecodingException("", "expected a local date-time")
+    }
+
+    public fun asOffsetDateTime(): TomlOffsetDateTime = when (node) {
+        case TomlNode.OffsetDateTime(val value) -> value
+        else -> throw DecodingException("", "expected an offset date-time")
+    }
+
+    /** Immutable members in stored order, sharing immutable child values. */
+    public fun members(): Array<(String, TomlValue)> = when (node) {
+        case TomlNode.Table(val values, _) -> values
+        else -> throw DecodingException("", "expected a table")
+    }
+
+    /** Immutable array elements in their original order. */
+    public fun elements(): Array<TomlValue> = when (node) {
+        case TomlNode.Sequence(val values, _) -> values
+        else -> throw DecodingException("", "expected an array")
+    }
+
+    public val size: Long
+        get() = when (node) {
+            case TomlNode.Table(val values, _) -> values.size
+            case TomlNode.Sequence(val values, _) -> values.size
+            else -> throw DecodingException("", "expected a table or array")
+        }
+
+    public operator fun get(name: String): TomlValue? {
+        for ((key, value) in members()) {
+            if (name == key) return Some(value)
+        }
+        return None
+    }
+
+    public operator fun get(index: Long): TomlValue = elements()[index]
+
+    public fun containsKey(name: String): Boolean = when (get(name)) {
+        case Some(_) -> true
+        case None -> false
+    }
+
+    public fun keys(): Array<String> {
+        val result = ArrayList<String>()
+        for ((name, _) in members())
+            result.add(name)
+        return result.toArray()
+    }
+
+    /** Replaces comment metadata without copying the value's children. */
+    public fun withComments(value: TomlComments): TomlValue = TomlValue(node, value)
+
+    /** Replaces this node's data, retaining its own comment metadata. */
+    public fun withValue(value: TomlValue): TomlValue = TomlValue(value.node, comments)
+
+    /** Replaces a field in place in the stored order, or appends a new field. */
+    public fun withField(name: String, value: TomlValue): TomlValue {
+        val result = ArrayList<(String, TomlValue)>()
+        var replaced = false
+        for ((key, oldValue) in members()) {
+            result
+                .add(
+                    (key, if (key == name) value else oldValue)
+                )
+            if (key == name) replaced = true
+        }
+        if (!replaced) result.add((name, value))
+        return TomlValue(TomlNode.Table(result.toArray(), isInlineTable), comments)
+    }
+
+    /** Removes a field, preserving all other values and their comments. */
+    public fun withoutField(name: String): TomlValue {
+        val result = ArrayList<(String, TomlValue)>()
+        for ((key, value) in members()) {
+            if (key != name) result.add((key, value))
+        }
+        return TomlValue(TomlNode.Table(result.toArray(), isInlineTable), comments)
+    }
+
+    /** Replaces an array element; the index must already exist. */
+    public fun withElement(index: Long, value: TomlValue): TomlValue {
+        val source = elements()
+        if (index < 0L || index >= source.size) throw IndexOutOfBoundsException()
+        if (isArrayOfTables && value.kind != TomlKind.Table) {
+            throw IllegalArgumentException(Some("an array of tables requires table elements"))
+        }
+        val result = ArrayList<TomlValue>()
+        var current = 0L
+        for (element in source) {
+            result
+                .add(
+                    if (current == index) value else element
+                )
+            current += 1L
+        }
+        return TomlValue(TomlNode.Sequence(result.toArray(), isArrayOfTables), comments)
+    }
+
+    public companion object : ValueEncoder<TomlValue>, ValueDecoder<TomlValue> {
+        /** Embeds the complete value and its comments through the TOML container protocol. */
+        public override fun encode(value: TomlValue, encoder: Encoder) {
+            if (encoder !is TomlEncoder)
+                throw EncodingException(encoder.path, "TomlValue requires a TOML encoder")
+            encodeTomlValue(value, encoder)
+        }
+
+        /** Captures an immutable subtree without consuming the original decoder. */
+        public override fun decode(decoder: Decoder): TomlValue {
+            if (decoder !is TomlDecoder)
+                throw DecodingException(decoder.path, "TomlValue requires a TOML decoder")
+            return decoder.value
+        }
+
+        public fun fromString(value: String): TomlValue = TomlValue(TomlNode.Text(value))
+        public fun fromLong(value: Long): TomlValue = TomlValue(TomlNode.IntegerValue(value))
+        public fun fromBoolean(value: Boolean): TomlValue = TomlValue(TomlNode.BooleanValue(value))
+
+        public fun fromULong(value: ULong): TomlValue {
+            if (value > 9223372036854775807UL) {
+                throw EncodingException("", "TOML integers must fit in a signed 64-bit value")
+            }
+            return fromLong(value.toLong())
+        }
+
+        public fun fromDouble(value: Double): TomlValue {
+            val text = if (value.isNaN())
+                "nan"
+            else if (value == Double.POSITIVE_INFINITY)
+                "inf"
+            else if (value == Double.NEGATIVE_INFINITY)
+                "-inf"
+            else
+                finiteFloatText(value.toString())
+            return TomlValue(TomlNode.Floating(text))
+        }
+
+        public fun fromFloat(value: Float): TomlValue {
+            val text = if (value.isNaN())
+                "nan"
+            else if (value == Float.POSITIVE_INFINITY)
+                "inf"
+            else if (value == Float.NEGATIVE_INFINITY) "-inf" else finiteFloatText(value.toString())
+            return TomlValue(TomlNode.Floating(text))
+        }
+
+        public fun fromLocalDate(value: LocalDate): TomlValue {
+            requireTomlDate(value)
+            return TomlValue(TomlNode.LocalDate(value))
+        }
+
+        public fun fromLocalTime(value: TomlTime): TomlValue = TomlValue(TomlNode.LocalTime(value))
+        public fun fromLocalDateTime(value: TomlLocalDateTime): TomlValue = TomlValue(
+            TomlNode.LocalDateTime(value)
+        )
+        public fun fromOffsetDateTime(value: TomlOffsetDateTime): TomlValue = TomlValue(
+            TomlNode.OffsetDateTime(value)
+        )
+
+        /** Copies the sequence; tables=true requires a nonempty sequence of tables. */
+        public fun fromArray(values: List<TomlValue>, tables: Boolean = false): TomlValue {
+            val result = ArrayList<TomlValue>()
+            for (value in values) {
+                if (tables && value.kind != TomlKind.Table) {
+                    throw EncodingException("", "an array of tables requires table elements")
+                }
+                result.add(value)
+            }
+            if (tables && result.size == 0L) {
+                throw EncodingException("", "an empty array has no table header representation")
+            }
+            return TomlValue(TomlNode.Sequence(result.toArray(), tables))
+        }
+
+        /** Copies entries in input order, rejecting duplicate field names. */
+        public fun fromTable(
+            members: List<(String, TomlValue)>,
+            inlineTable: Boolean = false
+        ): TomlValue {
+            val result = ArrayList<(String, TomlValue)>()
+            val names = HashSet<String>()
+            for ((name, value) in members) {
+                if (!names.add(name))
+                    throw EncodingException(childPath("", name), "duplicate table key")
+                result.add((name, value))
+            }
+            return TomlValue(TomlNode.Table(result.toArray(), inlineTable))
+        }
+    }
+}

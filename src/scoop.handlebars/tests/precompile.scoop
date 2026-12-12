@@ -1,0 +1,108 @@
+package scoop.handlebars
+
+import scoop.json.*
+import scoop.test.*
+import scoop.text.*
+
+@Test
+private class PrecompileTests {
+    @Test
+    fun `precompiled AST renders through a new engine with no source parsing`() {
+        val source =
+            "{{#each users as |u i|}}{{> (lookup @root 'partial') u index=i}}{{else}}empty{{/each}}"
+        val first = Handlebars()
+        val specification = first.precompile(source, "users.hbs")
+        val second = Handlebars()
+        second.registerPartial("row", "{{index}}:{{name}};")
+        val template = second.template(specification)
+        assertEquals("users.hbs", template.name)
+        assertEquals(
+            "0:Ada;1:Lin;",
+            template
+                .render(
+                    Json
+                        .parse(
+                            "{\"partial\":\"row\",\"users\":[{\"name\":\"Ada\"},{\"name\":\"Lin\"}]}"
+                        )
+                )
+        )
+        assertEquals("empty", template.render(Json.parse("{\"users\":[]}")))
+        assertEquals(specification, template.precompile())
+        assertFalse(specification.contains(source))
+    }
+
+    @Test
+    fun `precompiled options preserve strict whitespace and escaping`() {
+        val engine = Handlebars()
+        val template = engine
+            .template(
+                engine
+                    .precompile(
+                        "{{html}}",
+                        options = CompileOptions(strict = true, noEscape = true)
+                    )
+            )
+        assertEquals("<b>", template.render(Json.parse("{\"html\":\"<b>\"}")))
+        assertFailsWith<TemplateException> { template.render() }
+        val whitespace = engine
+            .template(
+                engine.precompile("  {{!c}}\nX", options = CompileOptions(ignoreStandalone = true))
+            )
+        assertEquals("  \nX", whitespace.render())
+    }
+
+    @Test
+    fun `precompiled literals inline decorators raw and partial blocks round trip`() {
+        val engine = Handlebars()
+        engine.registerPartial("layout", "<{{> @partial-block}}>")
+        engine.registerHelper("echo", { o -> o[0L] })
+        engine.registerHelper("raw", { o -> Value.text(o.fn()) })
+        val source =
+            "{{#*inline 'p'}}{{echo true}}/{{echo false}}/{{echo null}}/{{echo undefined}}/{{echo -2.5}}{{/inline}}" +
+                "{{#> layout}}{{> p}}{{/layout}}{{{{raw}}}}{{text}}{{{{/raw}}}}"
+        assertEquals(
+            "<true/false///-2.5>{{text}}",
+            engine.template(engine.precompile(source)).render()
+        )
+    }
+
+    @Test
+    fun `precompiled errors keep the original source position`() {
+        val engine = Handlebars()
+        val template = engine
+            .template(
+                engine
+                    .precompile(
+                        "Hello\n{{missing}}",
+                        "original.hbs",
+                        CompileOptions(strict = true)
+                    )
+            )
+        val error = assertFailsWith<TemplateException> { template.render() }
+        assertEquals("original.hbs", error.location.template)
+        assertEquals(2L, error.location.line)
+        assertEquals(3L, error.location.column)
+    }
+
+    @Test
+    fun `malformed precompiled formats produce explicit format errors`() {
+        val engine = Handlebars()
+        val valid = engine.precompile("text")
+        for (
+            source in [
+                "",
+                "[]",
+                "{}",
+                "{",
+                valid.replace("\"version\":1", "\"version\":2"),
+                valid.replace("[\"text\",\"text\"]", "[\"unknown\",\"text\"]"),
+                valid.replace("[\"text\",\"text\"]", "[\"text\"]"),
+                valid.replace("\"params\":[]", "\"params\":{}")
+            ]
+        ) {
+            val error = assertFailsWith<TemplateException> { engine.template(source) }
+            assertEquals("<precompiled>", error.location.template)
+            assertTrue(error.detail.startsWith("Invalid precompiled template:"))
+        }
+    }
+}

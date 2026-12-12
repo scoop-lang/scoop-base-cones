@@ -1,0 +1,135 @@
+package scoop.handlebars
+
+import scoop.json.*
+import scoop.text.toDoubleOrNone
+
+internal fun decodeProgram(value: JsonValue): Program {
+    val statements = ArrayList<Statement>()
+    for (node in value.field("nodes").elements()) {
+        val elements = node.elements()
+        if (elements.size == 0L) invalidSpec("Empty statement node")
+        val kind = elements[0L].asString()
+        statements
+            .add(
+                when (kind) {
+                    "text" -> {
+                        val items = nodeElements(node, 2L)
+                        Statement.Text(items[1L].asString())
+                    }
+
+                    "expression" -> {
+                        val items = nodeElements(node, 3L)
+                        Statement.Interpolation(decodeCall(items[1L]), items[2L].asBoolean())
+                    }
+
+                    "block" -> {
+                        val items = nodeElements(node, 4L)
+                        Statement
+                            .Block(
+                                decodeCall(items[1L]),
+                                decodeProgram(items[2L]),
+                                decodeProgram(items[3L])
+                            )
+                    }
+
+                    "partial" -> {
+                        val items = nodeElements(node, 4L)
+                        val call = decodeCall(items[1L])
+                        if (call.arguments.size > 1L)
+                            invalidSpec("A partial accepts at most one context")
+                        Statement
+                            .Partial(call, items[2L].asString(), decodeOptionalProgram(items[3L]))
+                    }
+
+                    "decorator" -> {
+                        val items = nodeElements(node, 3L)
+                        Statement.Decorator(decodeCall(items[1L]), decodeOptionalProgram(items[2L]))
+                    }
+
+                    else -> invalidSpec(f"Unknown statement '${kind}'")
+                }
+            )
+    }
+    return Program(statements.toArray(), readStrings(value.field("params")))
+}
+
+private fun decodeOptionalProgram(value: JsonValue): Option<Program> = if (value.kind ==
+    JsonValueKind.Null
+)
+    None
+else
+    Some(decodeProgram(value))
+
+private fun decodeCall(value: JsonValue): Call {
+    val arguments = ArrayList<Expression>()
+    for (item in value.field("args").elements())
+        arguments.add(decodeExpression(item))
+    val hash = ArrayList<HashArgument>()
+    for (item in value.field("hash").elements()) {
+        val pair = nodeElements(item, 2L)
+        hash.add(HashArgument(pair[0L].asString(), decodeExpression(pair[1L])))
+    }
+    return Call(
+        decodeExpression(value.field("head")),
+        arguments.toArray(),
+        hash.toArray(),
+        readStrings(value.field("params")),
+        decodePosition(value.field("location"))
+    )
+}
+
+private fun decodeExpression(value: JsonValue): Expression {
+    val elements = value.elements()
+    if (elements.size == 0L) invalidSpec("Empty expression node")
+    val kind = elements[0L].asString()
+    if (kind == "undefined" || kind == "null") {
+        nodeElements(value, 1L)
+        return Expression
+            .Literal(
+                if (kind == "undefined") Value.undefined() else Value.nullValue()
+            )
+    }
+    val items = nodeElements(value, 2L)
+    return when (kind) {
+        "boolean" -> Expression.Literal(Value.boolean(items[1L].asBoolean()))
+        "number" ->
+            Expression
+                .Literal(
+                    Value
+                        .number(
+                            items[1L].asString().toDoubleOrNone() ?:
+                                invalidSpec("Invalid number literal")
+                        )
+                )
+        "string" -> Expression.Literal(Value.text(items[1L].asString()))
+
+        "path" -> {
+            val path = items[1L]
+            val depth = path.field("depth").asLong()
+            if (depth < 0L) invalidSpec("Path depth cannot be negative")
+            Expression
+                .Lookup(
+                    Path(
+                        path.field("original").asString(),
+                        readStrings(path.field("parts")),
+                        depth,
+                        path.field("data").asBoolean(),
+                        path.field("explicit").asBoolean(),
+                        decodePosition(path.field("location"))
+                    )
+                )
+        }
+
+        "call" -> Expression.Subexpression(decodeCall(items[1L]))
+        else -> invalidSpec(f"Unknown expression '${kind}'")
+    }
+}
+
+private fun decodePosition(value: JsonValue): SourcePosition {
+    val items = nodeElements(value, 4L)
+    val offset = items[1L].asLong()
+    val line = items[2L].asLong()
+    val column = items[3L].asLong()
+    if (offset < 0L || line < 1L || column < 1L) invalidSpec("Invalid source position")
+    return SourcePosition(items[0L].asString(), offset, line, column)
+}

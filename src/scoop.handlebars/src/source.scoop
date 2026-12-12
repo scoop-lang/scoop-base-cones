@@ -1,0 +1,112 @@
+package scoop.handlebars
+
+/** One-based line/column and zero-based Unicode-scalar offset in the named template. */
+public struct SourcePosition(
+    val template: String,
+    val offset: Long,
+    val line: Long,
+    val column: Long
+)
+
+/** A template syntax, format, or rendering failure with a source position. */
+public class TemplateException public constructor(
+    public val detail: String,
+    public val location: SourcePosition
+) : Exception(Some(f"${location.template}:${location.line}:${location.column}: ${detail}"))
+
+internal class Source(val name: String, text: String) {
+    val characters: Array<Char> = text.toCharArray()
+    private val lines: ArrayList<Long> = ArrayList<Long>()
+
+    init {
+        lines.add(0L)
+        var index = 0L
+        for (character in characters) {
+            if (character == '\n') lines.add(index + 1L)
+            index += 1L
+        }
+    }
+
+    val size: Long get() = characters.size
+    operator fun get(index: Long): Char = characters[index]
+
+    fun matches(index: Long, text: String): Boolean {
+        var cursor = index
+        for (character in text) {
+            if (cursor >= size || characters[cursor] != character) return false
+            cursor += 1L
+        }
+        return true
+    }
+
+    fun text(start: Long, end: Long): String {
+        val output = StringBuilder()
+        var index = start
+        while (index < end) {
+            output.append(characters[index])
+            index += 1L
+        }
+        return output.toString()
+    }
+
+    fun position(offset: Long): SourcePosition {
+        var low = 0L
+        var high = lines.size
+        while (low + 1L < high) {
+            val middle = (low + high) / 2L
+            if (lines[middle] <= offset) low = middle else high = middle
+        }
+        return SourcePosition(name, offset, low + 1L, offset - lines[low] + 1L)
+    }
+
+    fun fail(offset: Long, message: String): Nothing = throw TemplateException(
+        message,
+        position(offset)
+    )
+}
+
+internal fun isSpace(character: Char): Boolean = character ==
+    ' ' ||
+    character ==
+    '\t' ||
+    character ==
+    '\r' ||
+    character ==
+    '\n' ||
+    character ==
+    '\u000B' ||
+    character ==
+    '\u000C' ||
+    character ==
+    '\u00A0' ||
+    character ==
+    '\uFEFF' ||
+    character ==
+    '\u2028' ||
+    character ==
+    '\u2029' ||
+    character ==
+    '\u1680' ||
+    (character >= '\u2000' && character <= '\u200A') ||
+    character ==
+    '\u202F' ||
+    character ==
+    '\u205F' ||
+    character ==
+    '\u3000'
+
+internal fun isIndent(character: Char): Boolean = character == ' ' || character == '\t'
+
+// Handlebars keeps unknown backslash escapes and allows a final backslash before the delimiter.
+internal fun delimitedEnd(source: Source, start: Long, delimiter: Char): Long? {
+    var cursor = start + 1L
+    var fallback: Long? = None
+    while (cursor < source.size) {
+        if (source[cursor] == '\\' && cursor + 1L < source.size && source[cursor + 1L] == delimiter
+        ) {
+            fallback = Some(cursor + 1L)
+            cursor += 2L
+        } else if (source[cursor] == delimiter) return Some(cursor) else cursor += 1L
+    }
+    return fallback
+}

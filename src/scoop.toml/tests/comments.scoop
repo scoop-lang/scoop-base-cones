@@ -1,0 +1,138 @@
+package scoop.toml
+
+import scoop.test.*
+
+@Test
+private class CommentTests {
+    @Test
+    fun `document edges are not attached to the first or last value`() {
+        val document = Toml.parse("# heading\n#\n\na = 1 # one\n# next\nb = 2\n\n# footer\n# done")
+        assertEquals(2L, document.leadingComments.size)
+        assertEquals("", document.leadingComments[1L].text)
+        assertEquals(0L, document.root["a"]!!.comments.leading.size)
+        assertEquals(" one", document.root["a"]!!.comments.inlineComment!!.text)
+        assertEquals(" next", document.root["b"]!!.comments.leading[0L].text)
+        assertEquals(2L, document.trailingComments.size)
+        assertEquals(" done", document.trailingComments[1L].text)
+    }
+
+    @Test
+    fun `comment only and empty documents retain their meaning`() {
+        assertEquals("", Toml.stringify(Toml.parse(" \t\n\r\n")))
+        val document = Toml.parse("# first\n# second")
+        assertEquals(0L, document.root.size)
+        assertEquals(2L, document.leadingComments.size)
+        assertEquals(0L, document.trailingComments.size)
+        assertEquals("# first\n# second\n", Toml.stringify(document))
+    }
+
+    @Test
+    fun `updating a value preserves its comments and document footer`() {
+        val original = Toml.parse("# app\nport = 80 # public\n# footer\n")
+        val port = original.root["port"]!!.withValue(TomlValue.fromLong(8080L))
+        val updated = original.withRoot(original.root.withField("port", port))
+        assertEquals(80L, original.root["port"]!!.asLong())
+        val again = Toml.parse(Toml.stringify(updated))
+        assertEquals(8080L, again.root["port"]!!.asLong())
+        assertEquals(" public", again.root["port"]!!.comments.inlineComment!!.text)
+        assertEquals(" footer", again.trailingComments[0L].text)
+        assertEquals(" app", again.leadingComments[0L].text)
+    }
+
+    @Test
+    fun `comments on table and array of table headers survive generation`() {
+        val text = "x = 1\n# table\n[section] # settings\ny = 2\n" +
+            "# first\n[[items]] # a\nname = 'one'\n# second\n[[items]] # b\nname = 'two'\n# footer\n"
+        val root = Toml.parse(Toml.stringify(Toml.parse(text))).root
+        assertEquals(" table", root["section"]!!.comments.leading[0L].text)
+        assertEquals(" settings", root["section"]!!.comments.inlineComment!!.text)
+        assertEquals(" first", root["items"]!![0L].comments.leading[0L].text)
+        assertEquals(" a", root["items"]!![0L].comments.inlineComment!!.text)
+        assertEquals(" second", root["items"]!![1L].comments.leading[0L].text)
+        assertEquals(" b", root["items"]!![1L].comments.inlineComment!!.text)
+    }
+
+    @Test
+    fun `array comments before values after commas and before closing are retained`() {
+        val text = "a = [\n # first\n 1, # one\n # second\n 2 # two\n ,\n # close\n] # array\n"
+        val original = Toml.parse(text)
+        val value = original.root["a"]!!
+        assertEquals(" first", value[0L].comments.leading[0L].text)
+        assertEquals(" one", value[0L].comments.inlineComment!!.text)
+        assertEquals(" second", value[1L].comments.leading[0L].text)
+        assertEquals(" two", value[1L].comments.inlineComment!!.text)
+        assertEquals(" close", value.comments.trailing[0L].text)
+        assertEquals(" array", value.comments.inlineComment!!.text)
+        val again = Toml.parse(Toml.stringify(original)).root["a"]!!
+        assertEquals(" close", again.comments.trailing[0L].text)
+        assertEquals(" one", again[0L].comments.inlineComment!!.text)
+        assertEquals(" second", again[1L].comments.leading[0L].text)
+    }
+
+    @Test
+    fun `nested inline tables preserve comment ownership`() {
+        val text =
+            "a = {\n # outer\n child = {\n # inner\n x = 1, # x\n # close inner\n }, # child\n # close outer\n}\n"
+        val value = Toml.parse(Toml.stringify(Toml.parse(text))).root["a"]!!
+        assertEquals(" outer", value["child"]!!.comments.leading[0L].text)
+        assertEquals(" child", value["child"]!!.comments.inlineComment!!.text)
+        assertEquals(" inner", value["child"]!!["x"]!!.comments.leading[0L].text)
+        assertEquals(" x", value["child"]!!["x"]!!.comments.inlineComment!!.text)
+        assertEquals(" close inner", value["child"]!!.comments.trailing[0L].text)
+        assertEquals(" close outer", value.comments.trailing[0L].text)
+    }
+
+    @Test
+    fun `empty containers keep comments inside their delimiters`() {
+        val document = Toml.parse("a = [ # empty array\n]\nb = { # empty table\n}\n")
+        val again = Toml.parse(Toml.stringify(document)).root
+        assertEquals(0L, again["a"]!!.size)
+        assertEquals(" empty array", again["a"]!!.comments.trailing[0L].text)
+        assertEquals(" empty table", again["b"]!!.comments.trailing[0L].text)
+    }
+
+    @Test
+    fun `hash characters inside strings and comments are ordinary text`() {
+        val document = Toml.parse("a = '# string' ## note\n# \t雪\n")
+        assertEquals("# string", document.root["a"]!!.asString())
+        assertEquals("# note", document.root["a"]!!.comments.inlineComment!!.text)
+        assertEquals(" \t雪", document.trailingComments[0L].text)
+    }
+
+    @Test
+    fun `comment metadata can be constructed replaced and cleared`() {
+        val value = TomlValue
+            .fromLong(3L)
+            .withComments(
+                TomlComments(
+                    [TomlComment(" leading")],
+                    Some(TomlComment(" inline")),
+                    [TomlComment(" trailing")]
+                )
+            )
+        assertEquals("# leading\n3 # inline\n# trailing\n", Toml.stringifyValue(value))
+        assertEquals("3", Toml.stringifyValue(value.withComments(TomlComments())))
+        val document = TomlDocument(tomlTable())
+            .withComments([TomlComment(" file")], [TomlComment(" end")])
+        assertEquals("# file\n# end\n", Toml.stringify(document))
+    }
+
+    @Test
+    fun `invalid comment controls fail at parse and construction`() {
+        for (character in ['\u{0}', '\u{8}', '\u{b}', '\u{c}', '\u{1f}', '\u{7f}']) {
+            val text = "bad" + character.toString()
+            assertFailsWith<IllegalArgumentException> { TomlComment(text) }
+            assertFailsWith<TomlParseException> { Toml.parse("#" + text) }
+        }
+        assertFailsWith<IllegalArgumentException> { TomlComment("two\nlines") }
+        assertFailsWith<TomlParseException> { Toml.parse("# bad\r") }
+    }
+
+    @Test
+    fun `CRLF comments preserve text without storing carriage returns`() {
+        val document = Toml.parse("# head\r\na = 1 # value\r\n# tail\r\n")
+        assertEquals(" head", document.leadingComments[0L].text)
+        assertEquals(" value", document.root["a"]!!.comments.inlineComment!!.text)
+        assertEquals(" tail", document.trailingComments[0L].text)
+    }
+}

@@ -1,0 +1,138 @@
+package scoop.toml
+
+import scoop.test.*
+
+private fun decoderFor(value: TomlValue): Decoder = Toml
+    .decodeFromValue(value, ValueDecoderFunction<Decoder> { decoder -> decoder })
+
+@Test
+private class DecodingProtocolTests {
+    @Test
+    fun `scalar reads and errors do not consume input`() {
+        val decoder = decoderFor(Toml.parseValue("42"))
+        assertFalse(decoder.singleValue().isNull())
+        assertFailsWith<DecodingException> { decoder.keyed() }
+        assertFailsWith<DecodingException> { decoder.unkeyed() }
+        assertFailsWith<DecodingException> { decoder.singleValue().readString() }
+        assertFailsWith<DecodingException> { decoder.singleValue().readNull() }
+        assertEquals(42L, decoder.singleValue().readLong())
+        assertEquals(42L, decoder.singleValue().readLong())
+        assertEquals(42.0, decoder.singleValue().readDouble())
+    }
+
+    @Test
+    fun `floating range failures do not prevent another precision read`() {
+        val decoder = decoderFor(Toml.parseValue("1e40"))
+        assertFailsWith<DecodingException> { decoder.singleValue().readFloat() }
+        assertEquals(1e40, decoder.singleValue().readDouble())
+        assertFailsWith<DecodingException> { decoder.singleValue().readLong() }
+        assertEquals(1e40, decoder.singleValue().readDouble())
+    }
+
+    @Test
+    fun `keyed children and keys remain stable through repeated access`() {
+        val decoder = decoderFor(Toml.parse("a=1\nb='two'").root)
+        val fields = decoder.keyed()
+        val names = fields.keys
+        val child = fields.required("a")
+        assertEquals(1L, child.singleValue().readLong())
+        assertEquals(1L, fields.required("a").singleValue().readLong())
+        assertEquals("two", fields.required("b").singleValue().readString())
+        fields.end()
+        fields.end()
+        assertEquals(2L, names.size)
+        assertEquals("a", names[0L])
+        assertEquals(1L, child.singleValue().readLong())
+    }
+
+    @Test
+    fun `missing and wrong shape failures retain their paths`() {
+        val fields = decoderFor(Toml.parse("a={ 'b/c~' = 1 }").root).keyed()
+        val child = fields.required("a").keyed().required("b/c~")
+        val wrong = assertFailsWith<DecodingException> { child.singleValue().readString() }
+        assertEquals("/a/b~1c~0", wrong.path)
+        val missing = assertFailsWith<DecodingException> { fields.required("missing") }
+        assertEquals("/missing", missing.path)
+        when (fields.optional("missing")) {
+            case Some(_) -> fail(Some("missing field should return None"))
+            case None -> Unit
+        }
+        assertEquals(1L, child.singleValue().readLong())
+    }
+
+    @Test
+    fun `array requests have independent cursors and saved children can be retried`() {
+        val decoder = decoderFor(Toml.parseValue("[1,2]"))
+        val first = decoder.unkeyed()
+        val second = decoder.unkeyed()
+        val child = first.element()
+        assertEquals(1L, second.element().singleValue().readLong())
+        assertEquals(1L, child.singleValue().readLong())
+        assertFailsWith<DecodingException> { child.singleValue().readString() }
+        assertEquals(1L, child.singleValue().readLong())
+        assertEquals(2L, first.element().singleValue().readLong())
+        assertFalse(first.hasNext)
+        assertTrue(second.hasNext)
+        first.end()
+        first.end()
+        assertFailsWith<DecodingException> { first.element() }
+        assertFalse(first.hasNext)
+    }
+
+    @Test
+    fun `early end fails without advancing an array cursor`() {
+        val array = decoderFor(Toml.parseValue("[1,2]")).unkeyed()
+        assertFailsWith<DecodingException> { array.end() }
+        assertEquals(1L, array.element().singleValue().readLong())
+        assertFailsWith<DecodingException> { array.end() }
+        assertEquals(2L, array.element().singleValue().readLong())
+        array.end()
+    }
+
+    @Test
+    fun `null probes work for every TOML kind without changing subsequent reads`() {
+        for (
+            text in [
+                "1",
+                "1.0",
+                "true",
+                "'s'",
+                "[]",
+                "{}",
+                "2000-01-01",
+                "12:30",
+                "2000-01-01T12:30",
+                "2000-01-01T12:30Z"
+            ]
+        ) {
+            val decoder = decoderFor(Toml.parseValue(text))
+            assertFalse(decoder.singleValue().isNull())
+            assertFailsWith<DecodingException> { decoder.singleValue().readNull() }
+            assertEquals(Toml.parseValue(text).kind, TomlValue.decode(decoder).kind)
+        }
+    }
+
+    @Test
+    fun `captured subtrees outlive their decoder and reset paths when decoded as roots`() {
+        val child = decoderFor(Toml.parse("[data]\nn=7 # note").root).keyed().required("data")
+        val captured = TomlValue.decode(child)
+        assertEquals(7L, child.keyed().required("n").singleValue().readLong())
+        assertEquals(" note", captured["n"]!!.comments.inlineComment!!.text)
+        val error = assertFailsWith<DecodingException> {
+            decoderFor(captured).keyed().required("n").singleValue().readString()
+        }
+        assertEquals("/n", error.path)
+        assertEquals(7L, child.keyed().required("n").singleValue().readLong())
+    }
+
+    @Test
+    fun `generated tuple fields reject both missing and extra elements`() {
+        assertFailsWith<DecodingException> {
+            Toml.decodeFromString<CodecConfig>("app_name='x'\ncoordinates=[1]")
+        }
+        val error = assertFailsWith<DecodingException> {
+            Toml.decodeFromString<CodecConfig>("app_name='x'\ncoordinates=[1,'x',3]")
+        }
+        assertEquals("/coordinates", error.path)
+    }
+}

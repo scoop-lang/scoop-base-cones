@@ -1,0 +1,45 @@
+package scoop.toml
+
+import scoop.collections.HashSet
+
+/** Collects members and publishes independent immutable table snapshots. */
+public class TomlTableBuilder public constructor() {
+    private val values: ArrayList<(String, TomlValue)> = ArrayList<(String, TomlValue)>()
+    private val names: HashSet<String> = HashSet<String>()
+
+    public fun add(name: String, value: TomlValue) {
+        if (!names.add(name)) throw EncodingException(childPath("", name), "duplicate table key")
+        values.add((name, value))
+    }
+
+    public fun build(inlineTable: Boolean = false): TomlValue = TomlValue(
+        TomlNode.Table(values.toArray(), inlineTable)
+    )
+}
+
+/** Collects elements and publishes independent immutable array snapshots. */
+public class TomlArrayBuilder public constructor() {
+    private val values: ArrayList<TomlValue> = ArrayList<TomlValue>()
+
+    public fun add(value: TomlValue): Unit = values.add(value)
+
+    public fun build(tables: Boolean = false): TomlValue = TomlValue.fromArray(values, tables)
+}
+
+public fun tomlTable(
+    inlineTable: Boolean = false,
+    configure: TomlTableBuilder.() -> Unit = {}
+): TomlValue {
+    val builder = TomlTableBuilder()
+    builder.configure()
+    return builder.build(inlineTable)
+}
+
+public fun tomlArray(
+    tables: Boolean = false,
+    configure: TomlArrayBuilder.() -> Unit = {}
+): TomlValue {
+    val builder = TomlArrayBuilder()
+    builder.configure()
+    return builder.build(tables)
+}

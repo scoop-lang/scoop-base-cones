@@ -1,0 +1,129 @@
+package scoop.handlebars
+
+import scoop.json.*
+
+internal fun encodeProgram(program: Program): JsonValue {
+    val nodes = ArrayList<JsonValue>()
+    for (statement in program.statements) {
+        nodes
+            .add(
+                when (statement) {
+                    case Statement.Text(val text) ->
+                        jsonValues(
+                            [JsonValue.fromString("text"), JsonValue.fromString(text)]
+                        )
+                    case Statement.Interpolation(val call, val escaped) ->
+                        jsonValues(
+                            [
+                                JsonValue.fromString("expression"),
+                                encodeCall(call),
+                                JsonValue.fromBoolean(escaped)
+                            ]
+                        )
+                    case Statement.Block(val call, val body, val inverse) ->
+                        jsonValues(
+                            [
+                                JsonValue.fromString("block"),
+                                encodeCall(call),
+                                encodeProgram(body),
+                                encodeProgram(inverse)
+                            ]
+                        )
+                    case Statement.Partial(val call, val indent, val body) ->
+                        jsonValues(
+                            [
+                                JsonValue.fromString("partial"),
+                                encodeCall(call),
+                                JsonValue.fromString(indent),
+                                encodeOptionalProgram(body)
+                            ]
+                        )
+                    case Statement.Decorator(val call, val body) ->
+                        jsonValues(
+                            [
+                                JsonValue.fromString("decorator"),
+                                encodeCall(call),
+                                encodeOptionalProgram(body)
+                            ]
+                        )
+                }
+            )
+    }
+    return jsonFields([("nodes", jsonValues(nodes)), ("params", jsonStrings(program.blockParams))])
+}
+
+private fun encodeOptionalProgram(program: Option<Program>): JsonValue = when (program) {
+    case Some(val value) -> encodeProgram(value)
+    case None -> JsonValue.nullValue()
+}
+
+private fun encodeCall(call: Call): JsonValue {
+    val arguments = ArrayList<JsonValue>()
+    for (argument in call.arguments)
+        arguments.add(encodeExpression(argument))
+    val hash = ArrayList<JsonValue>()
+    for (argument in call.hash)
+        hash
+            .add(
+                jsonValues([JsonValue.fromString(argument.name), encodeExpression(argument.value)])
+            )
+    return jsonFields(
+        [
+            ("head", encodeExpression(call.head)),
+            ("args", jsonValues(arguments)),
+            ("hash", jsonValues(hash)),
+            ("params", jsonStrings(call.blockParams)),
+            ("location", encodePosition(call.location))
+        ]
+    )
+}
+
+private fun encodeExpression(expression: Expression): JsonValue = when (expression) {
+    case Expression.Literal(val value) ->
+        when (value.node) {
+            case ValueNode.Undefined -> jsonValues([JsonValue.fromString("undefined")])
+            case ValueNode.Null -> jsonValues([JsonValue.fromString("null")])
+            case ValueNode.BooleanValue(val value) ->
+                jsonValues(
+                    [JsonValue.fromString("boolean"), JsonValue.fromBoolean(value)]
+                )
+            case ValueNode.Number(val value) ->
+                jsonValues(
+                    [JsonValue.fromString("number"), JsonValue.fromString(numberText(value))]
+                )
+            case ValueNode.Text(val value) ->
+                jsonValues(
+                    [JsonValue.fromString("string"), JsonValue.fromString(value)]
+                )
+            else -> invalidSpec("Only scalar literals are valid in compiled syntax")
+        }
+    case Expression.Lookup(val path) ->
+        jsonValues(
+            [
+                JsonValue.fromString("path"),
+                jsonFields(
+                    [
+                        ("original", JsonValue.fromString(path.original)),
+                        ("parts", jsonStrings(path.parts)),
+                        ("depth", JsonValue.fromLong(path.depth)),
+                        ("data", JsonValue.fromBoolean(path.data)),
+                        ("explicit", JsonValue.fromBoolean(path.explicit)),
+                        ("location", encodePosition(path.location))
+                    ]
+                )
+            ]
+        )
+    case Expression.Subexpression(val call) ->
+        jsonValues(
+            [JsonValue.fromString("call"), encodeCall(call)]
+        )
+}
+
+private fun encodePosition(position: SourcePosition): JsonValue = jsonValues(
+    [
+        JsonValue.fromString(position.template),
+        JsonValue.fromLong(position.offset),
+        JsonValue.fromLong(position.line),
+        JsonValue.fromLong(position.column)
+    ]
+)

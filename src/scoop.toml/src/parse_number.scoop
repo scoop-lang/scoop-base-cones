@@ -1,0 +1,105 @@
+package scoop.toml
+
+import scoop.text.*
+
+internal class TomlNumberToken(
+    private val text: String,
+    private val reader: TomlReader,
+    private val path: String
+) {
+    private val characters: Array<Char> = text.toCharArray()
+    private var position: Long = 0L
+
+    private fun peek(): Char? = if (position < characters.size) Some(characters[position]) else None
+
+    private fun digits(radix: Int): String {
+        val result = StringBuilder()
+        var count = 0L
+        while (position < characters.size) {
+            val character = characters[position]
+            val digit = radixDigit(character)
+            if (digit >= 0 && digit < radix) {
+                result.append(character)
+                position += 1L
+                count += 1L
+            } else if (character == '_') {
+                if (count == 0L || position + 1L == characters.size) {
+                    throw reader.error(path, "underscore must be between digits")
+                }
+                val next = radixDigit(characters[position + 1L])
+                if (next < 0 || next >= radix)
+                    throw reader.error(path, "underscore must be between digits")
+                position += 1L
+            } else
+                break
+        }
+        if (count == 0L) throw reader.error(path, "expected a digit")
+        return result.toString()
+    }
+
+    internal fun parse(): TomlValue {
+        if (text ==
+            "inf" ||
+            text ==
+            "+inf" ||
+            text ==
+            "-inf" ||
+            text ==
+            "nan" ||
+            text ==
+            "+nan" ||
+            text ==
+            "-nan"
+        ) {
+            return TomlValue(TomlNode.Floating(text))
+        }
+        if (characters.size >= 2L && characters[0L] == '0') {
+            val radix = when (characters[1L]) {
+                case 'x' -> 16
+                case 'o' -> 8
+                case 'b' -> 2
+                else -> 0
+            }
+            if (radix != 0) {
+                position = 2L
+                val magnitude = digits(radix)
+                if (peek() != None) throw reader.error(path, "invalid digit in integer")
+                val value = magnitude.toLongOrNone(radix) ?:
+                    throw reader.error(path, "integer is outside the signed 64-bit range")
+                return TomlValue.fromLong(value)
+            }
+        }
+        var sign = ""
+        if (peek() == Some('+') || peek() == Some('-')) {
+            sign = characters[position].toString()
+            position += 1L
+        }
+        val integer = digits(10)
+        if (integer.charLength > 1L && integer.getCharAt(0L) == '0') {
+            throw reader.error(path, "leading zero in decimal number")
+        }
+        val normalized = StringBuilder().append(sign).append(integer)
+        var floating = false
+        if (peek() == Some('.')) {
+            floating = true
+            position += 1L
+            normalized.append('.').append(digits(10))
+        }
+        if (peek() == Some('e') || peek() == Some('E')) {
+            floating = true
+            position += 1L
+            normalized.append('e')
+            if (peek() == Some('+') || peek() == Some('-')) {
+                normalized.append(characters[position])
+                position += 1L
+            }
+            normalized.append(digits(10))
+        }
+        if (peek() != None) throw reader.error(path, "invalid TOML value or number")
+        val token = normalized.toString()
+        if (floating) return TomlValue(TomlNode.Floating(token))
+        val value = token.toLongOrNone() ?:
+            throw reader.error(path, "integer is outside the signed 64-bit range")
+        return TomlValue.fromLong(value)
+    }
+}

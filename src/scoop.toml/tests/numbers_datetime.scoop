@@ -1,0 +1,289 @@
+package scoop.toml
+
+import scoop.datetime.LocalDate
+import scoop.test.*
+
+@Test
+private class NumberTests {
+    @Test
+    fun `signed 64 bit bounds and all integer bases are exact`() {
+        assertEquals(
+            -9223372036854775807L - 1L,
+            Toml.parseValue("-9_223_372_036_854_775_808").asLong()
+        )
+        assertEquals(9223372036854775807L, Toml.parseValue("+9223372036854775807").asLong())
+        assertEquals(9223372036854775807L, Toml.parseValue("0x7fff_ffff_ffff_ffff").asLong())
+        assertEquals(493L, Toml.parseValue("0o755").asLong())
+        assertEquals(214L, Toml.parseValue("0b1101_0110").asLong())
+        assertEquals(3735928559L, Toml.parseValue("0xDEAD_beef").asLong())
+        assertEquals(0L, Toml.parseValue("-0").asLong())
+        assertEquals(15L, Toml.parseValue("0x000f").asLong())
+    }
+
+    @Test
+    fun `integer overflow signs leading zeros and separators are rejected`() {
+        for (
+            text in [
+                "9223372036854775808",
+                "-9223372036854775809",
+                "0x8000000000000000",
+                "0o1000000000000000000000",
+                "01",
+                "+01",
+                "-01",
+                "0_1",
+                "+0x1",
+                "-0o1",
+                "0Xf",
+                "0b2",
+                "0o8",
+                "0x",
+                "0x_f",
+                "1_",
+                "1__2",
+                "_1",
+                "+",
+                "-",
+                "1٠"
+            ]
+        ) {
+            assertFailsWith<TomlParseException>(Some(text)) { Toml.parseValue(text) }
+        }
+    }
+
+    @Test
+    fun `floats support exponent underscores nonfinite values and signed zero`() {
+        assertEquals(1234.5, Toml.parseValue("1_234.5_0").asDouble())
+        assertEquals(0.01, Toml.parseValue("1e-02").asDouble())
+        assertEquals(1e10, Toml.parseValue("1E0_1_0").asDouble())
+        assertEquals((-0.0).toBits(), Toml.parseValue("-0e0").asDouble().toBits())
+        assertEquals(Double.POSITIVE_INFINITY, Toml.parseValue("+inf").asDouble())
+        assertEquals(Double.NEGATIVE_INFINITY, Toml.parseValue("-inf").asDouble())
+        assertTrue(Toml.parseValue("nan").asDouble().isNaN())
+        assertTrue(Toml.parseValue("-nan").asFloat().isNaN())
+        assertEquals("nan", Toml.stringifyValue(TomlValue.fromDouble(Double.NaN)))
+        assertEquals("inf", Toml.stringifyValue(TomlValue.fromDouble(Double.POSITIVE_INFINITY)))
+    }
+
+    @Test
+    fun `binary64 and binary32 boundaries roundtrip bit for bit`() {
+        val doubles = [
+            0.0,
+            -0.0,
+            0.1,
+            -12.5,
+            Double.MIN_VALUE,
+            -Double.MIN_VALUE,
+            Double.MIN_NORMAL,
+            Double.MAX_VALUE,
+            -Double.MAX_VALUE
+        ]
+        for (number in doubles) {
+            val text = Toml.stringifyValue(Toml.encodeToValue(number))
+            assertEquals(
+                number.toBits(),
+                Toml.decodeFromValue<Double>(Toml.parseValue(text)).toBits()
+            )
+        }
+        val floats = [
+            0f,
+            -0f,
+            0.1f,
+            -12.5f,
+            Float.MIN_VALUE,
+            -Float.MIN_VALUE,
+            Float.MIN_NORMAL,
+            Float.MAX_VALUE,
+            -Float.MAX_VALUE
+        ]
+        for (number in floats) {
+            val text = Toml.stringifyValue(Toml.encodeToValue(number))
+            assertEquals(
+                number.toBits(),
+                Toml.decodeFromValue<Float>(Toml.parseValue(text)).toBits()
+            )
+        }
+    }
+
+    @Test
+    fun `Float decoding does not round through Double`() {
+        val value = Toml.parseValue("1.0000000596046448")
+        assertEquals(1065353217, value.asFloat().toBits())
+        assertEquals(1065353217, Toml.decodeFromValue<Float>(value).toBits())
+    }
+
+    @Test
+    fun `negative exponents are not mistaken for a date prefix`() {
+        assertEquals(TomlKind.Float, Toml.parseValue("1.0e-1").kind)
+        assertEquals(0.1, Toml.parseValue("1.0e-1").asDouble())
+        assertEquals(Float.MIN_VALUE.toBits(), Toml.parseValue("1.4e-45").asFloat().toBits())
+        assertEquals((-Float.MIN_VALUE).toBits(), Toml.parseValue("-1.4e-45").asFloat().toBits())
+    }
+
+    @Test
+    fun `finite floating token range checks occur at typed reading`() {
+        val large = Toml.parseValue("1e999")
+        assertEquals("1e999", Toml.stringifyValue(large))
+        assertFailsWith<DecodingException> { large.asDouble() }
+        assertFailsWith<DecodingException> { Toml.parseValue("1e40").asFloat() }
+        assertEquals((-0.0).toBits(), Toml.parseValue("-1e-999").asDouble().toBits())
+        assertFailsWith<DecodingException> { Toml.parseValue("1.0").asLong() }
+        assertEquals(2.0, Toml.parseValue("2").asDouble())
+    }
+
+    @Test
+    fun `invalid floating syntax is rejected`() {
+        for (
+            text in [
+                ".7",
+                "7.",
+                "3.e20",
+                "1e",
+                "1e+",
+                "1_e2",
+                "1e_2",
+                "1._2",
+                "1.2_",
+                "1.2.3",
+                "01.2",
+                "INF",
+                "NaN",
+                "Infinity",
+                "infinity",
+                "+nanx"
+            ]
+        ) {
+            assertFailsWith<TomlParseException>(Some(text)) { Toml.parseValue(text) }
+        }
+    }
+
+    @Test
+    fun `unsigned encoding fits the TOML signed range and errors retain paths`() {
+        assertEquals(9223372036854775807L, Toml.encodeToValue(9223372036854775807UL).asLong())
+        assertFailsWith<EncodingException> { Toml.encodeToValue(9223372036854775808UL) }
+        assertFailsWith<EncodingException> { TomlValue.fromULong(18446744073709551615UL) }
+        assertFailsWith<DecodingException> { Toml.decodeFromValue<ULong>(Toml.parseValue("-1")) }
+        assertEquals(255.toUByte(), Toml.decodeFromValue<UByte>(Toml.parseValue("255")))
+        assertFailsWith<DecodingException> { Toml.decodeFromValue<UByte>(Toml.parseValue("256")) }
+        assertFailsWith<DecodingException> { Toml.decodeFromValue<Byte>(Toml.parseValue("128")) }
+    }
+}
+
+@Test
+private class DateTimeTests {
+    @Test
+    fun `all four date and time types are distinct`() {
+        assertEquals(TomlKind.LocalDate, Toml.parseValue("2000-02-29").kind)
+        assertEquals(TomlKind.LocalTime, Toml.parseValue("07:32").kind)
+        assertEquals(TomlKind.LocalDateTime, Toml.parseValue("1979-05-27 07:32").kind)
+        assertEquals(TomlKind.OffsetDateTime, Toml.parseValue("1979-05-27t07:32z").kind)
+        assertEquals(
+            "1979-05-27T07:32:00Z",
+            Toml.parseValue("1979-05-27t07:32z").asOffsetDateTime().toString()
+        )
+        assertFailsWith<DecodingException> { Toml.parseValue("2000-01-01").asString() }
+        assertFailsWith<DecodingException> { Toml.parseValue("'2000-01-01'").asLocalDate() }
+    }
+
+    @Test
+    fun `arbitrary fractional precision and leap seconds are preserved`() {
+        val text = "2016-12-31T23:59:60.123456789012345678900Z"
+        val value = Toml.parseValue(text)
+        assertEquals("123456789012345678900", value.asOffsetDateTime().dateTime.time.fraction)
+        assertEquals(60, value.asOffsetDateTime().dateTime.time.second)
+        assertEquals(text, Toml.stringifyValue(value))
+        assertEquals("00:00:00.000", Toml.parseValue("00:00:00.000").asLocalTime().toString())
+    }
+
+    @Test
+    fun `negative zero and large RFC3339 offsets are preserved`() {
+        val unknown = Toml.parseValue("2000-01-01T00:00-00:00").asOffsetDateTime()
+        assertTrue(unknown.offset.unknown)
+        assertEquals(0, unknown.offset.minutes)
+        assertEquals("2000-01-01T00:00:00-00:00", unknown.toString())
+        val positive = Toml.parseValue("2000-01-01T00:00+23:59").asOffsetDateTime()
+        assertEquals(1439, positive.offset.minutes)
+        assertEquals(
+            -1439,
+            Toml.parseValue("2000-01-01T00:00-23:59").asOffsetDateTime().offset.minutes
+        )
+        assertFalse(Toml.parseValue("2000-01-01T00:00+00:00").asOffsetDateTime().offset.unknown)
+    }
+
+    @Test
+    fun `Gregorian dates enforce real month lengths and four digit years`() {
+        assertEquals("0000-02-29", Toml.stringifyValue(Toml.parseValue("0000-02-29")))
+        assertEquals("9999-12-31", Toml.stringifyValue(Toml.parseValue("9999-12-31")))
+        for (
+            text in [
+                "1900-02-29",
+                "2100-02-29",
+                "2001-02-29",
+                "2000-04-31",
+                "2000-00-01",
+                "2000-13-01",
+                "2000-01-00",
+                "2000-01-32",
+                "2000-1-01",
+                "10000-01-01",
+                "+2000-01-01"
+            ]
+        ) {
+            assertFailsWith<TomlParseException>(Some(text)) { Toml.parseValue(text) }
+        }
+    }
+
+    @Test
+    fun `invalid time grammar and ranges are rejected`() {
+        for (
+            text in [
+                "24:00",
+                "00:60",
+                "00:00:61",
+                "0:00",
+                "00:0",
+                "00:00.5",
+                "00:00:00.",
+                "00:00Z",
+                "2000-01-01T",
+                "2000-01-01  00:00",
+                "2000-01-01T00:00+24:00",
+                "2000-01-01T00:00+00:60",
+                "2000-01-01T00:00+00",
+                "2000-01-01T00:00+00:00:00"
+            ]
+        ) {
+            assertFailsWith<TomlParseException>(Some(text)) { Toml.parseValue(text) }
+        }
+        assertFailsWith<IllegalArgumentException> { TomlTime(24, 0) }
+        assertFailsWith<IllegalArgumentException> { TomlTime(0, 0, fraction = "1a") }
+        assertFailsWith<IllegalArgumentException> { TomlOffset(1440) }
+        assertFailsWith<IllegalArgumentException> { TomlOffset(1, true) }
+        assertFailsWith<IllegalArgumentException> {
+            TomlValue.fromLocalDate(LocalDate(10000, 1, 1))
+        }
+    }
+
+    @Test
+    fun `native date and time codecs preserve TOML types`() {
+        val date = LocalDate(2024, 2, 29)
+        val time = TomlTime(12, 34, 56, "123456789012")
+        val local = TomlLocalDateTime(date, time)
+        val offset = TomlOffsetDateTime(local, TomlOffset(-420))
+        assertEquals(
+            date,
+            Toml
+                .decodeFromValue(
+                    Toml.encodeToValue(date, TomlCodecs.localDate),
+                    TomlCodecs.localDate
+                )
+        )
+        assertEquals(time, Toml.decodeFromValue<TomlTime>(Toml.encodeToValue(time)))
+        assertEquals(local, Toml.decodeFromValue<TomlLocalDateTime>(Toml.encodeToValue(local)))
+        assertEquals(offset, Toml.decodeFromValue<TomlOffsetDateTime>(Toml.encodeToValue(offset)))
+        assertEquals(TomlKind.String, Toml.encodeToValue(date).kind)
+        assertFailsWith<DecodingException> {
+            Toml.decodeFromValue<TomlTime>(TomlValue.fromString("12:00"))
+        }
+    }
+}

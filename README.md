@@ -1,6 +1,6 @@
 # scoop-base-cones
 
-本仓库维护 30 个 Scoop Cone。每个库的源码、原生胶水、测试和示例位于同一 `src/scoop.*` 目录。根 `Cone.toml` 列出工作区成员。
+本仓库维护 36 个 Scoop Cone。每个库的源码、原生胶水、测试和示例位于同一 `src/scoop.*` 目录。根 `Cone.toml` 列出工作区成员。
 
 ## 开发
 
@@ -12,6 +12,8 @@ scoop test src/scoop.json --release
 scoop pm package -p scoop:scoop.json --list
 ```
 
+库目录包含 [TOML 1.1](src/scoop.toml/README.md)、[Handlebars 及 CLI](src/scoop.handlebars/README.md)、[数据库接口](src/scoop.db/README.md)、[SQL 会话](src/scoop.db.sql/README.md)、[SQLite 驱动与示例](src/scoop.db.sqlite/README.md)和[终端模拟器](src/scoop.terminal.emulator/README.md)。Scoop `0.1.0-alpha.2` 随工具链提供数据库行映射生成器。
+
 ## 第三方输入
 
 `brotli`、`http-tables`、`liburing`、`miniaudio`、`nghttp2`、`num-bigint`、`openssl`、`pcre2`、`publicsuffix`、`text_backend`、`uriparser`、`zlib-ng`、`zstd` 位于 `vendor/`。固定版本、上游源码或数据以及第三方许可随各目录维护。
@@ -22,7 +24,7 @@ scoop pm package -p scoop:scoop.json --list
 
 ## CI 与 registry 发布
 
-PR 和 `main` 的 CI 在 Linux x86-64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行 JSON 和并发库测试。Linux 作业还核对文本生成器和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
+PR 和 `main` 的 CI 在 Linux x86-64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行 JSON、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
 
 每个 Cone 独立发版。先修改并合入对应 `Cone.toml` 的版本，再推送格式为 `<group>/<name>/v<version>` 的标签。下面以 `scoop.json 0.1.2` 为例。
 

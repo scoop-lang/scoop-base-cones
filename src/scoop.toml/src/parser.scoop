@@ -1,0 +1,219 @@
+package scoop.toml
+
+import scoop.text.*
+
+internal class TomlParser(text: String) {
+    private val reader: TomlReader = TomlReader(text)
+
+    internal fun parse(): TomlDocument {
+        val root = TomlParseTable(TableDefinition.Explicit)
+        var current = root
+        var path = ""
+        val leading = commentValues(reader.trivia(""))
+        var pending = ArrayList<LocatedComment>()
+        while (reader.peek() != None) {
+            if (reader.accept('[')) {
+                val array = reader.accept('[')
+                val keys = readTomlKey(reader, "")
+                reader.expect(']', "")
+                if (array) reader.expect(']', "")
+                val opened = openTomlTable(root, keys, array, reader)
+                current = opened._1
+                path = opened._2
+                val inlineComment = reader.endStatement(path)
+                current.comments = TomlComments(commentValues(pending), inlineComment)
+            } else {
+                val keys = readTomlKey(reader, path)
+                val child = assignmentPath(path, keys)
+                reader.expect('=', child)
+                reader.horizontal()
+                val value = readValue(child)
+                val inlineComment = reader.endStatement(child)
+                assignTomlValue(
+                    current,
+                    keys,
+                    value
+                        .withComments(
+                            TomlComments(
+                                commentValues(pending),
+                                inlineComment,
+                                value.comments.trailing
+                            )
+                        ),
+                    reader,
+                    path
+                )
+            }
+            pending = reader.trivia(path)
+        }
+        return TomlDocument(root.freeze(), leading, commentValues(pending))
+    }
+
+    internal fun parseValue(): TomlValue {
+        val leading = commentValues(reader.trivia(""))
+        val value = readValue("")
+        val endLine = reader.line
+        val after = partitionComments(reader.trivia(""), endLine)
+        if (reader.peek() != None) throw reader.error("", "unexpected input after TOML value")
+        val trailing = ArrayList<TomlComment>()
+        for (comment in value.comments.trailing)
+            trailing.add(comment)
+        for (comment in after._2)
+            trailing.add(comment.value)
+        return value.withComments(TomlComments(leading, after._1, trailing.toArray()))
+    }
+
+    private fun readValue(path: String): TomlValue {
+        return when (reader.peek()) {
+            case Some('"') -> TomlValue.fromString(readTomlString(reader, path))
+            case Some('\'') -> TomlValue.fromString(readTomlString(reader, path))
+            case Some('[') -> array(path)
+            case Some('{') -> inlineTable(path)
+            case None -> throw reader.error(path, "expected a TOML value")
+            else -> scalar(path)
+        }
+    }
+
+    private fun scalar(path: String): TomlValue {
+        val token = StringBuilder()
+        val start = reader.position
+        while (reader.peek() != None) {
+            val character = reader.peek()!!
+            if (character ==
+                ' ' &&
+                reader.position -
+                start ==
+                10L &&
+                reader.peek(1L) !=
+                None &&
+                decimalDigit(reader.peek(1L)!!) &&
+                reader.peek(2L) !=
+                None &&
+                decimalDigit(reader.peek(2L)!!) &&
+                reader.peek(3L) ==
+                Some(':')
+            ) {
+                token.append(reader.take(path))
+                continue
+            }
+            if (character ==
+                ' ' ||
+                character ==
+                '\t' ||
+                character ==
+                '\r' ||
+                character ==
+                '\n' ||
+                character ==
+                ',' ||
+                character ==
+                ']' ||
+                character ==
+                '}' ||
+                character ==
+                '#'
+            )
+                break
+            token.append(reader.take(path))
+        }
+        val text = token.toString()
+        if (text == "") throw reader.error(path, "expected a TOML value")
+        if (text == "true") return TomlValue.fromBoolean(true)
+        if (text == "false") return TomlValue.fromBoolean(false)
+        val chars = text.toCharArray()
+        val date = chars.size >
+            4L &&
+            chars[4L] ==
+            '-' &&
+            decimalDigit(chars[0L]) &&
+            decimalDigit(chars[1L]) &&
+            decimalDigit(chars[2L]) &&
+            decimalDigit(chars[3L])
+        val time = chars.size >
+            2L &&
+            chars[2L] ==
+            ':' &&
+            decimalDigit(chars[0L]) &&
+            decimalDigit(chars[1L])
+        if (date || time) {
+            return TomlDateTimeToken(text, reader, path).parse()
+        }
+        return TomlNumberToken(text, reader, path).parse()
+    }
+
+    private fun array(path: String): TomlValue {
+        reader.expect('[', path)
+        val elements = ArrayList<TomlValue>()
+        var pending = reader.trivia(path)
+        if (reader.accept(']'))
+            return TomlValue(
+                TomlNode.Sequence([], false),
+                TomlComments(trailing = commentValues(pending))
+            )
+        while (true) {
+            val child = childPath(path, elements.size.toString())
+            val value = readValue(child)
+            val endLine = reader.line
+            val after = reader.trivia(child)
+            val comma = reader.accept(',')
+            if (comma)
+                for (comment in reader.trivia(child))
+                    after.add(comment)
+            val parts = partitionComments(after, endLine)
+            elements
+                .add(
+                    value
+                        .withComments(
+                            TomlComments(commentValues(pending), parts._1, value.comments.trailing)
+                        )
+                )
+            pending = parts._2
+            if (reader.accept(']'))
+                return TomlValue(
+                    TomlNode.Sequence(elements.toArray(), false),
+                    TomlComments(trailing = commentValues(pending))
+                )
+            if (!comma) throw reader.error(path, "expected a comma between array elements")
+        }
+    }
+
+    private fun inlineTable(path: String): TomlValue {
+        reader.expect('{', path)
+        val table = TomlParseTable(TableDefinition.Explicit)
+        var pending = reader.trivia(path)
+        if (reader.accept('}'))
+            return table.freeze(true).withComments(TomlComments(trailing = commentValues(pending)))
+        while (true) {
+            val keys = readTomlKey(reader, path)
+            val child = assignmentPath(path, keys)
+            reader.expect('=', child)
+            reader.horizontal()
+            val value = readValue(child)
+            val endLine = reader.line
+            val after = reader.trivia(child)
+            val comma = reader.accept(',')
+            if (comma)
+                for (comment in reader.trivia(child))
+                    after.add(comment)
+            val parts = partitionComments(after, endLine)
+            assignTomlValue(
+                table,
+                keys,
+                value
+                    .withComments(
+                        TomlComments(commentValues(pending), parts._1, value.comments.trailing)
+                    ),
+                reader,
+                path
+            )
+            pending = parts._2
+            if (reader.accept('}'))
+                return table
+                    .freeze(true)
+                    .withComments(
+                        TomlComments(trailing = commentValues(pending))
+                    )
+            if (!comma) throw reader.error(path, "expected a comma between inline table entries")
+        }
+    }
+}

@@ -1,0 +1,132 @@
+package scoop.toml
+
+import scoop.text.*
+
+internal struct LocatedComment(val line: Long, val value: TomlComment)
+
+internal class TomlReader(text: String) {
+    private val characters: Array<Char> = text.toCharArray()
+    internal var position: Long = 0L
+    internal var line: Long = 1L
+    internal var column: Long = 1L
+
+    internal fun peek(ahead: Long = 0L): Char? = if (position + ahead < characters.size)
+        Some(characters[position + ahead])
+    else
+        None
+
+    internal fun take(path: String): Char {
+        if (position == characters.size) throw error(path, "unexpected end of TOML")
+        val character = characters[position]
+        position += 1L
+        if (character == '\n') {
+            line += 1L
+            column = 1L
+        } else
+            column += 1L
+        return character
+    }
+
+    internal fun error(path: String, message: String): TomlParseException = TomlParseException(
+        path,
+        line,
+        column,
+        position,
+        message
+    )
+
+    internal fun accept(character: Char): Boolean {
+        if (peek() != Some(character)) return false
+        take("")
+        return true
+    }
+
+    internal fun expect(character: Char, path: String) {
+        if (!accept(character)) throw error(path, "expected " + character.toString())
+    }
+
+    internal fun horizontal() {
+        while (peek() == Some(' ') || peek() == Some('\t'))
+            take("")
+    }
+
+    internal fun newline(path: String): Boolean {
+        if (accept('\n')) return true
+        if (accept('\r')) {
+            expect('\n', path)
+            return true
+        }
+        return false
+    }
+
+    internal fun comment(path: String): TomlComment {
+        expect('#', path)
+        val result = StringBuilder()
+        while (peek() != None && peek() != Some('\n') && peek() != Some('\r')) {
+            val character = take(path)
+            if ((character.code < 32 && character != '\t') || character.code == 127) {
+                throw error(path, "invalid control character in comment")
+            }
+            result.append(character)
+        }
+        return TomlComment(result.toString())
+    }
+
+    internal fun trivia(path: String): ArrayList<LocatedComment> {
+        val result = ArrayList<LocatedComment>()
+        while (true) {
+            horizontal()
+            if (peek() == Some('#')) {
+                val startLine = line
+                result.add(LocatedComment(startLine, comment(path)))
+            } else if (!newline(path)) return result
+        }
+    }
+
+    internal fun endStatement(path: String): TomlComment? {
+        horizontal()
+        val result = if (peek() == Some('#')) Some(comment(path)) else None
+        if (peek() != None && peek() != Some('\n') && peek() != Some('\r'))
+            throw error(path, "expected a newline after the statement")
+        return result
+    }
+}
+
+internal fun commentValues(values: List<LocatedComment>): Array<TomlComment> {
+    val result = ArrayList<TomlComment>()
+    for (value in values)
+        result.add(value.value)
+    return result.toArray()
+}
+
+internal fun partitionComments(values: List<LocatedComment>, line: Long): (
+    TomlComment?,
+    ArrayList<LocatedComment>
+) {
+    var inlineComment: TomlComment? = None
+    val remaining = ArrayList<LocatedComment>()
+    for (value in values) {
+        if (value.line == line && inlineComment == None)
+            inlineComment = Some(value.value)
+        else
+            remaining.add(value)
+    }
+    return (inlineComment, remaining)
+}
+
+internal fun bareKeyCharacter(character: Char): Boolean = (character >= 'A' && character <= 'Z') ||
+    (character >= 'a' && character <= 'z') ||
+    (character >= '0' && character <= '9') ||
+    character ==
+    '_' ||
+    character ==
+    '-'
+
+internal fun decimalDigit(character: Char): Boolean = character >= '0' && character <= '9'
+
+internal fun radixDigit(character: Char): Int {
+    if (character >= '0' && character <= '9') return character.code - 48
+    if (character >= 'a' && character <= 'f') return character.code - 87
+    if (character >= 'A' && character <= 'F') return character.code - 55
+    return -1
+}

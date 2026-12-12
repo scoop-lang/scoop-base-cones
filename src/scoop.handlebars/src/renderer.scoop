@@ -1,0 +1,151 @@
+package scoop.handlebars
+
+import scoop.collections.*
+import scoop.orElse
+
+internal class Renderer(
+    val engine: Handlebars,
+    val options: CompileOptions,
+    val runtime: RenderOptions
+) {
+    val localHelpers: HashMap<String, Helper> = HashMap<String, Helper>()
+    val localPartials: HashMap<String, PartialDefinition> = HashMap<String, PartialDefinition>()
+    val compiledPartials: ArrayList<ParsedPartial> = ArrayList<ParsedPartial>()
+
+    init {
+        for ((name, helper) in runtime.helpers)
+            localHelpers[name] = helper
+        for ((name, source) in runtime.partials)
+            localPartials[name] = PartialDefinition.SourceText(source)
+    }
+
+    fun render(program: Program, context: Value): String {
+        val data = if (runtime.data["root"].kind == ValueKind.Undefined)
+            mergeValues(runtime.data, [("root", context)])
+        else
+            runtime.data
+        val scope = Scope(
+            ContextFrame(context, None),
+            DataFrame(data, None),
+            None,
+            HashMap<String, Value>(),
+            HashMap<String, PartialDefinition>(),
+            None
+        )
+        return renderProgram(program, scope, options)
+    }
+
+    fun helper(name: String): Helper? = localHelpers[name].orElse { engine.helpers[name] }
+
+    fun renderProgram(program: Program, scope: Scope, config: CompileOptions): String {
+        val local = scope.local()
+        installInline(program, local, config)
+        var renderer: ProgramRenderer = { context ->
+            val active = if (sameContext(context, local.context.value))
+                local
+            else
+                local.child(context, local.data.value, [], [])
+            renderStatements(program, active, config)
+        }
+        for (statement in program.statements) {
+            when (statement) {
+                case Statement.Decorator(val call, val body) -> {
+                    if (call.name != "inline") {
+                        val decorator = engine.decorators[call.name]
+                        if (!decorator.isPresent())
+                            throw TemplateException(
+                                f"Missing decorator '${call.name}'",
+                                call.location
+                            )
+                        val arguments = evaluateArguments(call, local, config)
+                        val hash = evaluateHash(call, local, config)
+                        val callback: ProgramRenderer = { context ->
+                            if (!body.isPresent())
+                                ""
+                            else
+                                renderProgram(
+                                    body!!,
+                                    local
+                                        .child(
+                                            context,
+                                            local.data.value,
+                                            body!!.blockParams,
+                                            []
+                                        ),
+                                    config
+                                )
+                        }
+                        renderer = decorator!!(
+                            renderer,
+                            DecoratorOptions(
+                                call.name,
+                                arguments,
+                                hash,
+                                local.context.value,
+                                local.data.value,
+                                call.location,
+                                callback
+                            )
+                        )
+                    }
+                }
+
+                else -> Unit
+            }
+        }
+        return renderer(local.context.value)
+    }
+
+    fun installInline(program: Program, scope: Scope, config: CompileOptions) {
+        for (statement in program.statements) {
+            when (statement) {
+                case Statement.Decorator(val call, val body) -> {
+                    if (call.name == "inline") {
+                        if (!body.isPresent() || call.arguments.size != 1L)
+                            throw TemplateException(
+                                "The inline decorator requires a name and a block",
+                                call.location
+                            )
+                        val name = evaluate(call.arguments[0L], scope, config, true).toText()
+                        scope.partials[name] = PartialDefinition.Inline(body!!, config, scope)
+                    }
+                }
+
+                else -> Unit
+            }
+        }
+    }
+
+    private fun renderStatements(program: Program, scope: Scope, config: CompileOptions): String {
+        val output = StringBuilder()
+        for (statement in program.statements) {
+            when (statement) {
+                case Statement.Text(val text) -> output.append(text)
+
+                case Statement.Interpolation(val call, val escaped) -> {
+                    val value = invoke(call, scope, config, None, None, false)
+                    output
+                        .append(
+                            if (escaped && !config.noEscape)
+                                escapeExpression(value)
+                            else
+                                value.toText()
+                        )
+                }
+
+                case Statement.Block(val call, val body, val inverse) ->
+                    output
+                        .append(
+                            invoke(call, scope, config, Some(body), Some(inverse), false).toText()
+                        )
+                case Statement.Partial(val call, val indent, val body) ->
+                    output
+                        .append(
+                            renderPartial(call, indent, body, scope, config)
+                        )
+                case Statement.Decorator(_, _) -> Unit
+            }
+        }
+        return output.toString()
+    }
+}

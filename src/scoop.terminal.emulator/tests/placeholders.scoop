@@ -1,0 +1,45 @@
+package scoop.terminal.emulator
+
+import scoop.test.*
+
+@Test
+private class KittyUnicodePlaceholderTest {
+    @Test fun virtualPrototypeFollowsTextAndSurvivesClearUntilExplicitDeletion() {
+        val terminal = Terminal(12L, 4L, graphics = TerminalGraphicsSupport(kitty = true))
+        try {
+            terminal
+                .feed(kittyCommand("a=T,i=42,p=7,U=1,c=2,r=2,f=24,s=1,v=1", "/wAA").toByteArray())
+            assertEquals(0L, terminal.cursor.column)
+            assertEquals(0L, terminal.reading.placeholderSpans(0L, 4L, 8.0, 8.0).size)
+            val mark = 0x10eeee.toChar().toString()
+            terminal
+                .feed(
+                    (
+                        "\u001b[38;5;42;58;5;7m" +
+                            mark +
+                            "\u0305" +
+                            mark +
+                            "\r\n" +
+                            mark +
+                            "\u030d" +
+                            mark
+                    )
+                        .toByteArray()
+                )
+            val spans = terminal.reading.placeholderSpans(0L, 4L, 8.0, 8.0)
+            assertEquals(2L, spans.size)
+            assertEquals(TerminalImageBounds(0.0, 8.0, 16.0, 8.0), spans[1L].geometry.visible)
+            terminal.feed(("\u001b[2J" + kittyCommand("a=d,d=A")).toByteArray())
+            assertEquals(1L, terminal.reading.images.placementCount)
+            terminal.feed(("\u001b[2;4H" + mark).toByteArray())
+            assertEquals(
+                TerminalImageBounds(24.0, 8.0, 8.0, 8.0),
+                terminal.reading.placeholderSpans(0L, 4L, 8.0, 8.0)[0L].geometry.visible
+            )
+            terminal.feed(kittyCommand("a=d,d=I,i=42").toByteArray())
+            assertEquals(0L, terminal.reading.images.imageCount)
+        } finally {
+            terminal.close()
+        }
+    }
+}

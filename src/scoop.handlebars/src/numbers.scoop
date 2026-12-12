@@ -1,0 +1,80 @@
+package scoop.handlebars
+
+import scoop.text.*
+
+// The caller has already validated a decimal token; failure here therefore means overflow.
+internal fun templateNumber(text: String): Double = text.toDoubleOrNone() ?:
+    (if (text.startsWith("-")) Double.NEGATIVE_INFINITY else Double.POSITIVE_INFINITY)
+
+// Reuses Scoop's shortest-roundtrip conversion and applies ECMAScript's notation thresholds.
+internal fun numberText(value: Double): String {
+    if (value == 0.0) return "0"
+    if (value.isNaN()) return "NaN"
+    var text = value.toString()
+    val sign = if (text.startsWith("-")) "-" else ""
+    if (sign != "") text = text.slice(1L, text.charLength)
+    if (text == "Infinity" || text == "inf" || text == "infinity") return sign + "Infinity"
+    val exponentAt = text.indexOf('e')
+    val exponent = if (exponentAt >= 0L)
+        text.slice(exponentAt + 1L, text.charLength).toLong()
+    else
+        0L
+    val mantissa = if (exponentAt >= 0L) text.slice(0L, exponentAt) else text
+    val point = mantissa.indexOf('.')
+    var decimal = (if (point >= 0L) point else mantissa.charLength) + exponent
+    val buffer = StringBuilder()
+    for (character in mantissa)
+        if (character != '.') buffer.append(character)
+    val all = buffer.toString().toCharArray()
+    var first = 0L
+    while (first + 1L < all.size && all[first] == '0') {
+        first += 1L;
+        decimal -= 1L
+    }
+    var last = all.size
+    while (last > first + 1L && all[last - 1L] == '0')
+        last -= 1L
+    val digits = StringBuilder()
+    var index = first
+    while (index < last) {
+        digits.append(all[index]);
+        index += 1L
+    }
+    val significant = digits.toString().toCharArray()
+    val output = StringBuilder()
+    output.append(sign)
+    if (decimal > 0L && decimal <= 21L) {
+        var index = 0L
+        while (index < decimal || index < significant.size) {
+            if (index == decimal) output.append('.')
+            output
+                .append(
+                    if (index < significant.size) significant[index] else '0'
+                )
+            index += 1L
+        }
+    } else if (decimal <= 0L && decimal > -6L) {
+        output.append("0.")
+        var zeros = -decimal
+        while (zeros > 0L) {
+            output.append('0');
+            zeros -= 1L
+        }
+        for (digit in significant)
+            output.append(digit)
+    } else {
+        output.append(significant[0L])
+        if (significant.size > 1L) {
+            output.append('.')
+            var index = 1L
+            while (index < significant.size) {
+                output.append(significant[index]);
+                index += 1L
+            }
+        }
+        output.append('e')
+        if (decimal - 1L >= 0L) output.append('+')
+        output.append((decimal - 1L).toString())
+    }
+    return output.toString()
+}

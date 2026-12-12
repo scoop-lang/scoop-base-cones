@@ -1,0 +1,27 @@
+package scoop.examples.handlebars
+
+import scoop.handlebars.*
+import scoop.json.Json
+
+fun main() {
+    val handlebars = Handlebars()
+    handlebars
+        .registerHelper(
+            "badge",
+            { options -> Value.safe("<strong>" + escapeExpression(options[0L]) + "</strong>") }
+        )
+    handlebars.registerPartial("person", "  <li>{{badge name}} — {{role}}</li>\n")
+    val template = handlebars
+        .compile(
+            "<h1>{{title}}</h1>\n<ul>\n{{#each people}}{{> person}}{{else}}  <li>No people</li>\n{{/each}}</ul>\n",
+            "team.hbs"
+        )
+    val data = Json
+        .parse(
+            "{\"title\":\"Scoop & Handlebars\",\"people\":[{\"name\":\"Ada\",\"role\":\"Author\"},{\"name\":\"Lin\",\"role\":\"Reviewer\"}]}"
+        )
+    print(template.render(data))
+    val restored = handlebars.template(template.precompile())
+    if (restored.render(data) != template.render(data))
+        throw IllegalStateException(Some("Precompile round trip changed the result"))
+}

@@ -1,0 +1,56 @@
+package scoop.terminal.emulator
+
+import scoop.test.*
+
+@Test
+private class ModernTerminalInputTest {
+    @Test fun keyboardNegotiationIsBufferLocalAndDoesNotAliasLegacyRestoreCursor() {
+        val terminal = Terminal(8L, 3L)
+        fun send(sequence: String): Array<String> = kittyTestReplies(
+            terminal.feed(sequence.toByteArray())
+        )
+        fun enter(action: TerminalKeyAction): String = String
+            .fromUtf8(
+                terminal
+                    .encodeInput(
+                        TerminalInput
+                            .KeyEvent(TerminalKey.Enter, TerminalModifiers(shift = true), action)
+                    )
+            )
+        try {
+            assertEquals("\r", enter(TerminalKeyAction.Press))
+            assertEquals("\u001b[?0u", send("\u001b[?u")[0L])
+            send("\u001b[>3u")
+            assertEquals("\u001b[13;2u", enter(TerminalKeyAction.Press))
+            assertEquals("\u001b[13;2:2u", enter(TerminalKeyAction.Repeat))
+            assertEquals("\u001b[13;2:3u", enter(TerminalKeyAction.Release))
+            send("\u001b[?1049h")
+            assertEquals(0, terminal.keyboardFlags)
+            send("\u001b[=1u\u001b[?1049l")
+            assertEquals(3, terminal.keyboardFlags)
+            send("\u001b[<u")
+            assertEquals("", enter(TerminalKeyAction.Release))
+        } finally {
+            terminal.close()
+        }
+    }
+
+    @Test fun alternateScrollObservesBothCursorAndMouseModes() {
+        val terminal = Terminal(8L, 3L)
+        fun up(): String = String
+            .fromUtf8(terminal.encodeInput(TerminalInput.AlternateScroll(true)))
+        try {
+            terminal.feed("\u001b[?1007h".toByteArray())
+            assertEquals("", up())
+            val enabled = terminal.feed("\u001b[?1049h\u001b[?1007$p".toByteArray())
+            assertEquals("\u001b[?1007;1$y", kittyTestReplies(enabled)[0L])
+            assertEquals("\u001b[A", up())
+            terminal.feed("\u001b[?1h".toByteArray())
+            assertEquals("\u001bOA", up())
+            terminal.feed("\u001b[?1000h".toByteArray())
+            assertEquals("", up())
+        } finally {
+            terminal.close()
+        }
+    }
+}

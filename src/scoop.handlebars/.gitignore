@@ -1,0 +1,6 @@
+/target/
+**/target/
+**/node_modules/
+/.cache/
+.DS_Store
+*.log
