@@ -1,0 +1,96 @@
+"""Build the third-party inputs selected for one target using the toolchain's recipes."""
+
+import argparse
+import json
+import os
+import platform
+import subprocess
+import sys
+import tarfile
+import zipfile
+from pathlib import Path
+
+GN_REVISION = "ed7fee04cb30b96ed40ef188acfad5417349e399"
+
+
+def fetch_gn(work):
+    system = {"Darwin": "mac", "Linux": "linux", "Windows": "windows"}[platform.system()]
+    arch = "arm64" if platform.machine().lower() in ("aarch64", "arm64") else "amd64"
+    url = f"https://chrome-infra-packages.appspot.com/dl/gn/gn/{system}-{arch}/+/git_revision:{GN_REVISION}"
+    archive = work / "gn.zip"
+    subprocess.run(["curl", "-fsSL", "--retry", "3", "-o", archive, url], check=True)
+    with zipfile.ZipFile(archive) as z:
+        gn = Path(z.extract("gn.exe" if os.name == "nt" else "gn", work))
+    gn.chmod(0o755)
+    return gn
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("compiler", type=Path)
+    parser.add_argument("work", type=Path)
+    parser.add_argument("target")
+    args = parser.parse_args()
+    scripts = args.compiler.resolve() / "scripts"
+    sys.path.insert(0, str(scripts))
+    from package_inputs import prepare_mingw
+
+    target = args.target
+    work = args.work.resolve()
+    work.mkdir(parents=True, exist_ok=True)
+    output = work / "inputs"
+    show = subprocess.check_output(["scoop-install", "show"], text=True)
+    sdk = Path(
+        next(line.removeprefix("Root: ") for line in show.splitlines() if line.startswith("Root: "))
+    )
+    llvm = sdk / "libexec/llvm/bin"
+    flags = []
+    openssl_flags = []
+    if target.endswith("-ohos"):
+        flags = [
+            "--cc",
+            llvm / "clang",
+            "--native-sysroot",
+            sdk / "lib" / target / "native/sysroot",
+        ]
+    elif target.endswith("-musl"):
+        flags = ["--cc", "musl-gcc"]
+    elif target.endswith("-gnu"):
+        flags = ["--cc", llvm / "clang"]
+    elif "llvm-mingw" in target:
+        prefix = prepare_mingw(work / "downloads", work / "mingw", target.rsplit("-", 1)[-1])
+        flags = ["--cc", prefix / "bin/clang.exe"]
+        msys = Path(os.environ.get("MSYS2_ROOT", "C:/msys64")) / "usr/bin"
+        openssl_flags = [
+            "--perl",
+            msys / "perl.exe",
+            "--make",
+            msys / "make.exe",
+            "--shell",
+            msys / "sh.exe",
+        ]
+    elif target.endswith("-msvc-ucrt"):
+        flags = ["--cc", llvm / "clang-cl.exe"]
+        openssl_flags = ["--perl", "C:/Strawberry/perl/bin/perl.exe"]
+
+    for recipe in json.loads(os.environ["CONE_RECIPES"]):
+        prefix = output / "openssl" if recipe == "openssl" else output
+        options = ["--target", target, "--build-dir", work / recipe, "--prefix", prefix]
+        if recipe in ("gtk", "tray"):
+            script = f"prepare_{recipe}.py"
+        else:
+            script = f"build_{recipe}.py"
+            options += [*flags, "--jobs", str(os.cpu_count() or 2)]
+            if recipe == "openssl":
+                options += openssl_flags
+            if recipe == "skia":
+                options += ["--gn", fetch_gn(work)]
+        subprocess.run([sys.executable, scripts / script, *options], check=True)
+    with tarfile.open(work / f"{target}.tar", "w", dereference=True) as archive:
+        for item in sorted(output.iterdir()):
+            if item.is_dir() or item.suffix == ".a":
+                archive.add(item, arcname=item.name)
+
+
+if __name__ == "__main__":
+    main()
