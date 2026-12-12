@@ -3,7 +3,7 @@ description: Install the released toolchain and expose its commands to subsequen
 inputs:
   version:
     description: Scoop toolchain version
-    default: '0.1.0-alpha.1'
+    default: '0.1.0-alpha.2'
   target:
     description: Additional target SDK to install
     default: ''
