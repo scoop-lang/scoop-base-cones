@@ -1,0 +1,346 @@
+package scoop.handlebars
+
+import scoop.text.*
+
+internal class ExpressionParser(
+    private val source: Source,
+    content: String,
+    private val offset: Long
+) {
+    private val input: Source = Source(source.name, content)
+    private var cursor: Long = 0L
+
+    fun parse(allowBlockParams: Boolean, allowDynamic: Boolean): Call {
+        val call = readCall(false, allowBlockParams, allowDynamic)
+        skipSpace()
+        if (cursor != input.size) fail("Unexpected token in expression")
+        return call
+    }
+
+    private fun skipSpace() {
+        while (cursor < input.size && isSpace(input[cursor]))
+            cursor += 1L
+    }
+    private fun fail(message: String): Nothing = source.fail(offset + cursor, message)
+
+    private fun readCall(
+        subexpression: Boolean,
+        allowBlockParams: Boolean,
+        allowDynamic: Boolean
+    ): Call {
+        skipSpace()
+        val start = cursor
+        if (cursor == input.size || input[cursor] == ')') fail("Expected a helper or path")
+        if (input[cursor] == '(' && !allowDynamic)
+            fail("A subexpression cannot be the expression head")
+        val head = readExpression()
+        val arguments = ArrayList<Expression>()
+        val hash = ArrayList<HashArgument>()
+        val blockParams = ArrayList<String>()
+        var hasHash = false
+        while (true) {
+            skipSpace()
+            if (cursor == input.size || (subexpression && input[cursor] == ')')) break
+            if (input.matches(cursor, "as") &&
+                cursor +
+                2L <
+                input.size &&
+                isSpace(input[cursor + 2L])
+            ) {
+                val saved = cursor
+                cursor += 2L
+                skipSpace()
+                if (cursor < input.size && input[cursor] == '|') {
+                    if (!allowBlockParams) fail("Block parameters are only valid on blocks")
+                    cursor += 1L
+                    skipSpace()
+                    while (cursor < input.size && input[cursor] != '|') {
+                        val nameStart = cursor
+                        while (
+                            cursor < input.size && !isSpace(input[cursor]) && input[cursor] != '|'
+                        )
+                            cursor += 1L
+                        val name = input.text(nameStart, cursor)
+                        for (character in name)
+                            if (isPathDelimiter(character) || character == '.')
+                                fail("Invalid block parameter")
+                        for (existing in blockParams)
+                            if (existing == name) fail("Duplicate block parameter")
+                        blockParams.add(name)
+                        skipSpace()
+                    }
+                    if (cursor == input.size || blockParams.size == 0L)
+                        fail("Unclosed or empty block parameters")
+                    cursor += 1L
+                    skipSpace()
+                    if (cursor != input.size) fail("Block parameters must end the expression")
+                    break
+                }
+                cursor = saved
+            }
+            val saved = cursor
+            val candidate = readExpression()
+            skipSpace()
+            if (cursor < input.size && input[cursor] == '=') {
+                val key = when (candidate) {
+                    case Expression.Lookup(val path) -> {
+                        if (!path.helperName.isPresent())
+                            fail("Hash keys must be simple identifiers")
+                        path.parts[0L]
+                    }
+
+                    else -> fail("Hash keys must be identifiers")
+                }
+                cursor += 1L
+                skipSpace()
+                if (cursor == input.size || input[cursor] == ')')
+                    fail("Missing hash argument value")
+                hash.add(HashArgument(key, readExpression()))
+                hasHash = true
+            } else {
+                if (hasHash)
+                    source.fail(offset + saved, "Positional arguments must precede hash arguments")
+                arguments.add(candidate)
+            }
+        }
+        return Call(
+            head,
+            arguments.toArray(),
+            hash.toArray(),
+            blockParams.toArray(),
+            source.position(offset + start)
+        )
+    }
+
+    private fun readExpression(): Expression {
+        if (cursor >= input.size) fail("Expected an expression")
+        if (input[cursor] == '(') {
+            cursor += 1L
+            val call = readCall(true, false, false)
+            if (cursor == input.size || input[cursor] != ')') fail("Unclosed subexpression")
+            cursor += 1L
+            return Expression.Subexpression(call)
+        }
+        if (input[cursor] == '"' || input[cursor] == '\'')
+            return Expression.Literal(Value.text(readString()))
+        val start = cursor
+        var bracket = false
+        while (cursor < input.size) {
+            val character = input[cursor]
+            if (bracket) {
+                if (character ==
+                    '\\' &&
+                    cursor +
+                    1L <
+                    input.size &&
+                    (input[cursor + 1L] == ']' || input[cursor + 1L] == '\\')
+                )
+                    cursor += 2L
+                else {
+                    if (character == ']') bracket = false;
+                    cursor += 1L
+                }
+                continue
+            }
+            if (character == '[') {
+                bracket = true;
+                cursor += 1L;
+                continue
+            }
+            if (isSpace(character) ||
+                character ==
+                '(' ||
+                character ==
+                ')' ||
+                character ==
+                '=' ||
+                character ==
+                '|'
+            )
+                break
+            if (character ==
+                '"' ||
+                character ==
+                '\'' ||
+                character ==
+                ']' ||
+                character ==
+                '{' ||
+                character ==
+                '}'
+            )
+                fail("Invalid path character")
+            cursor += 1L
+        }
+        if (bracket) fail("Unclosed bracket path")
+        if (cursor == start) fail("Expected an expression")
+        val text = input.text(start, cursor)
+        if (text == "true") return Expression.Literal(Value.boolean(true))
+        if (text == "false") return Expression.Literal(Value.boolean(false))
+        if (text == "null") return Expression.Literal(Value.nullValue())
+        if (text == "undefined") return Expression.Literal(Value.undefined())
+        if (isNumberLiteral(text)) return Expression.Literal(Value.number(templateNumber(text)))
+        return Expression.Lookup(parsePath(text, source.position(offset + start)))
+    }
+
+    private fun readString(): String {
+        val quote = input[cursor]
+        val end = delimitedEnd(input, cursor, quote) ?: fail("Unclosed string literal")
+        val text = input.text(cursor + 1L, end)
+        cursor = end + 1L
+        return text.replace("\\" + quote.toString(), quote.toString())
+    }
+}
+
+private fun isNumberLiteral(text: String): Boolean {
+    var index = 0L
+    val characters = text.toCharArray()
+    if (characters[0L] == '-') index += 1L
+    var digits = 0L
+    while (index < characters.size && characters[index] >= '0' && characters[index] <= '9') {
+        index += 1L;
+        digits += 1L
+    }
+    if (digits == 0L) return false
+    if (index < characters.size && characters[index] == '.') {
+        index += 1L
+        val fractionStart = index
+        while (index < characters.size && characters[index] >= '0' && characters[index] <= '9')
+            index += 1L
+        if (index == fractionStart) return false
+    }
+    return index == characters.size
+}
+
+private fun isPathDelimiter(character: Char): Boolean = character ==
+    '/' ||
+    character ==
+    '@' ||
+    character ==
+    '[' ||
+    character ==
+    ']' ||
+    character ==
+    '=' ||
+    character ==
+    '(' ||
+    character ==
+    ')' ||
+    character ==
+    '!' ||
+    character ==
+    '#' ||
+    character ==
+    '^' ||
+    character ==
+    '>' ||
+    character ==
+    '*' ||
+    character ==
+    ',' ||
+    character ==
+    ';' ||
+    character ==
+    '+' ||
+    character ==
+    '%' ||
+    character ==
+    '&' ||
+    character ==
+    '<' ||
+    character ==
+    '`' ||
+    character ==
+    '\\' ||
+    character ==
+    '"' ||
+    character ==
+    '\'' ||
+    character ==
+    '{' ||
+    character ==
+    '}' ||
+    character ==
+    '~' ||
+    character ==
+    '|'
+
+internal fun parsePath(text: String, location: SourcePosition): Path {
+    val input = Source(location.template, text)
+    var cursor = 0L
+    var data = false
+    var explicit = false
+    var depth = 0L
+    if (input.matches(cursor, "@")) {
+        data = true;
+        cursor += 1L
+    }
+    while (input.matches(cursor, "../")) {
+        depth += 1L;
+        explicit = true;
+        cursor += 3L
+    }
+    if (input.matches(cursor, "./")) {
+        explicit = true;
+        cursor += 2L
+    }
+    if (input.text(cursor, input.size) == "..") {
+        depth += 1L;
+        explicit = true;
+        cursor = input.size
+    }
+    val parts = ArrayList<String>()
+    val original = StringBuilder()
+    if (data) original.append('@')
+    var count = 0L
+    while (count < depth) {
+        original.append("../");
+        count += 1L
+    }
+    while (cursor < input.size) {
+        val quoted = input[cursor] == '['
+        val segment = StringBuilder()
+        if (quoted) {
+            cursor += 1L
+            while (cursor < input.size && input[cursor] != ']') {
+                if (input[cursor] ==
+                    '\\' &&
+                    cursor +
+                    1L <
+                    input.size &&
+                    (input[cursor + 1L] == ']' || input[cursor + 1L] == '\\')
+                )
+                    cursor += 1L
+                segment.append(input[cursor]);
+                cursor += 1L
+            }
+            if (cursor == input.size) throw TemplateException("Unclosed bracket path", location)
+            cursor += 1L
+        } else {
+            while (cursor < input.size && input[cursor] != '.' && input[cursor] != '/') {
+                if (isPathDelimiter(input[cursor]) || isSpace(input[cursor]))
+                    throw TemplateException("Invalid path character", location)
+                segment.append(input[cursor]);
+                cursor += 1L
+            }
+        }
+        val name = segment.toString()
+        if (!quoted && parts.size > 0L && isNumberLiteral(name))
+            throw TemplateException("Numeric path segments must use brackets", location)
+        if (!quoted && (name == "this" || name == "")) {
+            if (parts.size != 0L)
+                throw TemplateException("Invalid explicit context segment", location)
+            explicit = true
+        } else if (name.byteLength > 0L) parts.add(name)
+        original.append(name)
+        if (cursor < input.size) {
+            if (input[cursor] != '.' && input[cursor] != '/')
+                throw TemplateException("Expected a path separator", location)
+            original.append(input[cursor]);
+            cursor += 1L
+            if (cursor == input.size && name != "")
+                throw TemplateException("Path cannot end with a separator", location)
+        }
+    }
+    return Path(original.toString(), parts.toArray(), depth, data, explicit, location)
+}

@@ -1,0 +1,224 @@
+package scoop.toml
+
+internal class TomlRenderer {
+    private val output: StringBuilder = StringBuilder()
+
+    internal fun document(document: TomlDocument): String {
+        comments(document.leadingComments, 0L)
+        comments(document.root.comments.leading, 0L)
+        standalone(document.root.comments.inlineComment, 0L)
+        tableBody(document.root, [])
+        comments(document.trailingComments, 0L)
+        return output.toString()
+    }
+
+    internal fun fragment(value: TomlValue): String {
+        comments(value.comments.leading, 0L)
+        literal(value, 0L)
+        inlineComment(value.comments.inlineComment)
+        if (value.comments.trailing.size > 0L && !container(value)) {
+            output.append('\n')
+            comments(value.comments.trailing, 0L)
+        }
+        return output.toString()
+    }
+
+    private fun indent(level: Long) {
+        var index = 0L
+        while (index < level) {
+            output.append("  ")
+            index += 1L
+        }
+    }
+
+    private fun comments(values: List<TomlComment>, level: Long) {
+        for (comment in values) {
+            indent(level)
+            output.append('#').append(comment.text).append('\n')
+        }
+    }
+
+    private fun standalone(value: TomlComment?, level: Long) {
+        when (value) {
+            case Some(val comment) -> {
+                indent(level)
+                output.append('#').append(comment.text).append('\n')
+            }
+
+            case None -> Unit
+        }
+    }
+
+    private fun inlineComment(value: TomlComment?) {
+        when (value) {
+            case Some(val comment) -> output.append(" #").append(comment.text)
+            case None -> Unit
+        }
+    }
+
+    private fun string(text: String) {
+        output.append('"')
+        for (character in text) {
+            when (character) {
+                case '"' -> output.append("\\\"")
+                case '\\' -> output.append("\\\\")
+                case '\n' -> output.append("\\n")
+                case '\r' -> output.append("\\r")
+                case '\t' -> output.append("\\t")
+                case '\u{8}' -> output.append("\\b")
+                case '\u{c}' -> output.append("\\f")
+                case '\u{1b}' -> output.append("\\e")
+
+                else -> {
+                    if (character.code < 32 || character.code == 127) {
+                        val digits = "0123456789abcdef"
+                        output.append("\\u00")
+                        output.append(digits.getCharAt((character.code / 16).toLong()))
+                        output.append(digits.getCharAt((character.code % 16).toLong()))
+                    } else
+                        output.append(character)
+                }
+            }
+        }
+        output.append('"')
+    }
+
+    private fun key(name: String) {
+        var bare = name != ""
+        for (character in name)
+            if (!bareKeyCharacter(character)) bare = false
+        if (bare) output.append(name) else string(name)
+    }
+
+    private fun path(names: Array<String>) {
+        var first = true
+        for (name in names) {
+            if (!first) output.append('.')
+            key(name)
+            first = false
+        }
+    }
+
+    private fun literal(value: TomlValue, level: Long) {
+        when (value.node) {
+            case TomlNode.Text(val text) -> string(text)
+            case TomlNode.IntegerValue(val number) -> output.append(number.toString())
+            case TomlNode.Floating(val text) -> output.append(text)
+            case TomlNode.BooleanValue(val flag) ->
+                output
+                    .append(
+                        if (flag) "true" else "false"
+                    )
+            case TomlNode.LocalDate(val date) -> output.append(date.toString())
+            case TomlNode.LocalTime(val time) -> output.append(time.toString())
+            case TomlNode.LocalDateTime(val dateTime) -> output.append(dateTime.toString())
+            case TomlNode.OffsetDateTime(val dateTime) -> output.append(dateTime.toString())
+            case TomlNode.Sequence(_, _) -> compound(value, level, false)
+            case TomlNode.Table(_, _) -> compound(value, level, true)
+        }
+    }
+
+    private fun container(value: TomlValue): Boolean = value.kind ==
+        TomlKind.Array ||
+        value.kind ==
+        TomlKind.Table
+
+    private fun annotated(value: TomlValue): Boolean = value.comments.leading.size >
+        0L ||
+        value.comments.inlineComment !=
+        None ||
+        value.comments.trailing.size >
+        0L
+
+    private fun compound(value: TomlValue, level: Long, table: Boolean) {
+        val elements = if (table) {
+            val result = ArrayList<TomlValue>()
+            for ((_, child) in value.members())
+                result.add(child)
+            result.toArray()
+        } else
+            value.elements()
+        var multiline = value.comments.trailing.size > 0L
+        for (child in elements)
+            if (annotated(child)) multiline = true
+        output
+            .append(
+                if (table) '{' else '['
+            )
+        if (multiline) output.append('\n') else if (table && elements.size > 0L) output.append(' ')
+        var index = 0L
+        for (child in elements) {
+            if (multiline) {
+                comments(child.comments.leading, level + 1L)
+                indent(level + 1L)
+            } else if (index > 0L) output.append(", ")
+            if (table) {
+                key(value.members()[index]._1)
+                output.append(" = ")
+            }
+            literal(child, level + 1L)
+            if (multiline) {
+                output.append(',')
+                inlineComment(child.comments.inlineComment)
+                output.append('\n')
+                if (!container(child)) comments(child.comments.trailing, level + 1L)
+            }
+            index += 1L
+        }
+        if (multiline) {
+            comments(value.comments.trailing, level + 1L)
+            indent(level)
+        } else if (table && elements.size > 0L) output.append(' ')
+        output
+            .append(
+                if (table) '}' else ']'
+            )
+    }
+
+    private fun tableBody(value: TomlValue, names: Array<String>) {
+        for ((name, child) in value.members()) {
+            if ((child.kind == TomlKind.Table && !child.isInlineTable) || child.isArrayOfTables)
+                continue
+            comments(child.comments.leading, 0L)
+            key(name)
+            output.append(" = ")
+            literal(child, 0L)
+            inlineComment(child.comments.inlineComment)
+            output.append('\n')
+            if (!container(child)) comments(child.comments.trailing, 0L)
+        }
+        for ((name, child) in value.members()) {
+            val next = ArrayList<String>()
+            for (part in names)
+                next.add(part)
+            next.add(name)
+            if (child.kind == TomlKind.Table && !child.isInlineTable) {
+                tableHeader(child, next.toArray(), false)
+            } else if (child.isArrayOfTables) {
+                comments(child.comments.leading, 0L)
+                standalone(child.comments.inlineComment, 0L)
+                for (element in child.elements())
+                    tableHeader(element, next.toArray(), true)
+                comments(child.comments.trailing, 0L)
+            }
+        }
+        comments(value.comments.trailing, 0L)
+    }
+
+    private fun tableHeader(value: TomlValue, names: Array<String>, array: Boolean) {
+        output.append('\n')
+        comments(value.comments.leading, 0L)
+        output
+            .append(
+                if (array) "[[" else "["
+            )
+        path(names)
+        output
+            .append(
+                if (array) "]]" else "]"
+            )
+        inlineComment(value.comments.inlineComment)
+        output.append('\n')
+        tableBody(value, names)
+    }
+}

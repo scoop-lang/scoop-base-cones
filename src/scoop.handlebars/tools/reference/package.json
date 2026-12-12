@@ -1,0 +1,7 @@
+{
+  "name": "scoop-handlebars-reference",
+  "private": true,
+  "type": "module",
+  "scripts": {"generate": "node generate.mjs"},
+  "devDependencies": {"handlebars": "4.7.10"}
+}

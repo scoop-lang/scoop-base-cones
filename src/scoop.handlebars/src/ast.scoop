@@ -1,0 +1,103 @@
+package scoop.handlebars
+
+/** Options affecting template compilation and the resulting template's semantics. */
+public struct CompileOptions(
+    val strict: Boolean = false,
+    val noEscape: Boolean = false,
+    val compat: Boolean = false,
+    val ignoreStandalone: Boolean = false,
+    val preventIndent: Boolean = false,
+    val explicitPartialContext: Boolean = false,
+    val knownHelpersOnly: Boolean = false,
+    val knownHelpers: Array<String> = []
+)
+
+internal struct Path(
+    val original: String,
+    val parts: Array<String>,
+    val depth: Long,
+    val data: Boolean,
+    val explicit: Boolean,
+    val location: SourcePosition
+) {
+    val helperName: String?
+        get() = if (!data && !explicit && depth == 0L && parts.size == 1L) Some(parts[0L]) else None
+}
+
+internal enum Expression {
+    Literal(Value), Lookup(Path), Subexpression(Call)
+}
+
+internal struct HashArgument(val name: String, val value: Expression)
+
+internal class Call(
+    val head: Expression,
+    val arguments: Array<Expression>,
+    val hash: Array<HashArgument>,
+    val blockParams: Array<String>,
+    val location: SourcePosition
+) {
+    val name: String
+        get() = when (head) {
+            case Expression.Lookup(val path) -> path.original
+            case Expression.Literal(val value) -> propertyKey(value)
+            case Expression.Subexpression(_) -> "(subexpression)"
+        }
+}
+
+internal class Program(val statements: Array<Statement>, val blockParams: Array<String> = [])
+
+internal enum Statement {
+    Text(String),
+    Interpolation(Call, Boolean),
+    Block(Call, Program, Program),
+    Partial(Call, String, Option<Program>),
+    Decorator(Call, Option<Program>)
+}
+
+internal enum TagKind {
+    Text, Expression, Unescaped, Open, Inverted, Close, Else,
+    Partial, PartialBlock, Comment, Decorator, BlockDecorator, Raw
+}
+
+internal class Token(
+    val kind: TagKind,
+    var content: String,
+    val start: Long,
+    val end: Long,
+    val expressionStart: Long = 0L,
+    val leftTrim: Boolean = false,
+    val rightTrim: Boolean = false,
+    var rawBody: String = "",
+    val rawOpenEnd: Long = 0L,
+    val rawCloseStart: Long = 0L
+) {
+    var indent: String = ""
+}
+
+internal fun sameCompileOptions(left: CompileOptions, right: CompileOptions): Boolean {
+    if (left.strict !=
+        right.strict ||
+        left.noEscape !=
+        right.noEscape ||
+        left.compat !=
+        right.compat ||
+        left.ignoreStandalone !=
+        right.ignoreStandalone ||
+        left.preventIndent !=
+        right.preventIndent ||
+        left.explicitPartialContext !=
+        right.explicitPartialContext ||
+        left.knownHelpersOnly !=
+        right.knownHelpersOnly ||
+        left.knownHelpers.size !=
+        right.knownHelpers.size
+    )
+        return false
+    var index = 0L
+    while (index < left.knownHelpers.size) {
+        if (left.knownHelpers[index] != right.knownHelpers[index]) return false
+        index += 1L
+    }
+    return true
+}

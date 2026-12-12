@@ -1,0 +1,118 @@
+package scoop.toml
+
+internal enum TomlEncodingContainer {
+    Unselected, Single, Table(TomlKeyedEncoder), Array(TomlUnkeyedEncoder)
+}
+
+internal class TomlEncoder(
+    public override val path: String
+) : Encoder, SingleValueEncodingContainer {
+    private var container: TomlEncodingContainer = TomlEncodingContainer.Unselected
+    private var output: TomlValue? = None
+    private var committed: Boolean = false
+
+    internal fun checkWritable() {
+        if (committed) throw EncodingException(path, "a value is already committed")
+    }
+
+    internal fun begin() {
+        checkWritable()
+        output = None
+    }
+
+    internal fun finish(value: TomlValue) {
+        checkWritable()
+        output = Some(value)
+    }
+
+    internal fun result(): TomlValue {
+        val value = output ?: throw EncodingException(path, "a value is incomplete")
+        committed = true
+        return value
+    }
+
+    internal fun decorate(source: TomlValue) {
+        checkWritable()
+        val value = output ?: throw EncodingException(path, "a value is incomplete")
+        val node = when (value.node) {
+            case TomlNode.Table(val members, _) -> TomlNode.Table(members, source.isInlineTable)
+            case TomlNode.Sequence(val elements, _) ->
+                TomlNode
+                    .Sequence(
+                        elements,
+                        source.isArrayOfTables
+                    )
+            else -> value.node
+        }
+        output = Some(TomlValue(node, source.comments))
+    }
+
+    public override fun keyed(): KeyedEncodingContainer = when (container) {
+        case TomlEncodingContainer.Table(val view) -> view
+
+        case TomlEncodingContainer.Unselected -> {
+            checkWritable()
+            val view = TomlKeyedEncoder(this)
+            container = TomlEncodingContainer.Table(view)
+            view
+        }
+
+        else -> throw EncodingException(path, "a different container is already selected")
+    }
+
+    public override fun unkeyed(): UnkeyedEncodingContainer = when (container) {
+        case TomlEncodingContainer.Array(val view) -> view
+
+        case TomlEncodingContainer.Unselected -> {
+            checkWritable()
+            val view = TomlUnkeyedEncoder(this)
+            container = TomlEncodingContainer.Array(view)
+            view
+        }
+
+        else -> throw EncodingException(path, "a different container is already selected")
+    }
+
+    public override fun singleValue(): SingleValueEncodingContainer {
+        when (container) {
+            case TomlEncodingContainer.Single -> Unit
+
+            case TomlEncodingContainer.Unselected -> {
+                checkWritable()
+                container = TomlEncodingContainer.Single
+            }
+
+            else -> throw EncodingException(path, "a different container is already selected")
+        }
+        return this
+    }
+
+    internal fun write(value: TomlValue) {
+        checkWritable()
+        when (container) {
+            case TomlEncodingContainer.Single -> Unit
+            else -> throw EncodingException(path, "a single-value container was not selected")
+        }
+        when (output) {
+            case Some(_) -> throw EncodingException(path, "a value was written twice")
+            case None -> output = Some(value)
+        }
+    }
+
+    public override fun writeBoolean(value: Boolean): Unit = write(TomlValue.fromBoolean(value))
+    public override fun writeLong(value: Long): Unit = write(TomlValue.fromLong(value))
+    public override fun writeFloat(value: Float): Unit = write(TomlValue.fromFloat(value))
+    public override fun writeDouble(value: Double): Unit = write(TomlValue.fromDouble(value))
+    public override fun writeString(value: String): Unit = write(TomlValue.fromString(value))
+
+    public override fun writeULong(value: ULong) {
+        if (value > 9223372036854775807UL) {
+            throw EncodingException(path, "TOML integers must fit in a signed 64-bit value")
+        }
+        writeLong(value.toLong())
+    }
+
+    public override fun writeNull() {
+        throw EncodingException(path, "TOML has no null value; omit optional record fields")
+    }
+}

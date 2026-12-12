@@ -1,0 +1,161 @@
+package scoop.toml
+
+import scoop.test.*
+
+@Test
+private class TableAndArrayTests {
+    @Test
+    fun `implicit parents can be declared after descendants`() {
+        val root = Toml.parse("[a.b.c]\nx = 1\n[a]\ny = 2\n[a.b]\nz = 3\n").root
+        assertEquals(1L, root["a"]!!["b"]!!["c"]!!["x"]!!.asLong())
+        assertEquals(2L, root["a"]!!["y"]!!.asLong())
+        assertEquals(3L, root["a"]!!["b"]!!["z"]!!.asLong())
+        val again = Toml.parse(Toml.stringify(root)).root
+        assertEquals(3L, again["a"]!!["b"]!!["z"]!!.asLong())
+    }
+
+    @Test
+    fun `dotted definitions can grow and gain explicit subtables`() {
+        val root = Toml
+            .parse(
+                "fruit.apple.color = 'red'\nfruit.orange = 2\n" +
+                    "fruit.apple.taste.sweet = true\n[fruit.apple.texture]\nsmooth = true\n"
+            )
+            .root
+        assertEquals("red", root["fruit"]!!["apple"]!!["color"]!!.asString())
+        assertTrue(root["fruit"]!!["apple"]!!["taste"]!!["sweet"]!!.asBoolean())
+        assertTrue(root["fruit"]!!["apple"]!!["texture"]!!["smooth"]!!.asBoolean())
+    }
+
+    @Test
+    fun `nested arrays of tables always select the latest parent`() {
+        val root = Toml
+            .parse(
+                "[[fruit]]\nname = 'apple'\n[fruit.physical]\ncolor = 'red'\n" +
+                    "[[fruit.variety]]\nname = 'red delicious'\n[[fruit.variety]]\nname = 'granny smith'\n" +
+                    "[[fruit]]\nname = 'banana'\n[[fruit.variety]]\nname = 'plantain'\n"
+            )
+            .root
+        val fruits = root["fruit"]!!
+        assertTrue(fruits.isArrayOfTables)
+        assertEquals(2L, fruits.size)
+        assertEquals(2L, fruits[0L]["variety"]!!.size)
+        assertEquals("red", fruits[0L]["physical"]!!["color"]!!.asString())
+        assertEquals("plantain", fruits[1L]["variety"]!![0L]["name"]!!.asString())
+        val again = Toml.parse(Toml.stringify(root)).root["fruit"]!!
+        assertEquals("granny smith", again[0L]["variety"]!![1L]["name"]!!.asString())
+        assertEquals(1L, again[1L]["variety"]!!.size)
+    }
+
+    @Test
+    fun `empty table array elements are preserved`() {
+        val document = Toml.parse("[[a]]\n[[a]]\n[a.child]\n[[a]]\n")
+        val again = Toml.parse(Toml.stringify(document)).root["a"]!!
+        assertEquals(3L, again.size)
+        assertEquals(0L, again[0L].size)
+        assertEquals(0L, again[1L]["child"]!!.size)
+        assertEquals(0L, again[2L].size)
+    }
+
+    @Test
+    fun `arrays allow mixed types comments newlines and trailing commas`() {
+        val value = Toml.parseValue("[1, 'two', true, [3], { a = 4 }, 2000-01-01,\n]")
+        assertEquals(6L, value.size)
+        assertEquals(1L, value[0L].asLong())
+        assertEquals("two", value[1L].asString())
+        assertTrue(value[2L].asBoolean())
+        assertEquals(3L, value[3L][0L].asLong())
+        assertEquals(4L, value[4L]["a"]!!.asLong())
+        assertEquals(TomlKind.LocalDate, value[5L].kind)
+        assertEquals(6L, Toml.parseValue(Toml.stringifyValue(value)).size)
+    }
+
+    @Test
+    fun `inline tables implement TOML 1_1 grammar`() {
+        val value = Toml.parseValue("{\n # before\n a.b = 1, # first\n a.c = 2,\n # end\n}")
+        assertTrue(value.isInlineTable)
+        assertEquals(1L, value["a"]!!["b"]!!.asLong())
+        assertEquals(2L, value["a"]!!["c"]!!.asLong())
+        assertEquals(" end", value.comments.trailing[0L].text)
+        assertEquals(2L, Toml.parseValue(Toml.stringifyValue(value))["a"]!!["c"]!!.asLong())
+    }
+
+    @Test
+    fun `all illegal table redefinitions are rejected`() {
+        val inputs = [
+            "[a]\n[a]",
+            "a.b = 1\n[a]",
+            "a.b.c = 1\n[a.b]",
+            "a = 1\n[a]",
+            "a = {}\n[a.b]",
+            "a = { b = 1 }\na.c = 2",
+            "a.b = 1\na = {}",
+            "a = []\n[[a]]",
+            "a = [{}]\n[[a]]",
+            "[a]\n[[a]]",
+            "[[a]]\n[a]",
+            "[a.b]\n[[a]]",
+            "[[a.b]]\n[[a]]",
+            "[a.b.c]\n[a]\nb.c.x = 1",
+            "[[a]]\n[[a.b]]\n[a.b]",
+            "[[a]]\n[a.b]\n[[a.b]]",
+            "a = { b = {}, b.c = 1 }",
+            "a = { b.c = 1, b = {} }"
+        ]
+        for (text in inputs)
+            assertFailsWith<TomlParseException>(Some(text)) { Toml.parse(text) }
+    }
+
+    @Test
+    fun `malformed separators and trailing content fail`() {
+        for (
+            text in [
+                "[1 2]",
+                "[1,,2]",
+                "[,1]",
+                "{,}",
+                "{a=1 b=2}",
+                "{a=1,,}",
+                "[",
+                "{",
+                "true false",
+                "1;",
+                "TRUE",
+                "False",
+                "null",
+                "none",
+                "[1]x"
+            ]
+        ) {
+            assertFailsWith<TomlParseException>(Some(text)) { Toml.parseValue(text) }
+        }
+    }
+
+    @Test
+    fun `root fields render before nested table headers`() {
+        val root = tomlTable {
+            add("child", tomlTable { add("inside", TomlValue.fromLong(1L)) })
+            add("root", TomlValue.fromLong(2L))
+            add("empty", tomlTable())
+        }
+        val decoded = Toml.parse(Toml.stringify(root)).root
+        assertEquals(2L, decoded["root"]!!.asLong())
+        assertFalse(decoded["child"]!!.containsKey("root"))
+        assertEquals(0L, decoded["empty"]!!.size)
+    }
+
+    @Test
+    fun `quoted paths and nested inline tables render unambiguously`() {
+        val root = tomlTable {
+            add("a.b", tomlTable { add("", TomlValue.fromString("# value")) })
+            add(
+                "inline",
+                tomlTable(true) { add("x.y", tomlTable { add("z", TomlValue.fromLong(4L)) }) }
+            )
+        }
+        val decoded = Toml.parse(Toml.stringify(root)).root
+        assertEquals("# value", decoded["a.b"]!![""]!!.asString())
+        assertEquals(4L, decoded["inline"]!!["x.y"]!!["z"]!!.asLong())
+        assertTrue(decoded["inline"]!!.isInlineTable)
+    }
+}

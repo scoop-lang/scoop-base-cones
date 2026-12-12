@@ -1,0 +1,90 @@
+package scoop.handlebars
+
+/** A helper may return any template value, including a trusted HTML fragment. */
+public typealias Helper = (HelperOptions) -> Value
+
+/** A block callback receives an explicit context, block parameters, and data frame. */
+internal typealias BlockCallback = (Value, Array<Value>, Value) -> String
+
+/** Arguments and block callbacks for a single helper invocation. */
+public class HelperOptions internal constructor(
+    public val name: String,
+    public val arguments: Array<Value>,
+    public val hash: Value,
+    public val context: Value,
+    public val data: Value,
+    public val location: SourcePosition,
+    public val isBlock: Boolean,
+    private val body: BlockCallback,
+    private val alternate: BlockCallback
+) {
+    /** Returns undefined for an omitted positional argument. */
+    public operator fun get(index: Long): Value = if (index >= 0L && index < arguments.size)
+        arguments[index]
+    else
+        Value.undefined()
+
+    /** Renders the main block with optional replacement context, aliases, and data. */
+    public fun fn(
+        context: Value = this.context,
+        blockParams: Array<Value> = [],
+        data: Value = this.data
+    ): String = body(context, blockParams, data)
+
+    /** Renders the inverse block with optional replacement context, aliases, and data. */
+    public fun inverse(
+        context: Value = this.context,
+        blockParams: Array<Value> = [],
+        data: Value = this.data
+    ): String = alternate(context, blockParams, data)
+
+    /** Own-property lookup shared by helpers and the engine. */
+    public fun lookupProperty(value: Value, name: String): Value = value[name]
+}
+
+/** A decorator wraps a program renderer once for each rendering of that program. */
+public typealias ProgramRenderer = (Value) -> String
+
+public typealias Decorator = (ProgramRenderer, DecoratorOptions) -> ProgramRenderer
+
+/** Decorator arguments and its optional block, evaluated in the definition's scope. */
+public class DecoratorOptions internal constructor(
+    public val name: String,
+    public val arguments: Array<Value>,
+    public val hash: Value,
+    public val context: Value,
+    public val data: Value,
+    public val location: SourcePosition,
+    private val body: (Value) -> String
+) {
+    public fun fn(context: Value = this.context): String = body(context)
+}
+
+/** Per-call registrations and initial data; these never mutate an engine's registrations. */
+public struct RenderOptions(
+    val data: Value = Value.objectValue(),
+    val helpers: Array<(String, Helper)> = [],
+    val partials: Array<(String, String)> = []
+)
+
+/** Receives the log helper's level and evaluated positional arguments. */
+public typealias Logger = (Value, Array<Value>) -> Unit
+
+/** A programmatic partial returns rendered text without additional escaping. */
+public typealias Partial = (PartialOptions) -> String
+
+/** The partial invocation context and its optional caller-provided block. */
+public class PartialOptions internal constructor(
+    public val name: String,
+    public val context: Value,
+    public val hash: Value,
+    public val data: Value,
+    public val location: SourcePosition,
+    public val hasBlock: Boolean,
+    private val body: (Value, Value) -> String
+) {
+    public fun fn(context: Value = this.context, data: Value = this.data): String = body(
+        context,
+        data
+    )
+}

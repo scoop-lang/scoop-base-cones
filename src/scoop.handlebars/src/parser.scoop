@@ -1,0 +1,174 @@
+package scoop.handlebars
+
+internal class Parser(private val source: Source, private val options: CompileOptions) {
+    private val tokens: Array<Token> = Scanner(source, options).scan()
+    private var cursor: Long = 0L
+
+    fun parse(): Program {
+        val result = readProgram([])
+        if (cursor < tokens.size)
+            source.fail(tokens[cursor].start, "Unexpected closing tag or inverse")
+        return result
+    }
+
+    private fun readProgram(blockParams: Array<String>): Program {
+        val statements = ArrayList<Statement>()
+        while (cursor < tokens.size) {
+            val token = tokens[cursor]
+            if (token.kind == TagKind.Close || token.kind == TagKind.Else) break
+            cursor += 1L
+            when (token.kind) {
+                case TagKind.Text ->
+                    if (token.content.byteLength > 0L) statements.add(Statement.Text(token.content))
+                case TagKind.Comment -> Unit
+                case TagKind.Expression ->
+                    statements
+                        .add(
+                            Statement.Interpolation(call(token, false, false), true)
+                        )
+                case TagKind.Unescaped ->
+                    statements
+                        .add(
+                            Statement.Interpolation(call(token, false, false), false)
+                        )
+                case TagKind.Open -> statements.add(readBlock(token, false))
+                case TagKind.Inverted -> statements.add(readBlock(token, true))
+
+                case TagKind.Partial -> {
+                    val invocation = call(token, false, true)
+                    validatePartial(invocation)
+                    statements.add(Statement.Partial(invocation, token.indent, None))
+                }
+
+                case TagKind.PartialBlock -> {
+                    val invocation = call(token, false, true)
+                    validatePartial(invocation)
+                    val body = readProgram([])
+                    closeBlock(invocation)
+                    statements.add(Statement.Partial(invocation, token.indent, Some(body)))
+                }
+
+                case TagKind.Decorator ->
+                    statements
+                        .add(
+                            Statement.Decorator(call(token, false, false), None)
+                        )
+
+                case TagKind.BlockDecorator -> {
+                    val invocation = call(token, true, false)
+                    val body = readProgram(invocation.blockParams)
+                    closeBlock(invocation)
+                    statements.add(Statement.Decorator(invocation, Some(body)))
+                }
+
+                case TagKind.Raw -> {
+                    val invocation = call(token, false, false)
+                    statements
+                        .add(
+                            Statement
+                                .Block(
+                                    invocation,
+                                    Program([Statement.Text(token.rawBody)]),
+                                    Program([])
+                                )
+                        )
+                }
+
+                case TagKind.Close -> source.fail(token.start, "Unexpected closing tag")
+                case TagKind.Else -> source.fail(token.start, "Unexpected inverse")
+            }
+        }
+        return Program(statements.toArray(), blockParams)
+    }
+
+    private fun call(token: Token, block: Boolean, dynamic: Boolean): Call {
+        val result = ExpressionParser(source, token.content, token.expressionStart)
+            .parse(block, dynamic)
+        if (!dynamic && token.kind != TagKind.Decorator && token.kind != TagKind.BlockDecorator)
+            validateKnown(result)
+        return result
+    }
+
+    private fun validateKnown(call: Call) {
+        if (options.knownHelpersOnly && (call.arguments.size > 0L || call.hash.size > 0L)) {
+            var known = isBuiltinName(call.name)
+            for (name in options.knownHelpers)
+                if (name == call.name) known = true
+            if (!known)
+                throw TemplateException(
+                    f"Unknown helper '${call.name}' with knownHelpersOnly",
+                    call.location
+                )
+        }
+        for (argument in call.arguments)
+            validateExpression(argument)
+        for (argument in call.hash)
+            validateExpression(argument.value)
+    }
+
+    private fun validateExpression(expression: Expression) {
+        when (expression) {
+            case Expression.Subexpression(val nested) -> validateKnown(nested)
+            else -> Unit
+        }
+    }
+
+    private fun validatePartial(call: Call) {
+        if (call.arguments.size > 1L)
+            throw TemplateException("A partial accepts at most one context argument", call.location)
+    }
+
+    private fun readBlock(token: Token, inverted: Boolean): Statement {
+        val invocation = call(token, true, false)
+        val body = readProgram(invocation.blockParams)
+        val inverse = readInverse()
+        closeBlock(invocation)
+        return if (inverted)
+            Statement.Block(invocation, inverse, body)
+        else
+            Statement.Block(invocation, body, inverse)
+    }
+
+    private fun readInverse(): Program {
+        if (cursor == tokens.size || tokens[cursor].kind != TagKind.Else) return Program([])
+        val token = tokens[cursor]
+        cursor += 1L
+        if (token.content.byteLength == 0L) return readProgram([])
+        val invocation = call(token, true, false)
+        val body = readProgram(invocation.blockParams)
+        val inverse = readInverse()
+        return Program([Statement.Block(invocation, body, inverse)])
+    }
+
+    private fun closeBlock(open: Call) {
+        if (cursor == tokens.size)
+            throw TemplateException(f"Unclosed block '${open.name}'", open.location)
+        val token = tokens[cursor]
+        if (token.kind != TagKind.Close)
+            source.fail(token.start, "Unexpected inverse in this block")
+        val close = ExpressionParser(source, token.content, token.expressionStart)
+            .parse(false, false)
+        if (close.arguments.size > 0L || close.hash.size > 0L)
+            source.fail(token.start, "A closing tag cannot have arguments")
+        if (close.name != open.name)
+            source.fail(token.start, f"Block '${open.name}' closed by '${close.name}'")
+        cursor += 1L
+    }
+}
+
+internal fun isBuiltinName(name: String): Boolean = name ==
+    "if" ||
+    name ==
+    "unless" ||
+    name ==
+    "each" ||
+    name ==
+    "with" ||
+    name ==
+    "lookup" ||
+    name ==
+    "log" ||
+    name ==
+    "helperMissing" ||
+    name ==
+    "blockHelperMissing"

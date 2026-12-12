@@ -1,0 +1,142 @@
+package scoop.handlebars
+
+import scoop.collections.*
+
+internal fun <T> Option<T>.isPresent(): Boolean = when (this) {
+    case Some(_) -> true
+    case None -> false
+}
+
+internal class DataFrame(val value: Value, val parent: Option<DataFrame>)
+
+internal class ContextFrame(val value: Value, val parent: Option<ContextFrame>)
+
+internal class PartialBlock(val program: Program, val scope: Scope, val options: CompileOptions)
+
+internal class Scope(
+    val context: ContextFrame,
+    val data: DataFrame,
+    val parent: Option<Scope>,
+    val aliases: HashMap<String, Value>,
+    val partials: HashMap<String, PartialDefinition>,
+    val partialBlock: Option<PartialBlock>,
+    val inheritAliases: Boolean = true
+) {
+    fun child(
+        value: Value,
+        data: Value,
+        blockNames: Array<String>,
+        blockValues: Array<Value>
+    ): Scope {
+        val contextFrame = if (sameContext(context.value, value))
+            context
+        else
+            ContextFrame(value, Some(context))
+        val dataFrame = if (this.data.value === data)
+            this.data
+        else
+            DataFrame(data, Some(this.data))
+        val aliases = HashMap<String, Value>()
+        var index = 0L
+        while (index < blockNames.size) {
+            aliases[blockNames[index]] = if (index < blockValues.size)
+                blockValues[index]
+            else
+                Value.undefined()
+            index += 1L
+        }
+        return Scope(
+            contextFrame,
+            dataFrame,
+            Some(this),
+            aliases,
+            HashMap<String, PartialDefinition>(),
+            partialBlock
+        )
+    }
+
+    fun local(): Scope = Scope(
+        context,
+        data,
+        Some(this),
+        HashMap<String, Value>(),
+        HashMap<String, PartialDefinition>(),
+        partialBlock
+    )
+
+    fun findAlias(name: String): Value? {
+        var current: Option<Scope> = Some(this)
+        while (current.isPresent()) {
+            val found = current!!.aliases[name]
+            if (found.isPresent()) return found
+            if (!current!!.inheritAliases) break
+            current = current!!.parent
+        }
+        return None
+    }
+
+    fun findPartial(name: String): PartialDefinition? {
+        var current: Option<Scope> = Some(this)
+        while (current.isPresent()) {
+            val found = current!!.partials[name]
+            if (found.isPresent()) return found
+            current = current!!.parent
+        }
+        return None
+    }
+}
+
+internal fun lookupPath(path: Path, scope: Scope, options: CompileOptions, strict: Boolean): Value {
+    var base = scope.context.value
+    var part = 0L
+    if (path.data) {
+        var frame: Option<DataFrame> = Some(scope.data)
+        var depth = path.depth
+        while (depth > 0L && frame.isPresent()) {
+            frame = frame!!.parent;
+            depth -= 1L
+        }
+        base = if (!frame.isPresent()) Value.undefined() else frame!!.value
+    } else if (path.depth > 0L) {
+        var frame: Option<ContextFrame> = Some(scope.context)
+        var depth = path.depth
+        while (depth > 0L && frame.isPresent()) {
+            frame = frame!!.parent;
+            depth -= 1L
+        }
+        base = if (!frame.isPresent()) Value.undefined() else frame!!.value
+    } else if (!path.explicit && path.parts.size > 0L) {
+        val alias = scope.findAlias(path.parts[0L])
+        if (alias.isPresent()) {
+            base = alias!!;
+            part = 1L
+        } else if (options.compat) {
+            var frame: Option<ContextFrame> = Some(scope.context)
+            while (frame.isPresent()) {
+                val candidate = frame!!.value[path.parts[0L]]
+                if (candidate.kind != ValueKind.Undefined && candidate.kind != ValueKind.Null) {
+                    base = candidate;
+                    part = 1L;
+                    break
+                }
+                frame = frame!!.parent
+            }
+        }
+    }
+    while (part < path.parts.size) {
+        val key = path.parts[part]
+        val next = base[key]
+        if (options.strict &&
+            (strict || part + 1L < path.parts.size) &&
+            next.kind ==
+            ValueKind.Undefined
+        )
+            throw TemplateException(
+                f"'${key}' is not defined while resolving '${path.original}'",
+                path.location
+            )
+        base = next
+        part += 1L
+    }
+    return base
+}

@@ -1,0 +1,102 @@
+package scoop.handlebars
+
+import scoop.json.*
+
+/** Compiles source to this engine's portable JSON AST, without JavaScript generation. */
+public fun Handlebars.precompile(
+    source: String,
+    name: String = "<template>",
+    options: CompileOptions = CompileOptions()
+): String = compile(source, name, options).precompile()
+
+/** Serializes already compiled syntax, preserving compile options and source positions. */
+public fun Template.precompile(): String = Json
+    .stringify(
+        jsonFields(
+            [
+                ("format", JsonValue.fromString("scoop-handlebars")),
+                ("version", JsonValue.fromLong(1L)),
+                ("name", JsonValue.fromString(name)),
+                ("options", encodeOptions(options)),
+                ("program", encodeProgram(program))
+            ]
+        )
+    )
+
+/** Restores portable precompiled JSON without parsing template source. */
+public fun Handlebars.template(specification: String): Template {
+    try {
+        val root = Json.parse(specification)
+        if (root.field("format").asString() != "scoop-handlebars")
+            invalidSpec("Unknown precompiled format")
+        if (root.field("version").asLong() != 1L)
+            invalidSpec("Unsupported precompiled format version")
+        return Template(
+            this,
+            decodeProgram(root.field("program")),
+            root.field("name").asString(),
+            decodeOptions(root.field("options"))
+        )
+    } catch (error: DecodingException) {
+        invalidSpec(error.message ?: "Invalid JSON AST")
+    }
+}
+
+internal fun jsonFields(fields: Array<(String, JsonValue)>): JsonValue = jsonObject {
+    for ((key, value) in fields)
+        add(key, value)
+}
+
+internal fun jsonValues(values: List<JsonValue>): JsonValue = jsonArray {
+    for (value in values)
+        add(value)
+}
+
+internal fun jsonStrings(values: Array<String>): JsonValue = jsonArray {
+    for (value in values)
+        add(JsonValue.fromString(value))
+}
+
+internal fun readStrings(value: JsonValue): Array<String> {
+    val elements = value.elements()
+    return Array<String>(elements.size) { index -> elements[index].asString() }
+}
+
+internal fun JsonValue.field(name: String): JsonValue = get(name) ?:
+    invalidSpec(f"Missing AST field '${name}'")
+
+internal fun invalidSpec(message: String): Nothing = throw TemplateException(
+    "Invalid precompiled template: " + message,
+    SourcePosition("<precompiled>", 0L, 1L, 1L)
+)
+
+internal fun nodeElements(value: JsonValue, count: Long): Array<JsonValue> {
+    val elements = value.elements()
+    if (elements.size != count)
+        invalidSpec(f"Expected ${count} node fields, found ${elements.size}")
+    return elements
+}
+
+private fun encodeOptions(options: CompileOptions): JsonValue = jsonFields(
+    [
+        ("strict", JsonValue.fromBoolean(options.strict)),
+        ("noEscape", JsonValue.fromBoolean(options.noEscape)),
+        ("compat", JsonValue.fromBoolean(options.compat)),
+        ("ignoreStandalone", JsonValue.fromBoolean(options.ignoreStandalone)),
+        ("preventIndent", JsonValue.fromBoolean(options.preventIndent)),
+        ("explicitPartialContext", JsonValue.fromBoolean(options.explicitPartialContext)),
+        ("knownHelpersOnly", JsonValue.fromBoolean(options.knownHelpersOnly)),
+        ("knownHelpers", jsonStrings(options.knownHelpers))
+    ]
+)
+
+private fun decodeOptions(value: JsonValue): CompileOptions = CompileOptions(
+    strict = value.field("strict").asBoolean(),
+    noEscape = value.field("noEscape").asBoolean(),
+    compat = value.field("compat").asBoolean(),
+    ignoreStandalone = value.field("ignoreStandalone").asBoolean(),
+    preventIndent = value.field("preventIndent").asBoolean(),
+    explicitPartialContext = value.field("explicitPartialContext").asBoolean(),
+    knownHelpersOnly = value.field("knownHelpersOnly").asBoolean(),
+    knownHelpers = readStrings(value.field("knownHelpers"))
+)

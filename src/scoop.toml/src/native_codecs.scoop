@@ -1,0 +1,64 @@
+package scoop.toml
+
+import scoop.datetime.LocalDate
+
+/** Native TOML strategies for std types whose own companions use strings. */
+public object TomlCodecs {
+    public val localDate: TomlLocalDateCodec = TomlLocalDateCodec()
+}
+
+/** Encodes and decodes std LocalDate as a TOML date rather than a quoted string. */
+public class TomlLocalDateCodec internal constructor() :
+    ValueEncoder<LocalDate>,
+    ValueDecoder<LocalDate> {
+    public override fun encode(value: LocalDate, encoder: Encoder) {
+        if (value.year < 0 || value.year > 9999)
+            throw EncodingException(encoder.path, "TOML requires a four-digit year")
+        writeNativeToml(TomlValue.fromLocalDate(value), encoder)
+    }
+
+    public override fun decode(decoder: Decoder): LocalDate = readNativeToml(
+        decoder,
+        TomlKind.LocalDate
+    )
+        .asLocalDate()
+}
+
+internal fun writeNativeToml(value: TomlValue, encoder: Encoder) {
+    if (encoder !is TomlEncoder)
+        throw EncodingException(encoder.path, "this value requires a TOML encoder")
+    encoder.singleValue()
+    encoder.write(value)
+}
+
+internal fun readNativeToml(decoder: Decoder, kind: TomlKind): TomlValue {
+    if (decoder !is TomlDecoder)
+        throw DecodingException(decoder.path, "this value requires a TOML decoder")
+    if (decoder.value.kind != kind)
+        throw DecodingException(decoder.path, "unexpected TOML value type")
+    return decoder.value
+}
+
+internal fun encodeTomlValue(value: TomlValue, encoder: TomlEncoder) {
+    when (value.node) {
+        case TomlNode.Table(val members, _) -> {
+            val fields = encoder.keyed()
+            for ((name, child) in members)
+                encodeTomlValue(child, fields.field(name) as TomlEncoder)
+            fields.end()
+        }
+
+        case TomlNode.Sequence(val elements, _) -> {
+            val sequence = encoder.unkeyed()
+            for (child in elements)
+                encodeTomlValue(child, sequence.element() as TomlEncoder)
+            sequence.end()
+        }
+
+        else -> {
+            encoder.singleValue()
+            encoder.write(value)
+        }
+    }
+    encoder.decorate(value)
+}

@@ -1,0 +1,95 @@
+package scoop.toml
+
+import scoop.collections.Map
+import scoop.collections.LinkedHashMap
+
+/** TOML 1.1 documents, comment-aware value trees, and ordinary Scoop value codecs. */
+public object Toml {
+    /** Parses and validates the complete document, including fields ignored by business codecs. */
+    public fun parse(text: String): TomlDocument = TomlParser(text).parse()
+
+    /** Parses one TOML value fragment rather than a key/value document. */
+    public fun parseValue(text: String): TomlValue = TomlParser(text).parseValue()
+
+    public fun stringify(document: TomlDocument): String = TomlRenderer().document(document)
+
+    /** Renders a table as a document; non-table roots fail with EncodingException. */
+    public fun stringify(root: TomlValue): String {
+        if (root.kind != TomlKind.Table)
+            throw EncodingException("", "a TOML document root must be a table")
+        return stringify(TomlDocument(root))
+    }
+
+    /** Renders one value fragment, using braces for tables and retaining its comments. */
+    public fun stringifyValue(value: TomlValue): String = TomlRenderer().fragment(value)
+
+    public fun <T> encodeToValue(value: T, codec: ValueEncoder<T>): TomlValue {
+        val encoder = TomlEncoder("")
+        codec.encode(value, encoder)
+        return encoder.result()
+    }
+
+    public fun <T> encodeToValue(value: T): TomlValue
+        where T.Companion : ValueEncoder<T> = encodeToValue(value, T.Companion)
+
+    public fun <T> decodeFromValue(value: TomlValue, codec: ValueDecoder<T>): T = codec
+        .decode(TomlDecoder(value, ""))
+
+    public fun <T> decodeFromValue(value: TomlValue): T
+        where T.Companion : ValueDecoder<T> = decodeFromValue(value, T.Companion)
+
+    public fun <T> encodeToString(value: T, codec: ValueEncoder<T>): String = stringify(
+        encodeToValue(value, codec)
+    )
+
+    public fun <T> encodeToString(value: T): String
+        where T.Companion : ValueEncoder<T> = encodeToString(value, T.Companion)
+
+    public fun <T> decodeFromString(text: String, codec: ValueDecoder<T>): T = decodeFromValue(
+        parse(text).root,
+        codec
+    )
+
+    public fun <T> decodeFromString(text: String): T
+        where T.Companion : ValueDecoder<T> = decodeFromString(text, T.Companion)
+
+    public fun <T> encodeToDocument(value: T, codec: ValueEncoder<T>): TomlDocument {
+        val root = encodeToValue(value, codec)
+        if (root.kind != TomlKind.Table)
+            throw EncodingException("", "a TOML document root must be a table")
+        return TomlDocument(root)
+    }
+
+    public fun <T> encodeToDocument(value: T): TomlDocument
+        where T.Companion : ValueEncoder<T> = encodeToDocument(value, T.Companion)
+
+    public fun <T> decodeFromDocument(document: TomlDocument, codec: ValueDecoder<T>): T =
+        decodeFromValue(document.root, codec)
+
+    public fun <T> decodeFromDocument(document: TomlDocument): T
+        where T.Companion : ValueDecoder<T> = decodeFromDocument(document, T.Companion)
+
+    public fun <V> tableEncoder(codec: ValueEncoder<V>): ValueEncoder<Map<String, V>> =
+        ValueEncoderFunction<Map<String, V>> { values, encoder ->
+            val fields = encoder.keyed()
+            for (entry in values)
+                codec.encode(entry.value, fields.field(entry.key))
+            fields.end()
+        }
+
+    public fun <V> tableEncoder(): ValueEncoder<Map<String, V>>
+        where V.Companion : ValueEncoder<V> = tableEncoder(V.Companion)
+
+    public fun <V> tableDecoder(codec: ValueDecoder<V>): ValueDecoder<LinkedHashMap<String, V>> =
+        ValueDecoderFunction<LinkedHashMap<String, V>> { decoder ->
+            val fields = decoder.keyed()
+            val result = LinkedHashMap<String, V>()
+            for (name in fields.keys)
+                result.put(name, codec.decode(fields.required(name)))
+            fields.end()
+            result
+        }
+
+    public fun <V> tableDecoder(): ValueDecoder<LinkedHashMap<String, V>>
+        where V.Companion : ValueDecoder<V> = tableDecoder(V.Companion)
+}

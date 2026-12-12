@@ -1,0 +1,14 @@
+schema = 1
+
+[cone]
+group = "scoop.handlebars.cli"
+name = "scoop-handlebars"
+version = "0.1.0"
+kind = "executable"
+
+[dependencies]
+"scoop:scoop.handlebars" = { path = ".." }
+"scoop:scoop.std" = "0.1.0"
+"scoop:scoop.json" = "0.1.0"
+"scoop:scoop.cli" = "0.1.0"
+"scoop:scoop.platform" = "0.1.0"

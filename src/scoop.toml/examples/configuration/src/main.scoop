@@ -1,0 +1,52 @@
+package scoop.examples.toml
+
+import scoop.toml.*
+
+private struct Config(
+    val host: String,
+    val port: Long,
+    val tags: Array<String>,
+    val note: String? = None
+) {
+    @GenerateWith("scoop.codec", ["ValueEncoder<Config>", "ValueDecoder<Config>"])
+    public companion object : ValueEncoder<Config>, ValueDecoder<Config>
+}
+
+fun main() {
+    val document = Toml
+        .parse(
+            "# service configuration\n" +
+                "host = 'localhost'\n" +
+                "port = 80 # HTTP port\n" +
+                "tags = ['web', 'local']\n" +
+                "# maintained by operations\n"
+        )
+    val config = Toml.decodeFromDocument<Config>(document)
+    println("Original port: " + config.port.toString())
+
+    val port = document.root["port"]!!.withValue(TomlValue.fromLong(8080L))
+    val updated = document.withRoot(document.root.withField("port", port))
+    print(Toml.stringify(updated))
+
+    val restored = Toml.decodeFromString<Config>(Toml.stringify(updated))
+    println("Updated port: " + restored.port.toString())
+
+    val encoded = Toml.encodeToString(Config("example.org", 443L, ["production"]))
+    println("Generated from the same codec:")
+    print(encoded)
+
+    val values = tomlTable {
+        add(
+            "inline",
+            tomlTable(inlineTable = true) { add("enabled", TomlValue.fromBoolean(true)) }
+        )
+        add(
+            "items",
+            tomlArray(tables = true) {
+                add(tomlTable { add("name", TomlValue.fromString("first")) })
+                add(tomlTable { add("name", TomlValue.fromString("second")) })
+            }
+        )
+    }
+    print(Toml.stringify(values))
+}

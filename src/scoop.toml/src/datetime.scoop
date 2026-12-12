@@ -1,0 +1,138 @@
+package scoop.toml
+
+import scoop.datetime.LocalDate
+
+/** A TOML local time, retaining all fractional digits and permitting an RFC 3339 leap second. */
+public class TomlTime public constructor(
+    public val hour: Int,
+    public val minute: Int,
+    public val second: Int = 0,
+    public val fraction: String = ""
+) : Equals<TomlTime>, ToString {
+    init {
+        if (hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 60) {
+            throw IllegalArgumentException(Some("invalid TOML time"))
+        }
+        for (character in fraction) {
+            if (character < '0' || character > '9') {
+                throw IllegalArgumentException(Some("fraction must contain only decimal digits"))
+            }
+        }
+    }
+
+    public override operator fun equals(other: TomlTime): Boolean = hour ==
+        other.hour &&
+        minute ==
+        other.minute &&
+        second ==
+        other.second &&
+        fraction ==
+        other.fraction
+
+    public override fun toString(): String = twoDigits(hour) +
+        ":" +
+        twoDigits(minute) +
+        ":" +
+        twoDigits(second) +
+        (if (fraction == "") "" else "." + fraction)
+
+    public companion object : ValueEncoder<TomlTime>, ValueDecoder<TomlTime> {
+        public override fun encode(value: TomlTime, encoder: Encoder): Unit = writeNativeToml(
+            TomlValue.fromLocalTime(value),
+            encoder
+        )
+
+        public override fun decode(decoder: Decoder): TomlTime = readNativeToml(
+            decoder,
+            TomlKind.LocalTime
+        )
+            .asLocalTime()
+    }
+}
+
+/** A minute-resolution offset. unknown denotes RFC 3339's distinct -00:00 offset. */
+public class TomlOffset public constructor(
+    public val minutes: Int,
+    public val unknown: Boolean = false
+) : Equals<TomlOffset>, ToString {
+    init {
+        if (minutes < -1439 || minutes > 1439 || (unknown && minutes != 0)) {
+            throw IllegalArgumentException(Some("invalid TOML offset"))
+        }
+    }
+
+    public override operator fun equals(other: TomlOffset): Boolean = minutes ==
+        other.minutes &&
+        unknown ==
+        other.unknown
+
+    public override fun toString(): String {
+        if (unknown) return "-00:00"
+        if (minutes == 0) return "Z"
+        val magnitude = if (minutes < 0) -minutes else minutes
+        return (if (minutes < 0) "-" else "+") +
+            twoDigits(magnitude / 60) +
+            ":" +
+            twoDigits(magnitude % 60)
+    }
+}
+
+/** A date and time without an inferred timezone or offset. */
+public class TomlLocalDateTime public constructor(
+    public val date: LocalDate,
+    public val time: TomlTime
+) : Equals<TomlLocalDateTime>, ToString {
+    init {
+        requireTomlDate(date)
+    }
+
+    public override operator fun equals(other: TomlLocalDateTime): Boolean = date ==
+        other.date &&
+        time ==
+        other.time
+
+    public override fun toString(): String = date.toString() + "T" + time.toString()
+
+    public companion object : ValueEncoder<TomlLocalDateTime>, ValueDecoder<TomlLocalDateTime> {
+        public override fun encode(value: TomlLocalDateTime, encoder: Encoder): Unit =
+            writeNativeToml(TomlValue.fromLocalDateTime(value), encoder)
+
+        public override fun decode(decoder: Decoder): TomlLocalDateTime = readNativeToml(
+            decoder,
+            TomlKind.LocalDateTime
+        )
+            .asLocalDateTime()
+    }
+}
+
+/** A TOML offset date-time, including its original fractional precision and offset meaning. */
+public class TomlOffsetDateTime public constructor(
+    public val dateTime: TomlLocalDateTime,
+    public val offset: TomlOffset
+) : Equals<TomlOffsetDateTime>, ToString {
+    public override operator fun equals(other: TomlOffsetDateTime): Boolean = dateTime ==
+        other.dateTime &&
+        offset ==
+        other.offset
+
+    public override fun toString(): String = dateTime.toString() + offset.toString()
+
+    public companion object : ValueEncoder<TomlOffsetDateTime>, ValueDecoder<TomlOffsetDateTime> {
+        public override fun encode(value: TomlOffsetDateTime, encoder: Encoder): Unit =
+            writeNativeToml(TomlValue.fromOffsetDateTime(value), encoder)
+
+        public override fun decode(decoder: Decoder): TomlOffsetDateTime = readNativeToml(
+            decoder,
+            TomlKind.OffsetDateTime
+        )
+            .asOffsetDateTime()
+    }
+}
+
+internal fun requireTomlDate(date: LocalDate) {
+    if (date.year < 0 || date.year > 9999) {
+        throw IllegalArgumentException(Some("TOML dates require a four-digit year"))
+    }
+}
+
+internal fun twoDigits(value: Int): String = (if (value < 10) "0" else "") + value.toString()

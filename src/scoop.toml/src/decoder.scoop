@@ -1,0 +1,83 @@
+package scoop.toml
+
+internal class TomlDecoder(internal val value: TomlValue, public override val path: String) :
+    Decoder,
+    SingleValueDecodingContainer {
+    public override fun keyed(): KeyedDecodingContainer {
+        if (value.kind != TomlKind.Table) throw DecodingException(path, "expected a table")
+        return TomlKeyedDecoder(this)
+    }
+
+    public override fun unkeyed(): UnkeyedDecodingContainer {
+        if (value.kind != TomlKind.Array) throw DecodingException(path, "expected an array")
+        return TomlUnkeyedDecoder(this)
+    }
+
+    public override fun singleValue(): SingleValueDecodingContainer = this
+    public override fun isNull(): Boolean = false
+    public override fun readNull() {
+        throw DecodingException(path, "TOML has no null value")
+    }
+
+    public override fun readBoolean(): Boolean = when (value.node) {
+        case TomlNode.BooleanValue(val result) -> result
+        else -> throw DecodingException(path, "expected a Boolean")
+    }
+
+    public override fun readString(): String = when (value.node) {
+        case TomlNode.Text(val result) -> result
+        else -> throw DecodingException(path, "expected a String")
+    }
+
+    public override fun readLong(): Long = when (value.node) {
+        case TomlNode.IntegerValue(val result) -> result
+        else -> throw DecodingException(path, "expected an integer")
+    }
+
+    public override fun readULong(): ULong {
+        val result = readLong()
+        if (result < 0L) throw DecodingException(path, "expected an unsigned integer")
+        return result.toULong()
+    }
+
+    private fun number(): String = when (value.node) {
+        case TomlNode.IntegerValue(val result) -> result.toString()
+        case TomlNode.Floating(val text) -> text
+        else -> throw DecodingException(path, "expected a number")
+    }
+
+    public override fun readFloat(): Float = floatingFloat(number(), path)
+    public override fun readDouble(): Double = floatingDouble(number(), path)
+}
+
+internal class TomlKeyedDecoder(private val owner: TomlDecoder) : KeyedDecodingContainer {
+    public override val keys: List<String> get() = owner.value.keys()
+
+    public override fun required(name: String): Decoder = optional(name) ?:
+        throw DecodingException(childPath(owner.path, name), "missing required field")
+
+    public override fun optional(name: String): Decoder? = when (owner.value[name]) {
+        case Some(val value) -> Some(TomlDecoder(value, childPath(owner.path, name)))
+        case None -> None
+    }
+
+    public override fun end(): Unit = Unit
+}
+
+internal class TomlUnkeyedDecoder(private val owner: TomlDecoder) : UnkeyedDecodingContainer {
+    private var position: Long = 0L
+
+    public override val hasNext: Boolean get() = position < owner.value.size
+
+    public override fun element(): Decoder {
+        val path = childPath(owner.path, position.toString())
+        if (!hasNext) throw DecodingException(path, "missing array element")
+        val child = TomlDecoder(owner.value[position], path)
+        position += 1L
+        return child
+    }
+
+    public override fun end() {
+        if (hasNext) throw DecodingException(owner.path, "extra array elements")
+    }
+}

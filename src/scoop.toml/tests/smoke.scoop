@@ -1,0 +1,52 @@
+package scoop.toml
+
+import scoop.test.*
+
+private struct SmokeConfig(
+    val title: String,
+    val port: Long,
+    val tags: Array<String>,
+    val token: String? = None
+) {
+    @GenerateWith("scoop.codec", ["ValueEncoder<SmokeConfig>", "ValueDecoder<SmokeConfig>"])
+    public companion object : ValueEncoder<SmokeConfig>, ValueDecoder<SmokeConfig>
+}
+
+@Test
+private class SmokeTests {
+    @Test
+    fun `parses and renders TOML 1_1 values`() {
+        val text = "# file\ntitle = \"hello\\e\\x21\" # title\n" +
+            "time = 07:32\ninline = {\n x = 1,\n}\n# footer\n"
+        val document = Toml.parse(text)
+        assertEquals("hello\u{1b}!", document.root["title"]!!.asString())
+        assertEquals("07:32:00", document.root["time"]!!.asLocalTime().toString())
+        assertEquals(1L, document.root["inline"]!!["x"]!!.asLong())
+        assertEquals(" file", document.leadingComments[0L].text)
+        assertEquals(" title", document.root["title"]!!.comments.inlineComment!!.text)
+        assertEquals(" footer", document.trailingComments[0L].text)
+        val again = Toml.parse(Toml.stringify(document))
+        assertEquals("hello\u{1b}!", again.root["title"]!!.asString())
+        assertEquals(" footer", again.trailingComments[0L].text)
+    }
+
+    @Test
+    fun `reuses generated codecs`() {
+        val original = SmokeConfig("Scoop", 8080L, ["toml", "codec"])
+        val text = Toml.encodeToString(original)
+        val decoded = Toml.decodeFromString<SmokeConfig>(text)
+        assertEquals("Scoop", decoded.title)
+        assertEquals(8080L, decoded.port)
+        assertEquals(2L, decoded.tags.size)
+        assertEquals("codec", decoded.tags[1L])
+        assertEquals(None, decoded.token)
+        assertFalse(Toml.parse(text).root.containsKey("token"))
+    }
+
+    @Test
+    fun `rejects duplicate definitions`() {
+        assertFailsWith<TomlParseException> { Toml.parse("a = 1\na = 2\n") }
+        assertFailsWith<TomlParseException> { Toml.parse("a.b = 1\n[a]\n") }
+        assertFailsWith<TomlParseException> { Toml.parse("a = {}\na.b = 1\n") }
+    }
+}

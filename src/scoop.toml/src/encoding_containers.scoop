@@ -1,0 +1,66 @@
+package scoop.toml
+
+import scoop.collections.HashSet
+
+internal class TomlKeyedEncoder(private val owner: TomlEncoder) : KeyedEncodingContainer {
+    private val members: ArrayList<(String, TomlValue)> = ArrayList<(String, TomlValue)>()
+    private val names: HashSet<String> = HashSet<String>()
+    private var pending: (String, TomlEncoder)? = None
+
+    private fun flush() {
+        when (pending) {
+            case Some((val name, val child)) -> {
+                members.add((name, child.result()))
+                pending = None
+            }
+
+            case None -> Unit
+        }
+    }
+
+    public override fun field(name: String): Encoder {
+        owner.begin()
+        flush()
+        val path = childPath(owner.path, name)
+        if (!names.add(name)) throw EncodingException(path, "duplicate table key")
+        val child = TomlEncoder(path)
+        pending = Some((name, child))
+        return child
+    }
+
+    public override fun end() {
+        owner.checkWritable()
+        flush()
+        owner.finish(TomlValue(TomlNode.Table(members.toArray(), false)))
+    }
+}
+
+internal class TomlUnkeyedEncoder(private val owner: TomlEncoder) : UnkeyedEncodingContainer {
+    private val elements: ArrayList<TomlValue> = ArrayList<TomlValue>()
+    private var pending: TomlEncoder? = None
+
+    private fun flush() {
+        when (pending) {
+            case Some(val child) -> {
+                elements.add(child.result())
+                pending = None
+            }
+
+            case None -> Unit
+        }
+    }
+
+    public override fun element(): Encoder {
+        owner.begin()
+        flush()
+        val child = TomlEncoder(childPath(owner.path, elements.size.toString()))
+        pending = Some(child)
+        return child
+    }
+
+    public override fun end() {
+        owner.checkWritable()
+        flush()
+        owner.finish(TomlValue(TomlNode.Sequence(elements.toArray(), false)))
+    }
+}

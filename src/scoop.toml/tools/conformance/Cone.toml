@@ -1,0 +1,13 @@
+schema = 1
+
+[cone]
+group = "scoop.tests"
+name = "toml-conformance"
+version = "0.1.0"
+kind = "executable"
+
+[dependencies]
+"scoop:scoop.toml" = { path = "../.." }
+"scoop:scoop.std" = "0.1.0"
+"scoop:scoop.json" = "0.1.0"
+"scoop:scoop.platform" = "0.1.0"

@@ -1,0 +1,365 @@
+package scoop.handlebars
+
+import scoop.json.*
+import scoop.test.*
+
+@Test
+private class CoreTests {
+    @Test
+    fun `interpolation escapes HTML and distinguishes missing from false and zero`() {
+        val engine = Handlebars()
+        assertEquals(
+            "Hello &lt;Ada&gt; false 0 !",
+            engine
+                .render(
+                    "Hello {{name}} {{active}} {{count}} {{missing}}!",
+                    Json.parse("{\"name\":\"<Ada>\",\"active\":false,\"count\":0}")
+                )
+        )
+        assertEquals("&amp;&lt;&gt;&quot;&#x27;&#x60;&#x3D;", escapeExpression("&<>\"'`="))
+    }
+
+    @Test
+    fun `triple mustaches ampersand and safe values bypass escaping`() {
+        val engine = Handlebars()
+        val data = Value
+            .objectValue(
+                [("html", Value.text("<b>&</b>")), ("safe", Value.safe("<i>safe</i>"))]
+            )
+        assertEquals(
+            "<b>&</b>|<b>&</b>|<i>safe</i>",
+            engine.render("{{{html}}}|{{& html}}|{{safe}}", data)
+        )
+    }
+
+    @Test
+    fun `paths preserve literal keys and explicit context`() {
+        val engine = Handlebars()
+        val data = Json
+            .parse("{\"user\":{\"first name\":\"Ada\"},\"a.b\":\"dot\",\"this\":\"literal\"}")
+        assertEquals(
+            "Ada|Ada|dot|literal",
+            engine
+                .render(
+                    "{{user.[first name]}}|{{this/user/[first name]}}|{{[a.b]}}|{{[this]}}",
+                    data
+                )
+        )
+    }
+
+    @Test
+    fun `comments and escaped delimiters preserve ordinary text`() {
+        val engine = Handlebars()
+        assertEquals(
+            "ab{{x}}|\\yes",
+            engine
+                .render(
+                    "a{{! short}}b{{!-- long {{x}} --}}\\{{x}}|\\\\{{x}}",
+                    Json.parse("{\"x\":\"yes\"}")
+                )
+        )
+    }
+
+    @Test
+    fun `if unless with inverse and else chains keep their contexts`() {
+        val engine = Handlebars()
+        val data = Json.parse("{\"zero\":0,\"empty\":[],\"user\":{\"name\":\"Ada\"}}")
+        assertEquals(
+            "NZWAda",
+            engine
+                .render(
+                    "{{#if empty}}bad{{else unless missing}}N{{else}}bad{{/if}}" +
+                        "{{#if zero includeZero=true}}Z{{/if}}{{#with zero}}W{{/with}}{{#with user}}{{name}}{{/with}}",
+                    data
+                )
+        )
+    }
+
+    @Test
+    fun `implicit sections iterate arrays and treat zero differently from if`() {
+        val engine = Handlebars()
+        assertEquals(
+            "ab0none",
+            engine
+                .render(
+                    "{{#items}}{{this}}{{/items}}{{#zero}}{{this}}{{/zero}}{{^missing}}none{{/missing}}",
+                    Json.parse("{\"items\":[\"a\",\"b\"],\"zero\":0}")
+                )
+        )
+    }
+
+    @Test
+    fun `each exposes ordered keys index first last and inverse`() {
+        val engine = Handlebars()
+        assertEquals(
+            "2:b:0:true:false;10:a:1:false:false;x:c:2:false:true;empty",
+            engine
+                .render(
+                    "{{#each items}}{{@key}}:{{this}}:{{@index}}:{{@first}}:{{@last}};{{/each}}{{#each missing}}bad{{else}}empty{{/each}}",
+                    Json.parse("{\"items\":{\"10\":\"a\",\"2\":\"b\",\"x\":\"c\"}}")
+                )
+        )
+    }
+
+    @Test
+    fun `nested contexts data parents and block aliases resolve independently`() {
+        val engine = Handlebars()
+        assertEquals(
+            "Root/G/0/0:a:0;Root/G/0/0:b:1;",
+            engine
+                .render(
+                    "{{#each groups as |group gi|}}{{#each group.items as |item ii|}}" +
+                        "{{@root.title}}/{{../name}}/{{@../index}}/{{gi}}:{{item}}:{{ii}};{{/each}}{{/each}}",
+                    Json
+                        .parse(
+                            "{\"title\":\"Root\",\"groups\":[{\"name\":\"G\",\"items\":[\"a\",\"b\"]}]}"
+                        )
+                )
+        )
+    }
+
+    @Test
+    fun `registered helpers take precedence while this bypasses them`() {
+        val engine = Handlebars()
+        engine.registerHelper("name", { _ -> Value.text("helper") })
+        assertEquals(
+            "helper/data",
+            engine.render("{{name}}/{{this.name}}", Json.parse("{\"name\":\"data\"}"))
+        )
+        engine.unregisterHelper("name")
+        assertEquals("data", engine.render("{{name}}", Json.parse("{\"name\":\"data\"}")))
+    }
+
+    @Test
+    fun `custom helpers receive nested subexpressions hashes and typed literals`() {
+        val engine = Handlebars()
+        engine
+            .registerHelper(
+                "join",
+                { o -> Value.text(o[0L].toText() + o.hash["separator"].toText() + o[1L].toText()) }
+            )
+        assertEquals(
+            "a-b/false",
+            engine.render("{{join (join 'a' 'b' separator='-') false separator='/'}}")
+        )
+        assertEquals("a\\nb", engine.render("{{join 'a\\n' 'b' separator=''}}"))
+    }
+
+    @Test
+    fun `custom blocks choose context aliases data and inverse`() {
+        val engine = Handlebars()
+        engine
+            .registerHelper(
+                "wrap",
+                { o ->
+                    Value
+                        .safe(
+                            "<p>" +
+                                o
+                                    .fn(
+                                        o[0L],
+                                        [o[0L], Value.text("key")],
+                                        Value.objectValue([("note", Value.text("custom"))])
+                                    ) +
+                                "</p>"
+                        )
+                }
+            )
+        assertEquals(
+            "<p>Ada/key/custom</p>",
+            engine
+                .render(
+                    "{{#wrap user as |u k|}}{{u.name}}/{{k}}/{{@note}}{{/wrap}}",
+                    Json.parse("{\"user\":{\"name\":\"Ada\"}}")
+                )
+        )
+    }
+
+    @Test
+    fun `context functions resolve once but helper arguments remain functions`() {
+        val calls = InvocationCount()
+        val function = Value
+            .function(
+                { context ->
+                    calls.value += 1;
+                    context["name"]
+                }
+            )
+        val engine = Handlebars()
+        engine.registerHelper("inspect", { o -> Value.boolean(o[0L].kind == ValueKind.Function) })
+        assertEquals(
+            "Ada/true",
+            engine
+                .render(
+                    "{{computed}}/{{inspect computed}}",
+                    Value.objectValue([("name", Value.text("Ada")), ("computed", function)])
+                )
+        )
+        assertEquals(1, calls.value)
+    }
+
+    @Test
+    fun `partials take contexts hashes dynamic names and standalone indent`() {
+        val engine = Handlebars()
+        engine.registerPartial("row", "{{name}}:{{role}}\nnext\n")
+        assertEquals(
+            "  Ada:admin\n  next\nend",
+            engine
+                .render(
+                    "  {{> (lookup this 'partial') user role='admin'}}\nend",
+                    Json.parse("{\"partial\":\"row\",\"user\":{\"name\":\"Ada\"}}")
+                )
+        )
+    }
+
+    @Test
+    fun `inline partials are hoisted scoped and do not leak between renders`() {
+        val engine = Handlebars()
+        engine.registerPartial("item", "outer")
+        val template = engine
+            .compile(
+                "{{> item}}{{#if yes}}{{> item}}{{#*inline 'item'}}inner{{/inline}}{{/if}}{{> item}}"
+            )
+        assertEquals("outerinnerouter", template.render(Json.parse("{\"yes\":true}")))
+        assertEquals("outerouter", template.render(Json.parse("{\"yes\":false}")))
+        assertEquals("outer", engine.render("{{> item}}"))
+    }
+
+    @Test
+    fun `partial blocks render layouts fallback and inline slots`() {
+        val engine = Handlebars()
+        engine.registerPartial("layout", "<{{> title}}>{{> @partial-block}}</{{> title}}>")
+        assertEquals(
+            "<Title>Ada</Title>",
+            engine
+                .render(
+                    "{{#> layout}}{{#*inline 'title'}}Title{{/inline}}{{name}}{{/layout}}",
+                    Json.parse("{\"name\":\"Ada\"}")
+                )
+        )
+        assertEquals("fallback", engine.render("{{#> absent}}fallback{{/absent}}"))
+    }
+
+    @Test
+    fun `raw block passes uninterpreted body to helper`() {
+        val engine = Handlebars()
+        engine.registerHelper("raw", { o -> Value.text(o.fn()) })
+        assertEquals("<{{value}}>", engine.render("{{{{raw}}}}<{{value}}>{{{{/raw}}}}"))
+    }
+
+    @Test
+    fun `whitespace standalone lines and explicit strip work together`() {
+        val engine = Handlebars()
+        assertEquals(
+            "start\r\n  yes\r\nend",
+            engine.render("start\r\n  {{#if true}}\r\n  yes\r\n  {{/if}}\r\nend")
+        )
+        assertEquals(
+            "abc",
+            engine.render("a \n {{~x~}} \t b{{~! comment ~}} \n c", Json.parse("{\"x\":\"\"}"))
+        )
+    }
+
+    @Test
+    fun `compile options control strict lookup escaping compat and partial context`() {
+        val engine = Handlebars()
+        assertEquals(
+            "<x>",
+            engine
+                .compile("{{x}}", options = CompileOptions(noEscape = true))
+                .render(
+                    Json.parse("{\"x\":\"<x>\"}")
+                )
+        )
+        assertEquals(
+            "root",
+            engine
+                .compile(
+                    "{{#with child}}{{name}}{{/with}}",
+                    options = CompileOptions(compat = true)
+                )
+                .render(Json.parse("{\"name\":\"root\",\"child\":{}}"))
+        )
+        assertFailsWith<TemplateException> {
+            engine.compile("{{missing}}", options = CompileOptions(strict = true)).render()
+        }
+        engine.registerPartial("p", "{{name}}")
+        assertEquals(
+            "",
+            engine
+                .compile(
+                    "{{> p}}",
+                    options = CompileOptions(explicitPartialContext = true)
+                )
+                .render(Json.parse("{\"name\":\"x\"}"))
+        )
+    }
+
+    @Test
+    fun `per render registrations do not mutate shared engine`() {
+        val engine = Handlebars()
+        engine.registerHelper("hello", { _ -> Value.text("outer") })
+        engine.registerPartial("p", "outer")
+        val helper: Helper = { _ -> Value.text("inner") }
+        val template = engine.compile("{{hello}}/{{> p}}")
+        assertEquals(
+            "inner/inner",
+            template
+                .render(
+                    options = RenderOptions(
+                        helpers = [("hello", helper)],
+                        partials = [("p", "inner")]
+                    )
+                )
+        )
+        assertEquals("outer/outer", template.render())
+    }
+
+    @Test
+    fun `decorator wraps rendering and logger receives level`() {
+        val engine = Handlebars()
+        engine
+            .registerDecorator(
+                "surround",
+                { render, options ->
+                    val wrapped: ProgramRenderer = { context ->
+                        options.arguments[0L].toText() +
+                            render(context) +
+                            options.arguments[0L].toText()
+                    }
+                    wrapped
+                }
+            )
+        assertEquals(
+            "[Ada[",
+            engine.render("{{*surround '['}}{{name}}", Json.parse("{\"name\":\"Ada\"}"))
+        )
+        val calls = InvocationCount()
+        engine.logger = { level, args ->
+            assertEquals("warn", level.toText());
+            assertEquals("message", args[0L].toText());
+            calls.value += 1
+        }
+        assertEquals("", engine.render("{{log 'message' level='warn'}}"))
+        assertEquals(1, calls.value)
+    }
+
+    @Test
+    fun `diagnostics retain source name line column and reject malformed templates`() {
+        val engine = Handlebars()
+        val error = assertFailsWith<TemplateException> {
+            engine.compile("雪\n{{#if true}}x{{/with}}", "mail.hbs")
+        }
+        assertEquals("mail.hbs", error.location.template)
+        assertEquals(2L, error.location.line)
+        assertEquals(14L, error.location.column)
+        assertFailsWith<TemplateException> { engine.compile("{{#if x}}") }
+        assertFailsWith<TemplateException> { engine.compile("{{foo a=}}") }
+        assertFailsWith<TemplateException> { engine.render("{{missing 1}}") }
+        assertFailsWith<TemplateException> { engine.render("{{> missing}}") }
+    }
+}
+
+private class InvocationCount {
+    var value: Int = 0
+}

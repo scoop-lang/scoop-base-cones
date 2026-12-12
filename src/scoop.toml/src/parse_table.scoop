@@ -1,0 +1,156 @@
+package scoop.toml
+
+import scoop.collections.LinkedHashMap
+
+internal enum TableDefinition {
+    Implicit, Explicit, Dotted
+}
+
+internal enum PendingEntry {
+    Value(TomlValue),
+    Table(TomlParseTable),
+    Tables(ArrayList<TomlParseTable>)
+}
+
+internal class TomlParseTable(internal var definition: TableDefinition) {
+    internal val entries: LinkedHashMap<String, PendingEntry> = LinkedHashMap<
+        String,
+        PendingEntry
+    >()
+    internal var comments: TomlComments = TomlComments()
+
+    internal fun freeze(inlineTable: Boolean = false): TomlValue {
+        val members = ArrayList<(String, TomlValue)>()
+        for (entry in entries) {
+            val value = when (entry.value) {
+                case PendingEntry.Value(val value) -> value
+                case PendingEntry.Table(val table) -> table.freeze(inlineTable)
+
+                case PendingEntry.Tables(val tables) -> {
+                    val elements = ArrayList<TomlValue>()
+                    for (table in tables)
+                        elements.add(table.freeze())
+                    TomlValue(TomlNode.Sequence(elements.toArray(), true))
+                }
+            }
+            members.add((entry.key, value))
+        }
+        return TomlValue(TomlNode.Table(members.toArray(), inlineTable), comments)
+    }
+}
+
+internal fun assignmentPath(parent: String, keys: Array<String>): String {
+    var path = parent
+    for (key in keys)
+        path = childPath(path, key)
+    return path
+}
+
+internal fun assignTomlValue(
+    root: TomlParseTable,
+    keys: Array<String>,
+    value: TomlValue,
+    reader: TomlReader,
+    parent: String
+) {
+    var table = root
+    var path = parent
+    var index = 0L
+    while (index + 1L < keys.size) {
+        val key = keys[index]
+        path = childPath(path, key)
+        table = when (table.entries[key]) {
+            case None -> {
+                val child = TomlParseTable(TableDefinition.Dotted)
+                table.entries.put(key, PendingEntry.Table(child))
+                child
+            }
+
+            case Some(PendingEntry.Table(val child)) -> {
+                if (child.definition == TableDefinition.Explicit) {
+                    throw reader.error(path, "dotted key redefines an explicit table")
+                }
+                child.definition = TableDefinition.Dotted
+                child
+            }
+
+            else -> throw reader.error(path, "dotted key extends an already defined value")
+        }
+        index += 1L
+    }
+    val key = keys[index]
+    path = childPath(path, key)
+    if (table.entries.containsKey(key)) throw reader.error(path, "duplicate key or table")
+    table.entries.put(key, PendingEntry.Value(value))
+}
+
+internal fun openTomlTable(
+    root: TomlParseTable,
+    keys: Array<String>,
+    array: Boolean,
+    reader: TomlReader
+): (TomlParseTable, String) {
+    var table = root
+    var path = ""
+    var index = 0L
+    while (index + 1L < keys.size) {
+        val key = keys[index]
+        path = childPath(path, key)
+        table = when (table.entries[key]) {
+            case None -> {
+                val child = TomlParseTable(TableDefinition.Implicit)
+                table.entries.put(key, PendingEntry.Table(child))
+                child
+            }
+
+            case Some(PendingEntry.Table(val child)) -> child
+
+            case Some(PendingEntry.Tables(val children)) -> {
+                path = childPath(path, (children.size - 1L).toString())
+                children[children.size - 1L]
+            }
+
+            else -> throw reader.error(path, "table header extends an already defined value")
+        }
+        index += 1L
+    }
+    val key = keys[index]
+    path = childPath(path, key)
+    if (array) {
+        val children = when (table.entries[key]) {
+            case None -> {
+                val children = ArrayList<TomlParseTable>()
+                table.entries.put(key, PendingEntry.Tables(children))
+                children
+            }
+
+            case Some(PendingEntry.Tables(val children)) -> children
+            else ->
+                throw reader
+                    .error(
+                        path,
+                        "array of tables conflicts with an existing definition"
+                    )
+        }
+        val child = TomlParseTable(TableDefinition.Explicit)
+        children.add(child)
+        return (child, childPath(path, (children.size - 1L).toString()))
+    }
+    val child = when (table.entries[key]) {
+        case None -> {
+            val child = TomlParseTable(TableDefinition.Explicit)
+            table.entries.put(key, PendingEntry.Table(child))
+            child
+        }
+
+        case Some(PendingEntry.Table(val child)) -> {
+            if (child.definition != TableDefinition.Implicit)
+                throw reader.error(path, "table is already defined")
+            child.definition = TableDefinition.Explicit
+            child
+        }
+
+        else -> throw reader.error(path, "table conflicts with an existing definition")
+    }
+    return (child, path)
+}

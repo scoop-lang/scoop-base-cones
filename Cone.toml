@@ -9,6 +9,10 @@ members = [
     "src/scoop.compression",
     "src/scoop.concurrent",
     "src/scoop.crypto",
+    "src/scoop.db",
+    "src/scoop.db.sql",
+    "src/scoop.db.sqlite",
+    "src/scoop.handlebars",
     "src/scoop.http",
     "src/scoop.http.asyncio",
     "src/scoop.http.client",
@@ -28,11 +32,17 @@ members = [
     "src/scoop.regex",
     "src/scoop.terminal",
     "src/scoop.terminal.asyncio",
+    "src/scoop.terminal.emulator",
     "src/scoop.text.backend",
     "src/scoop.tls",
     "src/scoop.tls.asyncio",
+    "src/scoop.toml",
     "src/scoop.url",
 ]
 
 [registry]
 default = "https://registry.scoop-lang.org/"
+
+[overrides]
+"scoop:scoop.db" = { path = "src/scoop.db" }
+"scoop:scoop.db.sql" = { path = "src/scoop.db.sql" }

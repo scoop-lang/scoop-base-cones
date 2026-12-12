@@ -1,0 +1,280 @@
+package scoop.handlebars
+
+import scoop.collections.*
+import scoop.json.*
+import scoop.text.*
+
+/** The distinct runtime kinds, including missing values and explicitly trusted HTML. */
+public enum ValueKind {
+    Undefined, Null, Boolean, Number, String, SafeString, Array, Object, Function
+}
+
+internal enum ValueNode {
+    Undefined,
+    Null,
+    BooleanValue(Boolean),
+    Number(Double),
+    Text(String),
+    Safe(String),
+    Sequence(Array<Value>),
+    Record(Array<String>, HashMap<String, Value>),
+    Function((Value) -> Value)
+}
+
+/** An immutable template value. Container factories copy their input structure. */
+public class Value internal constructor(internal val node: ValueNode) {
+    public val kind: ValueKind
+        get() = when (node) {
+            case ValueNode.Undefined -> ValueKind.Undefined
+            case ValueNode.Null -> ValueKind.Null
+            case ValueNode.BooleanValue(_) -> ValueKind.Boolean
+            case ValueNode.Number(_) -> ValueKind.Number
+            case ValueNode.Text(_) -> ValueKind.String
+            case ValueNode.Safe(_) -> ValueKind.SafeString
+            case ValueNode.Sequence(_) -> ValueKind.Array
+            case ValueNode.Record(_, _) -> ValueKind.Object
+            case ValueNode.Function(_) -> ValueKind.Function
+        }
+
+    /** Array/object count, or Unicode scalar count for strings; zero for other values. */
+    public val size: Long
+        get() = when (node) {
+            case ValueNode.Sequence(val values) -> values.size
+            case ValueNode.Record(val keys, _) -> keys.size
+            case ValueNode.Text(val value) -> value.charLength
+            case ValueNode.Safe(val value) -> value.charLength
+            else -> 0L
+        }
+
+    /** Returns undefined for a missing property, without traversing any prototype. */
+    public operator fun get(key: String): Value = when (node) {
+        case ValueNode.Record(_, val values) -> values[key] ?: Value.undefined()
+
+        case ValueNode.Sequence(val values) -> {
+            if (key == "length")
+                Value.number(values.size)
+            else
+                when (arrayIndex(key)) {
+                    case Some(val index) ->
+                        if (index < values.size) values[index] else Value.undefined()
+                    case None -> Value.undefined()
+                }
+        }
+
+        case ValueNode.Text(val text) -> stringProperty(text, key)
+        case ValueNode.Safe(val text) -> stringProperty(text, key)
+        else -> Value.undefined()
+    }
+
+    public operator fun get(index: Long): Value = when (node) {
+        case ValueNode.Sequence(val values) ->
+            if (index >= 0L && index < values.size) values[index] else Value.undefined()
+        else -> get(index.toString())
+    }
+
+    /** Reads an actual Boolean; other kinds throw IllegalArgumentException. */
+    public fun asBoolean(): Boolean = when (node) {
+        case ValueNode.BooleanValue(val value) -> value
+        else -> throw IllegalArgumentException(Some("expected a Boolean template value"))
+    }
+
+    public fun asNumber(): Double = when (node) {
+        case ValueNode.Number(val value) -> value
+        else -> throw IllegalArgumentException(Some("expected a numeric template value"))
+    }
+
+    public fun asString(): String = when (node) {
+        case ValueNode.Text(val value) -> value
+        case ValueNode.Safe(val value) -> value
+        else -> throw IllegalArgumentException(Some("expected a string template value"))
+    }
+
+    public fun elements(): Array<Value> = when (node) {
+        case ValueNode.Sequence(val values) -> values
+        else -> throw IllegalArgumentException(Some("expected an array template value"))
+    }
+
+    /** Object members in JavaScript-compatible own-key enumeration order. */
+    public fun members(): Array<(String, Value)> = when (node) {
+        case ValueNode.Record(val keys, val values) ->
+            Array<(String, Value)>(keys.size) { i -> (keys[i], values[keys[i]]!!) }
+        else -> throw IllegalArgumentException(Some("expected an object template value"))
+    }
+
+    /** Handlebars interpolation stringification; null and undefined become empty text. */
+    public fun toText(): String = when (node) {
+        case ValueNode.Undefined -> ""
+        case ValueNode.Null -> ""
+        case ValueNode.BooleanValue(val value) -> value.toString()
+        case ValueNode.Number(val value) -> numberText(value)
+        case ValueNode.Text(val value) -> value
+        case ValueNode.Safe(val value) -> value
+
+        case ValueNode.Sequence(val values) -> {
+            val output = StringBuilder()
+            var index = 0L
+            for (value in values) {
+                if (index > 0L) output.append(",")
+                output.append(value.toText())
+                index += 1L
+            }
+            output.toString()
+        }
+
+        case ValueNode.Record(_, _) -> "[object Object]"
+        case ValueNode.Function(_) -> "[function]"
+    }
+
+    /** Handlebars conditional truthiness, with an optional exception for numeric zero. */
+    public fun isTruthy(includeZero: Boolean = false): Boolean = when (node) {
+        case ValueNode.Undefined -> false
+        case ValueNode.Null -> false
+        case ValueNode.BooleanValue(val value) -> value
+        case ValueNode.Number(val value) -> !value.isNaN() && (includeZero || value != 0.0)
+        case ValueNode.Text(val value) -> value.byteLength > 0L
+        case ValueNode.Sequence(val values) -> values.size > 0L
+        else -> true
+    }
+
+    /** Evaluates a context function once; returns other values unchanged. */
+    public fun resolve(context: Value): Value = when (node) {
+        case ValueNode.Function(val function) -> function(context)
+        else -> this
+    }
+
+    public companion object {
+        public fun undefined(): Value = Value(ValueNode.Undefined)
+        public fun nullValue(): Value = Value(ValueNode.Null)
+        public fun boolean(value: Boolean): Value = Value(ValueNode.BooleanValue(value))
+        public fun number(value: Double): Value = Value(ValueNode.Number(value))
+        public fun number(value: Long): Value = number(value.toDouble())
+        public fun number(value: Int): Value = number(value.toDouble())
+        public fun text(value: String): Value = Value(ValueNode.Text(value))
+        /** Marks an already escaped or trusted HTML fragment as safe for interpolation. */
+        public fun safe(value: String): Value = Value(ValueNode.Safe(value))
+        public fun array(values: List<Value>): Value = Value(ValueNode.Sequence(values.toArray()))
+        public fun function(value: (Value) -> Value): Value = Value(ValueNode.Function(value))
+
+        /** Copies fields; duplicate keys replace the previous value without moving the key. */
+        public fun objectValue(members: List<(String, Value)> = []): Value {
+            val keys = ArrayList<String>()
+            val values = HashMap<String, Value>()
+            for ((key, value) in members) {
+                if (!values.containsKey(key)) keys.add(key)
+                values[key] = value
+            }
+            val indices = ArrayList<Long>()
+            val names = ArrayList<String>()
+            for (key in keys) {
+                val index = arrayIndex(key)
+                if (index.isPresent() && index!! < 4294967295L)
+                    indices.add(index!!)
+                else
+                    names.add(key)
+            }
+            indices.sort()
+            val ordered = ArrayList<String>()
+            for (index in indices)
+                ordered.add(index.toString())
+            for (name in names)
+                ordered.add(name)
+            return Value(ValueNode.Record(ordered.toArray(), values))
+        }
+
+        public fun fromJson(value: JsonValue): Value = when (value.kind) {
+            case JsonValueKind.Null -> nullValue()
+            case JsonValueKind.Boolean -> boolean(value.asBoolean())
+            case JsonValueKind.Number -> number(templateNumber(value.asNumberToken()))
+            case JsonValueKind.String -> text(value.asString())
+
+            case JsonValueKind.Array -> {
+                val values = ArrayList<Value>()
+                for (item in value.elements())
+                    values.add(fromJson(item))
+                array(values)
+            }
+
+            case JsonValueKind.Object -> {
+                val values = ArrayList<(String, Value)>()
+                for ((key, item) in value.members())
+                    values.add((key, fromJson(item)))
+                objectValue(values)
+            }
+        }
+    }
+}
+
+internal fun arrayIndex(text: String): Long? {
+    if (text.byteLength == 0L || (text.byteLength > 1L && text.startsWith("0"))) return None
+    for (character in text)
+        if (character < '0' || character > '9') return None
+    return text.toLongOrNone()
+}
+
+private fun stringProperty(text: String, key: String): Value {
+    if (key == "length") return Value.number(text.charLength)
+    return when (arrayIndex(key)) {
+        case Some(val index) ->
+            if (index < text.charLength)
+                Value.text(text.getCharAt(index).toString())
+            else
+                Value.undefined()
+        case None -> Value.undefined()
+    }
+}
+
+internal fun sameContext(left: Value, right: Value): Boolean {
+    if (left.kind == ValueKind.Number && left.asNumber().isNaN()) return false
+    if (left === right) return true
+    if (left.kind != right.kind) return false
+    return when (left.node) {
+        case ValueNode.Undefined -> true
+        case ValueNode.Null -> true
+        case ValueNode.BooleanValue(val value) -> value == right.asBoolean()
+        case ValueNode.Number(val value) -> value == right.asNumber()
+        case ValueNode.Text(val value) -> value == right.asString()
+        else -> false
+    }
+}
+
+internal fun mergeValues(base: Value, fields: List<(String, Value)>): Value {
+    if (fields.size == 0L) return base
+    val members = ArrayList<(String, Value)>()
+    if (base.kind == ValueKind.Object)
+        for (entry in base.members())
+            members.add(entry)
+    if (base.kind == ValueKind.Array || base.kind == ValueKind.String) {
+        var index = 0L
+        while (index < base.size) {
+            members.add((index.toString(), base[index]))
+            index += 1L
+        }
+    }
+    for (entry in fields)
+        members.add(entry)
+    return Value.objectValue(members)
+}
+
+/** Escapes the seven characters used by Handlebars HTML interpolation. */
+public fun escapeExpression(text: String): String {
+    val output = StringBuilder()
+    for (character in text) {
+        when (character) {
+            '&' -> output.append("&amp;")
+            '<' -> output.append("&lt;")
+            '>' -> output.append("&gt;")
+            '"' -> output.append("&quot;")
+            '\'' -> output.append("&#x27;")
+            '`' -> output.append("&#x60;")
+            '=' -> output.append("&#x3D;")
+            else -> output.append(character)
+        }
+    }
+    return output.toString()
+}
+
+/** Safe values bypass HTML escaping; other values use interpolation stringification. */
+public fun escapeExpression(value: Value): String = if (value.kind == ValueKind.SafeString)
+    value.toText()
+else
+    escapeExpression(value.toText())

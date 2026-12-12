@@ -1,0 +1,123 @@
+package scoop.tests.toml
+
+import scoop.toml.*
+import scoop.json.*
+import scoop.platform.io.*
+import scoop.text.*
+
+fun main(args: Array<String>): Int {
+    try {
+        if (args.size != 2L)
+            throw IllegalArgumentException(Some("expected decode, encode, or roundtrip"))
+        val source = standardInput.readText()
+        when (args[1L]) {
+            case "decode" -> standardOutput.writeText(Json.stringify(tag(Toml.parse(source).root)))
+            case "encode" -> standardOutput.writeText(Toml.stringify(untag(Json.parse(source))))
+
+            case "roundtrip" -> {
+                val document = Toml.parse(Toml.stringify(Toml.parse(source)))
+                standardOutput.writeText(Json.stringify(tag(document.root)))
+            }
+
+            else -> throw IllegalArgumentException(Some("unknown conformance mode"))
+        }
+        return 0
+    } catch (error: Exception) {
+        standardError.writeLine(error.message ?: "TOML operation failed")
+        return 1
+    }
+}
+
+private fun scalar(type: String, value: String): JsonValue = jsonObject {
+    add("type", JsonValue.fromString(type))
+    add("value", JsonValue.fromString(value))
+}
+
+private fun tag(value: TomlValue): JsonValue = when (value.kind) {
+    case TomlKind.String -> scalar("string", value.asString())
+    case TomlKind.Integer -> scalar("integer", value.asLong().toString())
+
+    case TomlKind.Float -> {
+        val number = value.asDouble()
+        val text = if (number.isNaN())
+            "nan"
+        else if (number == Double.POSITIVE_INFINITY)
+            "inf"
+        else if (number == Double.NEGATIVE_INFINITY) "-inf" else number.toString()
+        scalar("float", text)
+    }
+
+    case TomlKind.Boolean ->
+        scalar(
+            "bool",
+            if (value.asBoolean()) "true" else "false"
+        )
+    case TomlKind.LocalDate -> scalar("date-local", value.asLocalDate().toString())
+    case TomlKind.LocalTime -> scalar("time-local", value.asLocalTime().toString())
+    case TomlKind.LocalDateTime -> scalar("datetime-local", value.asLocalDateTime().toString())
+    case TomlKind.OffsetDateTime -> scalar("datetime", value.asOffsetDateTime().toString())
+    case TomlKind.Array ->
+        jsonArray {
+            for (element in value.elements())
+                add(tag(element))
+        }
+    case TomlKind.Table ->
+        jsonObject {
+            for ((name, child) in value.members())
+                add(name, tag(child))
+        }
+}
+
+private fun untag(value: JsonValue): TomlValue {
+    if (value.kind == JsonValueKind.Array) {
+        val elements = ArrayList<TomlValue>()
+        var tables = value.size > 0L
+        for (element in value.elements()) {
+            val child = untag(element)
+            elements.add(child)
+            if (child.kind != TomlKind.Table) tables = false
+        }
+        return TomlValue.fromArray(elements, tables)
+    }
+    if (value.kind != JsonValueKind.Object)
+        throw IllegalArgumentException(Some("expected a tagged object"))
+    val type = value["type"]
+    if (type?.kind == Some(JsonValueKind.String)) {
+        val name = type!!.asString()
+        val text = value["value"]!!.asString()
+        return when (name) {
+            case "string" -> TomlValue.fromString(text)
+            case "integer" -> TomlValue.fromLong(text.toLong())
+            case "float" -> TomlValue.fromDouble(readFloat(text))
+
+            case "bool" -> {
+                if (text != "true" && text != "false")
+                    throw IllegalArgumentException(Some("invalid boolean"))
+                TomlValue.fromBoolean(text == "true")
+            }
+
+            case "datetime" -> typedDate(text, TomlKind.OffsetDateTime)
+            case "datetime-local" -> typedDate(text, TomlKind.LocalDateTime)
+            case "date-local" -> typedDate(text, TomlKind.LocalDate)
+            case "time-local" -> typedDate(text, TomlKind.LocalTime)
+            else -> throw IllegalArgumentException(Some("unknown value tag"))
+        }
+    }
+    return tomlTable {
+        for ((name, child) in value.members())
+            add(name, untag(child))
+    }
+}
+
+private fun typedDate(text: String, kind: TomlKind): TomlValue {
+    val value = Toml.parseValue(text)
+    if (value.kind != kind) throw IllegalArgumentException(Some("incorrect date or time tag"))
+    return value
+}
+
+private fun readFloat(text: String): Double = when (text) {
+    case "inf" -> Double.POSITIVE_INFINITY
+    case "-inf" -> Double.NEGATIVE_INFINITY
+    case "nan" -> Double.NaN
+    else -> text.toDouble()
+}
