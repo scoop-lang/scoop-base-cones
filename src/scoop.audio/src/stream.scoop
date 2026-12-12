@@ -36,6 +36,40 @@ public class AudioStream internal constructor(
             }
 
     /**
+     * Stops subsequent PCM consumption while retaining the queue and cursor.
+     * Samples already mixed into the device buffer can still play.
+     *
+     * @throws IllegalStateException If the stream is closed or the caller is not the output's thread.
+     * @throws AudioException If the stream or device reports a failure.
+     */
+    public fun pause() {
+        setPaused(true)
+    }
+
+    /**
+     * Resumes consumption from the retained queue. Repeated calls have no extra effect.
+     *
+     * @throws IllegalStateException If the stream is closed or the caller is not the output's thread.
+     * @throws AudioException If the stream or device reports a failure.
+     */
+    public fun resume() {
+        setPaused(false)
+    }
+
+    private fun setPaused(paused: Boolean) {
+        output.checkThread()
+        state
+            .withLock {
+                @Unsafe {
+                    checkAudio(
+                        setStreamPaused(requireOpen(), paused),
+                        if (paused) "pause PCM stream" else "resume PCM stream"
+                    )
+                }
+            }
+    }
+
+    /**
      * Copies the prefix that fits and returns its length in stereo frames, or zero when full.
      *
      * @param samples Interleaved left and right samples; two samples form one frame.
@@ -219,6 +253,9 @@ private fun streamWritable(stream: Ptr<Unit>): Int
 
 @Extern(name = "scoop_audio_stream_consumed")
 private fun streamConsumed(stream: Ptr<Unit>): Long
+
+@Extern(name = "scoop_audio_stream_set_paused")
+private fun setStreamPaused(stream: Ptr<Unit>, paused: Boolean): Int
 
 @Extern(name = "scoop_audio_stream_wait")
 private fun waitStream(stream: Ptr<Unit>, drain: Boolean): Int

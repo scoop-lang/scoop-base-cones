@@ -36,10 +36,10 @@ WAV 在控制线程预载，重复 play 创建独立播放游标。播放保留�
 
 PCM 使用 48 kHz float32 双声道交错格式，一帧两个 Float。write 有背压且可能短写，tryWrite 立即返回接受量；返回后可复用提交的块。设备临时缺帧只为该声部补静音。
 
-consumedFrames 表示混音器已取走的帧，不等于设备已出声。drain 等待当前队列被消费，之后仍可继续使用流。控制线程关闭流会唤醒等待写入或 drain 的生产者。
+consumedFrames 表示混音器已取走的帧，不等于设备已出声。`AudioStream.pause()` / `resume()` 在输出的创建线程上暂停或恢复该流，保留已排队 PCM 和消费位置，其他声部继续混音。暂停时仍可写入空余容量，等待消费的操作在恢复或关闭后继续。drain 等待当前队列被消费，之后仍可继续使用流。控制线程关闭流会唤醒等待写入或 drain 的生产者。
 
 ## 示例与参考
 
-- [音频规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-AUDIO-SPEC.md)
+- [音频规范](https://github.com/scoop-lang/scoop/blob/main/docs/specs/SCOOP-AUDIO-SPEC.md)
 - [双人坦克示例](examples/battle-city/Cone.toml)
 - [音乐生产者](examples/battle-city/src/music.scoop)
