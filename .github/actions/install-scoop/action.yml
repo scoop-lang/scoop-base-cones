@@ -25,8 +25,13 @@ runs:
       shell: pwsh
       env:
         VERSION: ${{ inputs.version }}
+        TARGET: ${{ inputs.target }}
         SCOOP_NO_MODIFY_PATH: '1'
       run: |
-        $installer = (Invoke-WebRequest https://scoop-lang.org/install.ps1).Content
-        & ([scriptblock]::Create($installer)) $env:VERSION --skip-docs
+        $installer = Join-Path $env:RUNNER_TEMP 'install-scoop.ps1'
+        Invoke-WebRequest https://scoop-lang.org/install.ps1 -OutFile $installer
+        $arguments = @($env:VERSION, '--skip-docs')
+        if ($env:TARGET) { $arguments += '--target', $env:TARGET }
+        & $installer @arguments
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
         "$HOME\.scoop\bin" >> $env:GITHUB_PATH
