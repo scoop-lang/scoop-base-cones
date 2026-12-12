@@ -18,7 +18,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.concurrent" = "0.1.0"
+"scoop:scoop.concurrent" = "0.1.1"
 ```
 
 以下片段使用公开 API：
