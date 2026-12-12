@@ -204,9 +204,15 @@ jobs:
 
   publish:
     needs: package
-    if: inputs.publish && github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name == inputs.tag
+    # The optional native job is skipped for source-only packages.
+    if: ${{ !cancelled() && needs.package.result == 'success' && inputs.publish }}
     runs-on: ubuntu-26.04
     steps:
+      - name: Require a push of the exact release tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == "refs/tags/$TAG" ]]
       - uses: actions/checkout@v7
         with:
           repository: ${{ inputs.tools-ref && 'scoop-lang/scoop-base-cones' || github.repository }}
