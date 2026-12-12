@@ -1,4 +1,4 @@
-//! dep: scoop:scoop.math:0.1.0
+//! dep: scoop:scoop.math:0.1.1
 
 import scoop.math.*
 import scoop.bytes.ByteOrder
@@ -7,7 +7,7 @@ fun <T : Add<T, T>> twice(value: T): T = value + value
 
 fun main() {
     val value = "340282366920938463463374607431768211456".toBigInteger()
-    val (quotient, remainder) = value.divideAndRemainder(BigInteger(97L))
+    val(quotient, remainder) = value.divideAndRemainder(BigInteger(97L))
     println(f"quotient: ${quotient}, remainder: ${remainder}")
     println(f"identity holds: ${quotient * BigInteger(97L) + remainder == value}")
     println(f"hex: ${value.toString(16)}")

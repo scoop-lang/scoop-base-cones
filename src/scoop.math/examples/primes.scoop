@@ -1,4 +1,4 @@
-//! dep: scoop:scoop.math:0.1.0
+//! dep: scoop:scoop.math:0.1.1
 
 import scoop.math.*
 import scoop.random.Random
