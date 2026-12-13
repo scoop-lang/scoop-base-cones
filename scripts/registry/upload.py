@@ -9,6 +9,7 @@ from pathlib import Path
 
 import boto3
 from botocore.config import Config
+from botocore.exceptions import ClientError
 
 
 def main():
@@ -43,7 +44,8 @@ def publish_candidate(client, bucket, candidate):
     current, _ = publish.read_object(client, bucket, key)
     prior = (
         next(
-            (v for v in json.loads(current)["versions"] if v["version"] == record["version"]), None
+            (v for v in json.loads(current)["versions"] if v["version"] == record["version"]),
+            None,
         )
         if current
         else None
@@ -51,7 +53,12 @@ def publish_candidate(client, bucket, candidate):
     if prior is None:
         with tempfile.TemporaryDirectory() as tmp:
             publish.publish(
-                client, bucket, "scoop-pm", Path(tmp), "add", candidate / record["archive"]
+                client,
+                bucket,
+                "scoop-pm",
+                Path(tmp),
+                "add",
+                candidate / record["archive"],
             )
     elif {k: v for k, v in prior.items() if k != "yanked"} != {
         k: v for k, v in record.items() if k != "yanked"
@@ -59,8 +66,21 @@ def publish_candidate(client, bucket, candidate):
         raise ValueError(f"{key} already contains different content for {record['version']}")
     else:
         print(f"{key} already contains the same version and archives")
-    with tempfile.TemporaryDirectory() as tmp:
-        publish.publish(client, bucket, "scoop-pm", Path(tmp), "site")
+    # All packages share index.html. Rebuild from fresh indexes after a concurrent write.
+    for attempt in range(3):
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                publish.publish(client, bucket, "scoop-pm", Path(tmp), "site")
+            break
+        except ValueError as error:
+            cause = error.__cause__
+            if (
+                attempt == 2
+                or not isinstance(cause, ClientError)
+                or cause.response["ResponseMetadata"]["HTTPStatusCode"] not in (409, 412)
+            ):
+                raise
+            print("Registry homepage changed during publication. Refreshing from current indexes.")
     print(f"Published {key} version {record['version']}")
 
 

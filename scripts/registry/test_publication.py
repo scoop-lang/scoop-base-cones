@@ -4,6 +4,7 @@ import json
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 import boto3
 from moto import mock_aws
@@ -20,15 +21,29 @@ def check(writer, candidate):
     client.create_bucket(Bucket=bucket)
     with tempfile.TemporaryDirectory() as tmp:
         publish.publish(client, bucket, "scoop-pm", Path(tmp), "init")
-    publish_candidate(client, bucket, candidate)
+    # Another package refreshes the homepage between the read and conditional write.
+    put = client.put_object
+    old = put(Bucket=bucket, Key="index.html", Body=b"previous page")
+
+    def concurrent_refresh(**kwargs):
+        if kwargs["Key"] == "index.html" and kwargs.get("IfMatch") == old["ETag"]:
+            put(Bucket=bucket, Key="index.html", Body=b"concurrent update")
+        return put(**kwargs)
+
+    with patch.object(client, "put_object", side_effect=concurrent_refresh) as writes:
+        publish_candidate(client, bucket, candidate)
 
     (index,) = candidate.glob("packages/*/*.json")
     key = index.relative_to(candidate).as_posix()
+    keys = [call.kwargs["Key"] for call in writes.call_args_list]
+    assert keys.count("index.html") == 2
+    assert keys.count(key) == 1
     data = json.loads(index.read_bytes())
     (record,) = data["versions"]
     assert json.loads(publish.read_object(client, bucket, key)[0]) == data
     for item in [record, *record.get("native-archives", {}).values()]:
         archive = item["archive"]
+        assert keys.count(archive) == 1
         assert publish.read_object(client, bucket, archive)[0] == (candidate / archive).read_bytes()
     assert data["name"].encode() in publish.read_object(client, bucket, "index.html")[0]
 

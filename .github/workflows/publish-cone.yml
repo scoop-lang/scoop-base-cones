@@ -118,12 +118,20 @@ jobs:
         env:
           GUI: ${{ contains(matrix.recipes, 'skia') || contains(matrix.recipes, 'gtk') || contains(matrix.recipes, 'tray') }}
         run: |
-          packages=(build-essential cmake ninja-build musl-tools)
+          packages=(build-essential cmake ninja-build musl-tools linux-libc-dev)
           if [[ "$GUI" == true ]]; then
             packages+=(pkg-config libgtk-4-dev libadwaita-1-dev libdbusmenu-glib-dev libegl-dev libgles-dev libfontconfig-dev libfreetype-dev)
           fi
           sudo apt-get update
           sudo apt-get install -y "${packages[@]}"
+      - if: endsWith(matrix.target, '-musl')
+        name: Make Linux UAPI headers available to musl-gcc
+        run: |
+          # OpenSSL needs linux/mman.h. Keep glibc headers off the musl search path.
+          uapi="$RUNNER_TEMP/linux-uapi"
+          mkdir -p "$uapi"
+          ln -s /usr/include/{linux,asm-generic} "/usr/include/$(gcc -print-multiarch)/asm" "$uapi/"
+          echo "C_INCLUDE_PATH=$uapi" >> "$GITHUB_ENV"
       - name: Build target inputs from the tagged vendor sources
         shell: bash
         env:
