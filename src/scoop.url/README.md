@@ -18,7 +18,7 @@ URI／IRI 解析与构建库，提供相对引用解析、组件编辑、百分�
 
 ```toml
 [dependencies]
-"scoop:scoop.url" = "0.1.0"
+"scoop:scoop.url" = "0.1.1"
 ```
 
 以下片段使用公开 API：

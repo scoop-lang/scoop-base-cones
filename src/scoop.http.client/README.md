@@ -20,8 +20,8 @@
 ```toml
 [dependencies]
 "scoop:scoop.asyncio" = "0.1.0"
-"scoop:scoop.url" = "0.1.0"
-"scoop:scoop.http.client" = "0.1.0"
+"scoop:scoop.url" = "0.1.1"
+"scoop:scoop.http.client" = "0.1.1"
 ```
 
 以下片段使用公开 API：

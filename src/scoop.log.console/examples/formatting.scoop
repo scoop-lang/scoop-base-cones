@@ -1,5 +1,5 @@
-//! dep: scoop:scoop.log:0.1.0
-//! dep: scoop:scoop.log.console:0.1.0
+//! dep: scoop:scoop.log:0.1.1
+//! dep: scoop:scoop.log.console:0.1.1
 
 import scoop.log.*
 import scoop.log.console.*

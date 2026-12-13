@@ -1,7 +1,7 @@
 //! dep: scoop:scoop.asyncio:0.1.0
-//! dep: scoop:scoop.http:0.1.0
-//! dep: scoop:scoop.http.asyncio:0.1.0
-//! dep: scoop:scoop.http.server:0.1.0
+//! dep: scoop:scoop.http:0.1.1
+//! dep: scoop:scoop.http.asyncio:0.1.1
+//! dep: scoop:scoop.http.server:0.1.1
 //! dep: scoop:scoop.platform:0.1.0
 
 import scoop.asyncio.*

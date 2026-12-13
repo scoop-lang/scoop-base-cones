@@ -19,7 +19,7 @@
 ```toml
 [dependencies]
 "scoop:scoop.platform" = "0.1.0"
-"scoop:scoop.terminal" = "0.1.0"
+"scoop:scoop.terminal" = "0.1.1"
 ```
 
 以下片段使用公开 API：

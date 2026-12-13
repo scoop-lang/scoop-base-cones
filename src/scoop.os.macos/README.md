@@ -17,7 +17,7 @@ macOS FSEvents 目录订阅库。`DirectoryWatch` 观察目录树的后续变化
 ```toml
 [dependencies]
 "scoop:scoop.platform" = "0.1.0"
-"scoop:scoop.os.macos" = "0.1.0"
+"scoop:scoop.os.macos" = "0.1.1"
 ```
 
 以下片段使用公开 API：

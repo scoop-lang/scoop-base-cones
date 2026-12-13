@@ -17,7 +17,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.text.backend" = "0.1.0"
+"scoop:scoop.text.backend" = "0.1.1"
 ```
 
 普通应用优先使用 [scoop.charset](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.charset/README.md) 的文本入口和 [scoop.idna](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.idna/README.md) 的域名入口。必要的跨 Cone 基础函数标为 DocHidden，不进入默认 API 导航或默认导入。
