@@ -1,4 +1,4 @@
-//! dep: scoop:scoop.terminal:0.1.0
+//! dep: scoop:scoop.terminal:0.1.1
 
 import scoop.terminal.event.*
 import scoop.terminal.protocol.*

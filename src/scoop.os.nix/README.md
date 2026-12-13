@@ -16,7 +16,7 @@ Unix 文件系统扩展库，为 `scoop.platform.fs.Path` 提供原生文件身�
 ```toml
 [dependencies]
 "scoop:scoop.platform" = "0.1.0"
-"scoop:scoop.os.nix" = "0.1.0"
+"scoop:scoop.os.nix" = "0.1.1"
 ```
 
 以下片段使用公开 API：

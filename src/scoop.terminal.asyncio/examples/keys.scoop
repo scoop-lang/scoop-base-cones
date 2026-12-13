@@ -1,6 +1,6 @@
 //! dep: scoop:scoop.asyncio:0.1.0
-//! dep: scoop:scoop.terminal:0.1.0
-//! dep: scoop:scoop.terminal.asyncio:0.1.0
+//! dep: scoop:scoop.terminal:0.1.1
+//! dep: scoop:scoop.terminal.asyncio:0.1.1
 
 import scoop.asyncio.*
 import scoop.terminal.Print

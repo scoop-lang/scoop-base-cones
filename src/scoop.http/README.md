@@ -21,7 +21,7 @@ HTTP/1 解码、HTTP/2 帧、HPACK 和流控使用普通 Scoop；增量暂存使
 
 ```toml
 [dependencies]
-"scoop:scoop.http" = "0.1.0"
+"scoop:scoop.http" = "0.1.1"
 ```
 
 以下片段使用公开 API：

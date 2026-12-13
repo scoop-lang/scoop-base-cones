@@ -1,6 +1,6 @@
 //! dep: scoop:scoop.asyncio:0.1.0
-//! dep: scoop:scoop.http.client:0.1.0
-//! dep: scoop:scoop.url:0.1.0
+//! dep: scoop:scoop.http.client:0.1.1
+//! dep: scoop:scoop.url:0.1.1
 
 import scoop.asyncio.*
 import scoop.http.client.*

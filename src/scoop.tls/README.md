@@ -18,7 +18,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.tls" = "0.1.0"
+"scoop:scoop.tls" = "0.1.1"
 ```
 
 以下片段使用公开 API：

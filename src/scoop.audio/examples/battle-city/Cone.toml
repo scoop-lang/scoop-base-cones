@@ -7,6 +7,6 @@ version = "0.1.0"
 kind = "executable"
 
 [dependencies]
-"scoop:scoop.audio" = "0.1.0"
+"scoop:scoop.audio" = "0.1.1"
 "scoop:scoop.platform" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
