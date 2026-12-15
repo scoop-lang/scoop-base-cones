@@ -1,0 +1,35 @@
+name: Latest Scoop
+
+on:
+  workflow_call:
+    outputs:
+      version:
+        description: Scoop release selected for this run
+        value: ${{ jobs.resolve.outputs.version }}
+
+permissions: {}
+
+jobs:
+  resolve:
+    runs-on: ubuntu-26.04
+    outputs:
+      version: ${{ steps.latest.outputs.version }}
+    steps:
+      - name: Read the official Scoop release index
+        id: latest
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 https://release.scoop-lang.org/latest.toml -o latest.toml
+          python3 - <<'PY' | tee -a "$GITHUB_OUTPUT"
+          import re
+          import tomllib
+
+          with open("latest.toml", "rb") as source:
+              latest = tomllib.load(source)
+          version = latest["release"]
+          if latest["schema"] != 1 or not re.fullmatch(
+              r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?", version
+          ):
+              raise SystemExit("Invalid Scoop release index")
+          print(f"version={version}")
+          PY

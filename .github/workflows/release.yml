@@ -43,16 +43,17 @@ jobs:
 
   ci:
     needs: main-ci
-    if: needs.main-ci.outputs.passed != 'true'
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.main-ci.result == 'success') }}
     uses: ./.github/workflows/ci.yml
+    with:
+      skip-tests: ${{ github.event_name == 'workflow_dispatch' || needs.main-ci.outputs.passed == 'true' }}
 
   release:
-    needs: [main-ci, ci]
-    if: >-
-      ${{ !cancelled() && (github.event_name == 'workflow_dispatch' ||
-          needs.main-ci.outputs.passed == 'true' || needs.ci.result == 'success') }}
+    needs: ci
+    if: ${{ !cancelled() && needs.ci.result == 'success' }}
     uses: ./.github/workflows/publish-cone.yml
     with:
+      scoop-version: ${{ needs.ci.outputs.scoop-version }}
       tag: ${{ inputs.tag || github.ref_name }}
       collection: base
       publish: ${{ github.event_name == 'push' }}

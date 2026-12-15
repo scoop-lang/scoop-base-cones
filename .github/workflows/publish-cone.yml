@@ -3,6 +3,10 @@ name: Package and publish one Cone
 on:
   workflow_call:
     inputs:
+      scoop-version:
+        description: Official Scoop release selected by CI
+        type: string
+        required: true
       tag:
         type: string
         required: true
@@ -26,9 +30,7 @@ permissions:
   contents: read
 
 env:
-  SCOOP_VERSION: 0.1.0-alpha.2
-  # Use the same writer in the dry run and the upload, independently of the installed PM.
-  REGISTRY_WRITER_REF: b97e8470dc1cbacc3dcacfc5d404946f847f180d
+  SCOOP_VERSION: ${{ inputs.scoop-version }}
 
 jobs:
   plan:
@@ -196,7 +198,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: scoop-lang/scoop
-          ref: ${{ env.REGISTRY_WRITER_REF }}
+          ref: v${{ env.SCOOP_VERSION }}
           path: compiler
           sparse-checkout: tooling/registry
           persist-credentials: false
@@ -235,7 +237,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: scoop-lang/scoop
-          ref: ${{ env.REGISTRY_WRITER_REF }}
+          ref: v${{ env.SCOOP_VERSION }}
           path: compiler
           sparse-checkout: tooling/registry
           persist-credentials: false
