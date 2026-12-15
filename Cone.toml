@@ -28,8 +28,10 @@ members = [
     "src/scoop.os.macos",
     "src/scoop.os.nix",
     "src/scoop.os.windows",
+    "src/scoop.platform",
     "src/scoop.readline",
     "src/scoop.regex",
+    "src/scoop.std",
     "src/scoop.terminal",
     "src/scoop.terminal.asyncio",
     "src/scoop.terminal.emulator",
@@ -44,6 +46,8 @@ members = [
 default = "https://registry.scoop-lang.org/"
 
 [overrides]
+"scoop:scoop.std" = { path = "src/scoop.std" }
+"scoop:scoop.platform" = { path = "src/scoop.platform" }
 "scoop:scoop.concurrent" = { path = "src/scoop.concurrent" }
 "scoop:scoop.asyncio" = { path = "src/scoop.asyncio" }
 "scoop:scoop.db" = { path = "src/scoop.db" }

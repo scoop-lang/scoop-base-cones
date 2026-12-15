@@ -164,13 +164,22 @@ def stage(project, data, native):
         manifest["cone"]["supported-targets"] = data["targets"]
     if data["helper"]:
         prepare_helper(root, project, manifest)
+    workspace = read_manifest(project)
+    # The release runner may still ship a PM that classifies these as SDK libraries.
+    for section in ("dependencies", "test-dependencies"):
+        dependencies = manifest.get(section, {})
+        for key in ("scoop:scoop.std", "scoop:scoop.platform"):
+            if isinstance(version := dependencies.get(key), str):
+                dependencies[key] = {
+                    "version": version,
+                    "registry": workspace["registry"]["default"],
+                }
     facts = data["facts"]
     native_assets(manifest, root, sorted(facts), facts, native, project / "vendor", {})
     if not (root / "LICENSE").is_file():
         for license in ("LICENSE-MIT", "LICENSE-APACHE"):
             filecopy(project / license, root / license)
     (root / "Cone.toml").write_text(tomli_w.dumps(manifest), encoding="utf-8")
-    workspace = read_manifest(project)
     workspace["workspace"]["members"] = [data["path"]]
     (project / "Cone.toml").write_text(tomli_w.dumps(workspace), encoding="utf-8")
 
