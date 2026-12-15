@@ -66,7 +66,7 @@ def publish_candidate(client, bucket, candidate):
         raise ValueError(f"{key} already contains different content for {record['version']}")
     else:
         print(f"{key} already contains the same version and archives")
-    # All packages share index.html. Rebuild from fresh indexes after a concurrent write.
+    # Only refresh the shared catalog or static page after a concurrent write.
     for attempt in range(3):
         try:
             with tempfile.TemporaryDirectory() as tmp:
@@ -80,7 +80,7 @@ def publish_candidate(client, bucket, candidate):
                 or cause.response["ResponseMetadata"]["HTTPStatusCode"] not in (409, 412)
             ):
                 raise
-            print("Registry homepage changed during publication. Refreshing from current indexes.")
+            print("Registry listing changed during publication. Refreshing from current indexes.")
     print(f"Published {key} version {record['version']}")
 
 
