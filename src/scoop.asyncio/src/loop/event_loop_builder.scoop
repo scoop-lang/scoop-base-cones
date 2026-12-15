@@ -2,10 +2,11 @@ package scoop.asyncio
 
 import scoop.concurrent.BlockingPoolBuilder
 import scoop.concurrent.BlockingTaskPool
+import scoop.platform.concurrent.ThreadAttributes
 
 /** Configures the managed blocking workers used by a single event-loop lifetime. */
 public class EventLoopBuilder public constructor() {
-    private var pool = LoopBlockingConfig.Owned(4)
+    private var pool = LoopBlockingConfig.Owned(4, BlockingPoolBuilder().snapshotThreadAttributes())
 
     /**
      * Selects an owned pool; its threads are created only when run or attach is accepted.
@@ -15,7 +16,7 @@ public class EventLoopBuilder public constructor() {
     public fun blocking(configure: BlockingPoolBuilder.() -> Unit) {
         val builder = BlockingPoolBuilder()
         configure(builder)
-        pool = LoopBlockingConfig.Owned(builder.threads)
+        pool = LoopBlockingConfig.Owned(builder.threads, builder.snapshotThreadAttributes())
     }
 
     /** Borrows a pool whose owner keeps it open until the loop has completely closed. */
@@ -25,7 +26,7 @@ public class EventLoopBuilder public constructor() {
 
     internal fun snapshot(): LoopBlockingConfig {
         when (pool) {
-            case Owned(val threads) ->
+            case Owned(val threads, _) ->
                 if (threads <= 0)
                     throw IllegalArgumentException(Some("blocking thread count must be positive"))
             case Shared(_) -> {}
@@ -35,7 +36,7 @@ public class EventLoopBuilder public constructor() {
 }
 
 internal enum LoopBlockingConfig {
-    Owned(Int), Shared(BlockingTaskPool)
+    Owned(Int, (Int) -> ThreadAttributes), Shared(BlockingTaskPool)
 }
 
 /**

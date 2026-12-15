@@ -19,7 +19,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.asyncio" = "0.1.1"
+"scoop:scoop.asyncio" = "0.1.2"
 ```
 
 以下片段使用公开 API：
@@ -37,6 +37,29 @@ fun main() {
         }
 }
 ```
+
+## 配置工作线程
+
+使用 `ThreadAttributes` 时，显式依赖 `"scoop:scoop.platform" = "0.1.1"`。协程 worker 和阻塞池分别配置。
+
+```scoop
+import scoop.asyncio.asyncRuntime
+import scoop.platform.concurrent.ThreadAttributes
+
+fun main() {
+    val runtime = asyncRuntime {
+        workers = 2
+        threadAttributesByIndex { index -> ThreadAttributes(name = f"net-${index}") }
+        blocking {
+            threads = 1
+            threadAttributes = ThreadAttributes(name = "disk")
+        }
+    }
+    runtime.run { println("ready") }
+}
+```
+
+工厂保存属性和序号函数的快照，接受 `run` 后才创建线程。`eventLoop` 同样支持 `blocking { … }`，并保留调用 `run` 或 `attach` 的宿主线程设置。借用外部池时在创建该池时设置属性。初始化失败从启动入口抛出，用户根任务不会执行。
 
 ## 使用约定
 

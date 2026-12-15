@@ -3,6 +3,7 @@ package scoop.concurrent
 import scoop.platform.concurrent.ConditionVariable
 import scoop.platform.concurrent.Mutex
 import scoop.platform.concurrent.Thread
+import scoop.platform.concurrent.ThreadAttributes
 import scoop.platform.concurrent.currentThreadId
 
 internal class CoroutineWorkers private constructor(
@@ -32,11 +33,15 @@ internal class CoroutineWorkers private constructor(
     private var joined = false
 
     internal companion object {
-        internal fun create(count: Int, drivers: Array<CoroutineWorkerDriver>?): CoroutineWorkers {
+        internal fun create(
+            count: Int,
+            drivers: Array<CoroutineWorkerDriver>?,
+            attributes: (Int) -> ThreadAttributes
+        ): CoroutineWorkers {
             if (count <= 0)
                 throw IllegalArgumentException(Some("worker count must be positive"))
             val workers = CoroutineWorkers(count, drivers)
-            workers.start()
+            workers.start(attributes)
             return workers
         }
     }
@@ -233,12 +238,12 @@ internal class CoroutineWorkers private constructor(
         }
     }
 
-    private fun start() {
+    private fun start(attributes: (Int) -> ThreadAttributes) {
         try {
             for (record in records) {
                 lock.withLock { live += 1 }
                 try {
-                    val thread = Thread.start { run(record) }
+                    val thread = Thread.start(attributes(record.index)) { run(record) }
                     lock.withLock { record.thread = Some(thread) }
                 } catch (error: Throwable) {
                     lock.withLock { live -= 1 }

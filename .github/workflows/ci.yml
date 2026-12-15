@@ -40,10 +40,45 @@ jobs:
         with:
           python-version: '3.13'
       - uses: ./.github/actions/install-scoop
+        with:
+          version: '0.1.0-alpha.3'
       - if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: amd64
+      # Use the matching platform sources until the released SDK includes 0.1.1.
+      - uses: actions/checkout@v7
+        with:
+          repository: scoop-lang/scoop
+          ref: b41a2a7e564a87658aa8087568731e1f7264274e
+          path: platform-sdk
+          sparse-checkout: |
+            scripts
+            runtime/include
+            sysroot/src/scoop.platform
+          persist-credentials: false
+      - name: Build scoop.platform 0.1.1 for the runner
+        working-directory: platform-sdk
+        run: |
+          python - <<'PYTHON'
+          import os
+          import shutil
+          import subprocess
+          from pathlib import Path
+          from scripts.library_sources import public_headers
+
+          info = subprocess.check_output(["scoop-install", "show"], text=True)
+          root = Path(next(line.removeprefix("Root: ") for line in info.splitlines() if line.startswith("Root: ")))
+          for source, path in public_headers(Path("runtime"), Path("sysroot")):
+              header = root / "include" / path
+              header.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(source, header)
+          target = os.environ["TARGET"]
+          subprocess.run([
+              os.environ["DRIVER"], "build", "sysroot/src/scoop.platform", "--release",
+              "--target", target, "-o", root / "lib" / target / "scoop.platform.slib",
+          ], check=True)
+          PYTHON
       - name: Check the workspace sources for this target
         run: python scripts/check_workspace.py "$TARGET" --driver "$DRIVER"
       - name: Run release-mode Cone tests

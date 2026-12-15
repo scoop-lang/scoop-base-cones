@@ -1,0 +1,122 @@
+package scoop.concurrent.tests
+
+import scoop.concurrent.*
+import scoop.platform.concurrent.*
+import scoop.test.*
+
+private class StartupDriver : CoroutineWorkerDriver {
+    val started = AtomicBoolean(false)
+    val entered = AtomicBoolean(false)
+    val closed = AtomicBoolean(false)
+    private val events = ResumeDriver()
+
+    public override fun enter() {
+        entered.store(started.load())
+    }
+    public override fun poll() {
+        events.poll()
+    }
+    public override fun park() {
+        events.park()
+    }
+    public override fun wake() {
+        events.wake()
+    }
+    public override fun close() {
+        closed.store(true)
+    }
+}
+
+@Test
+private class WorkerAttributesTest {
+    @Test
+    fun `independent fixed and indexed selections are applied once before work`() {
+        val creator = currentThreadId()
+        val poolStarts = AtomicInt(0)
+        val fixed = threadAttributes {
+            name = "blocking"
+            onStart { poolStarts.fetchAdd(1) }
+        }
+        val calls = AtomicInt(0)
+        val workersReady = AtomicInt(0)
+        multiThreadExecutor {
+            workers = 3
+            threadAttributes = fixed
+            threadAttributesByIndex { index ->
+                assertEquals(creator, currentThreadId())
+                assertEquals(calls.fetchAdd(1), index)
+                ThreadAttributes(
+                    name = f"worker-${index}",
+                    onStart = Some(
+                        {
+                            assertFalse(creator == currentThreadId())
+                            workersReady.fetchAdd(1)
+                            Unit
+                        }
+                    )
+                )
+            }
+            blocking {
+                threads = 2
+                threadAttributesByIndex { _ -> throw Throwable() }
+                threadAttributes = fixed
+            }
+        }
+            .use { executor ->
+                assertEquals(3, calls.load())
+                assertEquals(3, workersReady.load())
+                assertEquals(2, poolStarts.load())
+                assertEquals(42, dispatch(executor) { blocking { 42 } }.await())
+            }
+    }
+
+    @Test
+    fun `pool provider failures stop earlier threads and skip later indices`() {
+        val calls = AtomicInt(0)
+        val starts = AtomicInt(0)
+        val settings = threadAttributes { onStart { starts.fetchAdd(1) } }
+        val failure = Throwable()
+        assertSame(
+            failure,
+            assertFailsWith<Throwable> {
+                BlockingTaskPool(3) { index ->
+                    assertEquals(calls.fetchAdd(1), index)
+                    if (index == 1) throw failure
+                    settings
+                }
+            }
+        )
+        assertEquals(2, calls.load())
+        assertEquals(1, starts.load())
+        BlockingTaskPool(2, settings).use { assertEquals(3, starts.load()) }
+    }
+
+    @Test
+    fun `failed coroutine startup joins earlier drivers and leaves the borrowed pool open`() {
+        val first = StartupDriver()
+        val second = StartupDriver()
+        val success = threadAttributes { onStart { first.started.store(true) } }
+        val failure = Throwable()
+        val broken = threadAttributes { onStart { throw failure } }
+        BlockingTaskPool(1)
+            .use { pool ->
+                assertSame(
+                    failure,
+                    assertFailsWith<Throwable> {
+                        multiThreadExecutor {
+                            workers = 2
+                            drivers([first, second])
+                            threadAttributesByIndex { index -> if (index == 0) success else broken }
+                            blocking(pool)
+                        }
+                    }
+                )
+                assertTrue(first.entered.load())
+                assertTrue(first.closed.load())
+                assertFalse(second.closed.load())
+                val result = ThreadResult<Int>()
+                pool.submit(FunctionBlockingWork { result.resume(42) })
+                assertEquals(42, result.await())
+            }
+    }
+}

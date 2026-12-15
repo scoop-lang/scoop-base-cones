@@ -7,10 +7,9 @@ import scoop.platform.concurrent.currentThreadId
 
 /** Runs coroutine work on fixed managed workers and blocking work on a separate pool. */
 public class MultiThreadExecutor internal constructor(
-    workerCount: Int,
+    configuration: ExecutorConfig,
     private val blockingPool: BlockingTaskPool,
-    private val ownsBlockingPool: Boolean,
-    drivers: Array<CoroutineWorkerDriver>?
+    private val ownsBlockingPool: Boolean
 ) : CoroutineExecutor, Closeable {
     private val lock = Mutex()
     private val changed = ConditionVariable(lock)
@@ -21,7 +20,8 @@ public class MultiThreadExecutor internal constructor(
     private var tasks = 0L
     private var blockingWork = 0L
     private var workersStopping = false
-    private val workers = CoroutineWorkers.create(workerCount, drivers)
+    private val workers = CoroutineWorkers
+        .create(configuration.workers, configuration.drivers, configuration.attributes)
 
     init {
         workers.onTermination { checkTermination() }

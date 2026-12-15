@@ -4,6 +4,7 @@ import scoop.collections.ArrayDeque
 import scoop.platform.concurrent.ConditionVariable
 import scoop.platform.concurrent.Mutex
 import scoop.platform.concurrent.Thread
+import scoop.platform.concurrent.ThreadAttributes
 import scoop.platform.concurrent.ThreadId
 import scoop.platform.concurrent.currentThreadId
 
@@ -22,16 +23,16 @@ internal class WorkerGroup private constructor() {
     private var live = 0
 
     internal companion object {
-        internal fun create(threads: Int): WorkerGroup {
+        internal fun create(threads: Int, attributes: (Int) -> ThreadAttributes): WorkerGroup {
             if (threads <= 0)
                 throw IllegalArgumentException(Some("worker count must be positive"))
             val group = WorkerGroup()
-            group.start(threads)
+            group.start(threads, attributes)
             return group
         }
     }
 
-    private fun start(threads: Int) {
+    private fun start(threads: Int, attributes: (Int) -> ThreadAttributes) {
         var index = 0
         try {
             while (index < threads) {
@@ -41,7 +42,7 @@ internal class WorkerGroup private constructor() {
                     live += 1
                 }
                 try {
-                    val thread = Thread.start { run(record) }
+                    val thread = Thread.start(attributes(index)) { run(record) }
                     lock.withLock { record.thread = Some(thread) }
                 } catch (error: Throwable) {
                     lock.withLock { live -= 1 }

@@ -1,6 +1,7 @@
 package scoop.asyncio
 
 import scoop.platform.time.MonotonicTimeSource
+import scoop.platform.concurrent.ThreadAttributes
 import scoop.test.*
 import scoop.time.Duration
 
@@ -55,7 +56,7 @@ private class SharedTimerTests {
     fun `many logical cancellations retire only the shared native wakeup`() {
         val loop = eventLoop()
         val owner = loop.state
-        val native = owner.open(loop, LoopBlockingConfig.Owned(1))
+        val native = owner.open(loop, LoopBlockingConfig.Owned(1, { _ -> ThreadAttributes() }))
         val timers = LoopTimers(owner)
         val registrations = ArrayList<LoopTimer>()
         try {

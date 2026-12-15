@@ -6,6 +6,8 @@
 
 从仓库根运行以下命令。选择与源码配套的已准备 Scoop sysroot，内含系统库、公共 C 头及本目标的原生开发输入。
 
+`scoop.concurrent` 和 `scoop.asyncio` 0.1.2 需要 `scoop.platform` 0.1.1（Scoop 0.1.0-alpha.4）。工作区通过根清单的 overrides 使用本地两个库，发布时先发布 concurrent，再发布 asyncio。
+
 ```sh
 scoop pm members
 scoop test src/scoop.json --release

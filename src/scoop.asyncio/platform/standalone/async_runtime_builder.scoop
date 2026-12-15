@@ -1,13 +1,16 @@
 package scoop.asyncio
 
 import scoop.concurrent.BlockingPoolBuilder
+import scoop.concurrent.WorkerThreadBuilder
+import scoop.platform.concurrent.ThreadAttributes
 import scoop.platform.system.logicalProcessorCount
 
 /** Configures one I/O runtime without starting any threads. */
-public class AsyncRuntimeBuilder public constructor() {
+public class AsyncRuntimeBuilder public constructor() : WorkerThreadBuilder() {
     /** Number of coroutine workers; initially the logical processor count. */
     public var workers: Int = defaultRuntimeWorkers()
     private var blockingThreads: Int = 4
+    private var blockingAttributes = BlockingPoolBuilder().snapshotThreadAttributes()
 
     /**
      * Replaces the configuration of the pool shared by coroutine and I/O work.
@@ -18,16 +21,27 @@ public class AsyncRuntimeBuilder public constructor() {
         val builder = BlockingPoolBuilder()
         configure(builder)
         blockingThreads = builder.threads
+        blockingAttributes = builder.snapshotThreadAttributes()
     }
 
     internal fun snapshot(): AsyncRuntimeConfig {
         if (workers <= 0 || blockingThreads <= 0)
             throw IllegalArgumentException(Some("runtime worker counts must be positive"))
-        return AsyncRuntimeConfig(workers, blockingThreads)
+        return AsyncRuntimeConfig(
+            workers,
+            snapshotThreadAttributes(),
+            blockingThreads,
+            blockingAttributes
+        )
     }
 }
 
-internal struct AsyncRuntimeConfig(val workers: Int, val blockingThreads: Int)
+internal struct AsyncRuntimeConfig(
+    val workers: Int,
+    val attributes: (Int) -> ThreadAttributes,
+    val blockingThreads: Int,
+    val blockingAttributes: (Int) -> ThreadAttributes
+)
 
 private fun defaultRuntimeWorkers(): Int {
     val count = logicalProcessorCount
