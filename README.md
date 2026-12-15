@@ -1,12 +1,14 @@
 # scoop-base-cones
 
-本仓库维护 36 个 Scoop Cone。每个库的源码、原生胶水、测试和示例位于同一 `src/scoop.*` 目录。根 `Cone.toml` 列出工作区成员。
+本仓库维护 38 个 Scoop Cone。每个库的源码、原生胶水、测试和示例位于同一 `src/scoop.*` 目录。根 `Cone.toml` 列出工作区成员。
 
 ## 开发
 
 从仓库根运行以下命令。选择与源码配套的已准备 Scoop sysroot，内含系统库、公共 C 头及本目标的原生开发输入。
 
-`scoop.concurrent` 和 `scoop.asyncio` 0.1.2 需要 `scoop.platform` 0.1.1（Scoop 0.1.0-alpha.4）。工作区通过根清单的 overrides 使用本地两个库，发布时先发布 concurrent，再发布 asyncio。
+[scoop.std](src/scoop.std/README.md) 和 [scoop.platform](src/scoop.platform/README.md) 由 registry 分发。单文件只隐式依赖 `scoop.core`，使用集合或文件 API 时分别在文件头写 `//! dep: scoop:scoop.std:0.1.0` 或 `//! dep: scoop:scoop.platform:0.1.1`。
+
+工作区通过根清单的 overrides 使用本地库。首次发布时依次发布 `scoop.std`、`scoop.platform`、`scoop.concurrent`、`scoop.asyncio`。前两个库仅需工具链提供 `scoop.core` 和测试用的 `scoop.test`。
 
 ```sh
 scoop pm members
@@ -22,11 +24,11 @@ scoop pm package -p scoop:scoop.json --list
 
 文本、公共后缀与 HTTP Huffman 表的生成器位于 `scripts/`。HTTP/2 的互操作测试对端和 HPACK 表生成使用 nghttp2。URL 点段处理参考 uriparser 的 BSD 实现。两个上游库都不参与应用链接，HTTP 与 URL 的源码包分别携带采用的 MIT 和 BSD 许可。
 
-跨目标原生库和兼容当前发行布局的构建入口见 [Scoop 构建说明](https://github.com/scoop-lang/scoop/blob/codex/release-components-registry/scripts/README.md)。
+跨目标原生库和兼容当前发行布局的构建入口见 [Scoop 构建说明](https://github.com/scoop-lang/scoop/blob/main/scripts/README.md)。
 
 ## CI 与 registry 发布
 
-PR 和 `main` 的 CI 在 Linux x86-64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行 JSON、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
+PR 和 `main` 的 CI 在 Linux x86-64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行标准库、平台库、JSON、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
 
 每个 Cone 独立发版。先修改并合入对应 `Cone.toml` 的版本，再推送格式为 `<group>/<name>/v<version>` 的标签。下面以 `scoop.json 0.1.2` 为例。
 
