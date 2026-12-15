@@ -1,0 +1,87 @@
+package scoop.asyncio
+
+import scoop.concurrent.BlockingPoolBuilder
+import scoop.platform.concurrent.*
+import scoop.test.*
+
+private class SavedWorkerBuilders {
+    var runtime: AsyncRuntimeBuilder? = None
+    var blocking: BlockingPoolBuilder? = None
+}
+
+@Test
+private class IoThreadAttributesTest {
+    @Test
+    fun `runtime snapshots both groups without calling providers until run`() {
+        val saved = SavedWorkerBuilders()
+        val calls = AtomicInt(0)
+        val workers = AtomicInt(0)
+        val io = AtomicInt(0)
+        val workerSettings = threadAttributes { onStart { workers.fetchAdd(1) } }
+        val ioSettings = threadAttributes { onStart { io.fetchAdd(1) } }
+        val runtime = asyncRuntime {
+            saved.runtime = Some(this)
+            this.workers = 2
+            threadAttributesByIndex { index ->
+                assertEquals(calls.fetchAdd(1), index)
+                workerSettings
+            }
+            blocking {
+                saved.blocking = Some(this)
+                threads = 1
+                threadAttributes = ioSettings
+            }
+        }
+        saved.runtime!!.threadAttributes = ThreadAttributes()
+        saved.blocking!!.threadAttributesByIndex { _ -> throw Throwable() }
+        assertEquals(0, calls.load())
+        assertEquals(0, io.load())
+        assertEquals(42, runtime.run { blocking { 42 } })
+        assertEquals(2, calls.load())
+        assertEquals(2, workers.load())
+        assertEquals(1, io.load())
+    }
+
+    @Test
+    fun `loop initializes only owned blocking threads and keeps the owner unchanged`() {
+        val caller = currentThreadId()
+        val calls = AtomicInt(0)
+        val ready = AtomicInt(0)
+        val attributes = threadAttributes {
+            onStart {
+                assertFalse(caller == currentThreadId())
+                ready.fetchAdd(1)
+            }
+        }
+        val loop = eventLoop {
+            blocking {
+                threads = 2
+                threadAttributesByIndex { index ->
+                    assertEquals(calls.fetchAdd(1), index)
+                    attributes
+                }
+            }
+        }
+        assertEquals(0, calls.load())
+        loop
+            .run {
+                assertEquals(caller, currentThreadId())
+                assertEquals(2, ready.load())
+            }
+    }
+
+    @Test
+    fun `partial runtime startup closes reactors and skips the root on failure`() {
+        val entered = AtomicBoolean(false)
+        val failure = Throwable()
+        val broken = threadAttributes { onStart { throw failure } }
+        val runtime = asyncRuntime {
+            workers = 2
+            threadAttributesByIndex { index -> if (index == 0) ThreadAttributes() else broken }
+            blocking { threads = 1 }
+        }
+        assertSame(failure, assertFailsWith<Throwable> { runtime.run { entered.store(true) } })
+        assertFalse(entered.load())
+        assertFailsWith<IllegalStateException> { runtime.run {} }
+    }
+}

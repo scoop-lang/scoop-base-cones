@@ -18,7 +18,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.concurrent" = "0.1.1"
+"scoop:scoop.concurrent" = "0.1.2"
 ```
 
 以下片段使用公开 API：
@@ -32,6 +32,30 @@ suspend fun reportReady(channel: Channel<String>) {
 
 suspend fun waitForReady(channel: Channel<String>): String = channel.receive()
 ```
+
+## 工作线程属性
+
+直接使用线程属性时，还需依赖 `"scoop:scoop.platform" = "0.1.1"`。下例给两条协程线程分别命名，阻塞线程使用独立的栈大小。
+
+```scoop
+import scoop.concurrent.multiThreadExecutor
+import scoop.platform.concurrent.ThreadAttributes
+
+fun main() {
+    multiThreadExecutor {
+        workers = 2
+        threadAttributesByIndex { index -> ThreadAttributes(name = f"cpu-${index}") }
+        blocking {
+            threads = 1
+            threadAttributes = ThreadAttributes(name = "files", stackSize = 2097152L)
+        }
+    }.use { executor -> println(executor.isShutdown) }
+}
+```
+
+固定属性和按序号配置可以互相替换，以最后一次选择为准。各组序号独立，从 0 开始。创建者在线程启动前求值一次，`onStart` 在该工作线程上运行。初始化失败会停止并回收先前启动的线程。属性约束原生线程，协程仍可在不同 worker 上恢复。
+
+独立池可以写成 `BlockingTaskPool(2, settings)` 或 `BlockingTaskPool(2) { index -> ThreadAttributes(name = f"io-${index}") }`。用 `blocking(pool)` 借用时，属性和关闭责任都留给原所有者。
 
 ## 使用约定
 

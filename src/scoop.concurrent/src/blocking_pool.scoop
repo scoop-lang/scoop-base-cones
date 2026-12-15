@@ -1,8 +1,19 @@
 package scoop.concurrent
 
+import scoop.platform.concurrent.ThreadAttributes
+
 /** A fixed managed thread pool for ordinary blocking work, including GC-managed closures. */
-public class BlockingTaskPool public constructor(threads: Int) : Closeable {
-    private val workers = WorkerGroup.create(threads)
+public class BlockingTaskPool public constructor(
+    threads: Int,
+    threadAttributes: (Int) -> ThreadAttributes
+) : Closeable {
+    /** Starts a pool with the same settings on every worker. */
+    public constructor(
+        threads: Int,
+        threadAttributes: ThreadAttributes = ThreadAttributes()
+    ) : this(threads, { _ -> threadAttributes }) {}
+
+    private val workers = WorkerGroup.create(threads, threadAttributes)
 
     /** Whether this pool has stopped accepting work. */
     public val isShutdown: Boolean get() = workers.isShutdown

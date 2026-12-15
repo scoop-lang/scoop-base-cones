@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.asyncio"
-version = "0.1.1"
+version = "0.1.2"
 kind = "library"
 supported-targets = [
     "aarch64-apple-darwin",
@@ -207,8 +207,8 @@ when = { os = ["darwin", "linux", "windows", "hmos"] }
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
-"scoop:scoop.platform" = "0.1.0"
-"scoop:scoop.concurrent" = "0.1.1"
+"scoop:scoop.platform" = "0.1.1"
+"scoop:scoop.concurrent" = "0.1.2"
 
 [test-dependencies]
 "scoop:scoop.os.nix" = { version = "0.1.0", when = { os = ["darwin", "linux"] } }

@@ -1,6 +1,7 @@
 package scoop.asyncio
 
 import scoop.platform.system.OsString
+import scoop.platform.concurrent.ThreadAttributes
 import scoop.test.*
 
 @Test
@@ -9,7 +10,7 @@ private class OperationCompletionTest {
     fun `callback results survive collection before ready delivery`() {
         val loop = eventLoop()
         val owner = loop.state
-        val native = owner.open(loop, LoopBlockingConfig.Owned(1))
+        val native = owner.open(loop, LoopBlockingConfig.Owned(1, { _ -> ThreadAttributes() }))
         val delivered = AtomicLong(0L)
         val operation =
             CallbackOperation(

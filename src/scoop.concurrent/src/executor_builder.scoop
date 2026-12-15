@@ -1,18 +1,20 @@
 package scoop.concurrent
 
+import scoop.platform.concurrent.ThreadAttributes
 import scoop.platform.system.logicalProcessorCount
 
 /** Configuration shared by executor and I/O runtime builders. */
-public class BlockingPoolBuilder public constructor() {
+public class BlockingPoolBuilder public constructor() : WorkerThreadBuilder() {
     /** Number of managed blocking workers; must be positive. */
     public var threads: Int = 4
 }
 
 /** Configures a fixed coroutine executor and its owned or borrowed blocking pool. */
-public class ExecutorBuilder public constructor() {
+public class ExecutorBuilder public constructor() : WorkerThreadBuilder() {
     /** Coroutine worker count, initially the platform's logical processor count. */
     public var workers: Int = defaultWorkerCount()
-    private var pool: BlockingPoolConfig = BlockingPoolConfig.Owned(4)
+    private var pool: BlockingPoolConfig = BlockingPoolConfig
+        .Owned(4, BlockingPoolBuilder().snapshotThreadAttributes())
     private var eventDrivers: Array<CoroutineWorkerDriver>? = None
 
     /** Attaches one prepared event driver per worker; the configuration copies the array. */
@@ -28,7 +30,7 @@ public class ExecutorBuilder public constructor() {
     public fun blocking(configure: BlockingPoolBuilder.() -> Unit) {
         val builder = BlockingPoolBuilder()
         configure(builder)
-        pool = BlockingPoolConfig.Owned(builder.threads)
+        pool = BlockingPoolConfig.Owned(builder.threads, builder.snapshotThreadAttributes())
     }
 
     /** Borrows a pool whose owner must keep it open until this executor has joined. */
@@ -39,7 +41,7 @@ public class ExecutorBuilder public constructor() {
     internal fun snapshot(): ExecutorConfig {
         if (workers <= 0) throw IllegalArgumentException(Some("worker count must be positive"))
         when (pool) {
-            case Owned(val threads) ->
+            case Owned(val threads, _) ->
                 if (threads <= 0)
                     throw IllegalArgumentException(Some("blocking thread count must be positive"))
             case Borrowed(_) -> {}
@@ -55,16 +57,17 @@ public class ExecutorBuilder public constructor() {
 
             case None -> None
         }
-        return ExecutorConfig(workers, pool, drivers)
+        return ExecutorConfig(workers, snapshotThreadAttributes(), pool, drivers)
     }
 }
 
 internal enum BlockingPoolConfig {
-    Owned(Int), Borrowed(BlockingTaskPool)
+    Owned(Int, (Int) -> ThreadAttributes), Borrowed(BlockingTaskPool)
 }
 
 internal struct ExecutorConfig(
     val workers: Int,
+    val attributes: (Int) -> ThreadAttributes,
     val pool: BlockingPoolConfig,
     val drivers: Array<CoroutineWorkerDriver>?
 )
@@ -84,13 +87,13 @@ public fun multiThreadExecutor(configure: ExecutorBuilder.() -> Unit = {}): Mult
     when (configuration.pool) {
         case Borrowed(val pool) -> {
             pool.ensureOpen()
-            return MultiThreadExecutor(configuration.workers, pool, false, configuration.drivers)
+            return MultiThreadExecutor(configuration, pool, false)
         }
 
-        case Owned(val threads) -> {
-            val pool = BlockingTaskPool(threads)
+        case Owned(val threads, val attributes) -> {
+            val pool = BlockingTaskPool(threads, attributes)
             try {
-                return MultiThreadExecutor(configuration.workers, pool, true, configuration.drivers)
+                return MultiThreadExecutor(configuration, pool, true)
             } catch (error: Throwable) {
                 pool.close();
                 throw error

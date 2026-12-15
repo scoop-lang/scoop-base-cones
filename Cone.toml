@@ -44,5 +44,7 @@ members = [
 default = "https://registry.scoop-lang.org/"
 
 [overrides]
+"scoop:scoop.concurrent" = { path = "src/scoop.concurrent" }
+"scoop:scoop.asyncio" = { path = "src/scoop.asyncio" }
 "scoop:scoop.db" = { path = "src/scoop.db" }
 "scoop:scoop.db.sql" = { path = "src/scoop.db.sql" }

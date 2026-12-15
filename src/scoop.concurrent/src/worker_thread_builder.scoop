@@ -1,0 +1,28 @@
+package scoop.concurrent
+
+import scoop.platform.concurrent.ThreadAttributes
+
+/** Configures native threads for one group of workers. The most recent selection wins. */
+public abstract class WorkerThreadBuilder public constructor() {
+    private var common = ThreadAttributes()
+    private var indexed: ((Int) -> ThreadAttributes)? = None
+
+    /** The fixed settings. Assigning these replaces the indexed provider. */
+    public var threadAttributes: ThreadAttributes
+        get() = common
+        set(value) {
+            common = value
+            indexed = None
+        }
+
+    /** Calls provider once per start on the creator, using a zero-based index within this group. */
+    public fun threadAttributesByIndex(provider: (Int) -> ThreadAttributes) {
+        indexed = Some(provider)
+    }
+
+    /** Captures the current selection without starting threads or invoking the provider. */
+    public fun snapshotThreadAttributes(): (Int) -> ThreadAttributes {
+        val attributes = common
+        return indexed ?: { _: Int -> attributes }
+    }
+}

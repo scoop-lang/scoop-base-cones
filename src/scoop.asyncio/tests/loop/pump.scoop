@@ -1,5 +1,6 @@
 package scoop.asyncio
 
+import scoop.platform.concurrent.ThreadAttributes
 import scoop.test.*
 import scoop.platform.concurrent.Thread
 
@@ -9,7 +10,7 @@ private class LoopPumpTest {
     fun `concurrent publishers wake an idle owner and retain every command`() {
         val loop = eventLoop()
         val owner = loop.state
-        val native = owner.open(loop, LoopBlockingConfig.Owned(1))
+        val native = owner.open(loop, LoopBlockingConfig.Owned(1, { _ -> ThreadAttributes() }))
         val seen = Array<Long>(4L) { 0L }.toMutableArray()
         val completed = AtomicLong(0L)
         val publishers = ArrayList<Thread>()
@@ -47,7 +48,7 @@ private class LoopPumpTest {
     fun `one turn leaves commands and ready work produced during resume for the next turn`() {
         val loop = eventLoop()
         val owner = loop.state
-        val native = owner.open(loop, LoopBlockingConfig.Owned(1))
+        val native = owner.open(loop, LoopBlockingConfig.Owned(1, { _ -> ThreadAttributes() }))
         val seen = ArrayList<Int>()
         owner.post {
             seen.add(1)
@@ -76,7 +77,7 @@ private class LoopPumpTest {
     fun `operations and callbacks share order and defer delivery work to the next turn`() {
         val loop = eventLoop()
         val owner = loop.state
-        val native = owner.open(loop, LoopBlockingConfig.Owned(1))
+        val native = owner.open(loop, LoopBlockingConfig.Owned(1, { _ -> ThreadAttributes() }))
         val seen = ArrayList<Int>()
         val cancelled = CancellationException()
         val completed =
@@ -134,7 +135,7 @@ private class LoopPumpTest {
     fun `commands published during repeated delivery remain queued for the next turn`() {
         val loop = eventLoop()
         val owner = loop.state
-        val native = owner.open(loop, LoopBlockingConfig.Owned(1))
+        val native = owner.open(loop, LoopBlockingConfig.Owned(1, { _ -> ThreadAttributes() }))
         val seen = ArrayList<Long>()
         try {
             for (round in 0L ..< 16L) {
@@ -162,7 +163,7 @@ private class LoopPumpTest {
     fun `nested pump does not enter queued commands recursively`() {
         val loop = eventLoop()
         val owner = loop.state
-        val native = owner.open(loop, LoopBlockingConfig.Owned(1))
+        val native = owner.open(loop, LoopBlockingConfig.Owned(1, { _ -> ThreadAttributes() }))
         val entered = AtomicBoolean(false)
         owner.post {
             owner.post { entered.store(true) }

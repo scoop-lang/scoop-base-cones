@@ -18,13 +18,14 @@ public class AsyncRuntime internal constructor(private val config: AsyncRuntimeC
             throw IllegalStateException(Some("async runtime already used"))
         val result = RuntimeResult<T>()
         val configuration = config
-        BlockingTaskPool(configuration.blockingThreads)
+        BlockingTaskPool(configuration.blockingThreads, configuration.blockingAttributes)
             .use { pool ->
                 RuntimeEventLoop
                     .create(configuration.workers, pool)
                     .use { runtime ->
                         multiThreadExecutor {
                             workers = configuration.workers
+                            threadAttributesByIndex(configuration.attributes)
                             blocking(pool)
                             drivers(runtime.drivers)
                         }

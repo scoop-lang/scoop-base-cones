@@ -38,7 +38,7 @@ internal class LoopExecution(
 internal fun prepareLoopExecution(owner: LoopOwner, config: LoopBlockingConfig): LoopExecution {
     val selected: (BlockingTaskPool, Boolean) =
         when (config) {
-            case Owned(val threads) -> (BlockingTaskPool(threads), true)
+            case Owned(val threads, val attributes) -> (BlockingTaskPool(threads, attributes), true)
             case Shared(val pool) -> (pool, false)
         }
     val(pool, owned) = selected
