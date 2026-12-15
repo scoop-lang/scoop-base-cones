@@ -11,6 +11,37 @@ from moto import mock_aws
 from upload import publish_candidate
 
 
+def check_catalog_retry(client, bucket, candidate, key):
+    import publish
+
+    page = b'<meta name="scoop-registry-catalog" content="packages.json">'
+    put = client.put_object
+    put(Bucket=bucket, Key="index.html", Body=page)
+    old = put(Bucket=bucket, Key="packages.json", Body=b'{"schema":1,"packages":[]}')
+    other = {"path": "packages/another/draw.json", "description": "Drawing"}
+
+    def concurrent_publish(**kwargs):
+        if kwargs["Key"] == "packages.json" and kwargs.get("IfMatch") == old["ETag"]:
+            # Another job published a new package while this job was listing the bucket.
+            put(
+                Bucket=bucket,
+                Key=other["path"],
+                Body=b'{"group":"another","name":"draw","versions":[]}',
+            )
+            catalog = {"schema": 1, "packages": [other]}
+            put(Bucket=bucket, Key="packages.json", Body=json.dumps(catalog).encode())
+        return put(**kwargs)
+
+    with patch.object(client, "put_object", side_effect=concurrent_publish) as writes:
+        publish_candidate(client, bucket, candidate)
+
+    assert [call.kwargs["Key"] for call in writes.call_args_list] == ["packages.json"] * 2
+    assert publish.read_object(client, bucket, "index.html")[0] == page
+    result = json.loads(publish.read_object(client, bucket, "packages.json")[0])
+    expected = sorted([other, {"path": key}], key=lambda entry: entry["path"])
+    assert result == {"schema": 1, "packages": expected}
+
+
 @mock_aws
 def check(writer, candidate):
     sys.path.insert(0, str(writer.resolve()))
@@ -50,7 +81,7 @@ def check(writer, candidate):
     coordinate = f"{data['group']}:{data['name']}:{record['version']}"
     with tempfile.TemporaryDirectory() as tmp:
         publish.publish(client, bucket, "scoop-pm", Path(tmp), "yank", coordinate)
-    publish_candidate(client, bucket, candidate)
+    check_catalog_retry(client, bucket, candidate, key)
     before = publish.read_object(client, bucket, key)[0]
     assert json.loads(before)["versions"][0]["yanked"]
 
