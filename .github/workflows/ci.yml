@@ -5,12 +5,25 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
+    inputs:
+      skip-tests:
+        description: Only resolve Scoop for a dry run or a commit with successful main CI
+        type: boolean
+        default: false
+    outputs:
+      scoop-version:
+        value: ${{ jobs.scoop.outputs.version }}
 
 permissions:
   contents: read
 
 jobs:
+  scoop:
+    uses: ./.github/workflows/latest-scoop.yml
+
   sources:
+    needs: scoop
+    if: ${{ !inputs.skip-tests }}
     name: ${{ matrix.target }}
     strategy:
       fail-fast: false
@@ -41,7 +54,7 @@ jobs:
           python-version: '3.13'
       - uses: ./.github/actions/install-scoop
         with:
-          version: '0.1.0-alpha.3'
+          version: ${{ needs.scoop.outputs.version }}
       - if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -57,6 +70,8 @@ jobs:
           "$DRIVER" test --release -p scoop:scoop.toml -p scoop:scoop.handlebars -p scoop:scoop.terminal.emulator
 
   package:
+    needs: scoop
+    if: ${{ !inputs.skip-tests }}
     runs-on: ubuntu-26.04
     outputs:
       sample: ${{ steps.sample.outputs.tag }}
@@ -65,6 +80,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-scoop
+        with:
+          version: ${{ needs.scoop.outputs.version }}
       - name: Check the text generator, terminal profile and HPACK tables
         run: |
           python3 -m unittest discover -s scripts/tests
@@ -87,9 +104,10 @@ jobs:
           PY
 
   candidate:
-    needs: package
+    needs: [scoop, package]
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch')
     uses: ./.github/workflows/publish-cone.yml
     with:
+      scoop-version: ${{ needs.scoop.outputs.version }}
       tag: ${{ needs.package.outputs.sample }}
       collection: base

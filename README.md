@@ -43,6 +43,6 @@ git push origin refs/tags/scoop/scoop.json/v0.1.2
 
 在仓库 **Settings → Secrets and variables → Actions** 配置两个 secrets `R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`，以及两个 variables `R2_ENDPOINT_URL`（R2 S3 API endpoint）和 `R2_BUCKET_NAME`（`registry`）。标签发布先写 `archives/` 下的归档，再条件更新 `packages/<group>/<name>.json` 并同步 `packages.json` 包目录。上传中断可从 Actions 重跑失败作业。上传时若该版本已存在且元数据与归档相同，会跳过归档和单包索引的写入，保留撤回状态并重新同步目录。内容冲突时发布失败，不能覆盖已有版本。
 
-[共享发布工作流](.github/workflows/publish-cone.yml) 用 `REGISTRY_WRITER_REF` 固定 `scoop` 仓库中的发布脚本，预演和正式上传使用同一提交。`SCOOP_VERSION` 继续选择编译器和包管理器。
+CI 和 Release 每次运行都从[官网发行索引](https://release.scoop-lang.org/latest.toml)读取一次最新版本，包括预发布版。各平台使用同一版 Scoop 工具链。[共享发布工作流](.github/workflows/publish-cone.yml) 从对应的 Scoop 版本标签读取目标清单、原生构建脚本和 registry 发布脚本。
 
 正式站点保留手动部署的 `index.html`，由浏览器从单包索引读取版本。多个发布任务同时更新包目录时，写入冲突的任务会重新列举包并读取最新目录，最多重试两次。重试期间不再上传包。
