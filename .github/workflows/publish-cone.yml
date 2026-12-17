@@ -81,6 +81,7 @@ jobs:
           sparse-checkout: |
             scripts
             compiler/target-data
+            sysroot/libraries
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
