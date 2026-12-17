@@ -3,8 +3,17 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.math"
-version = "0.1.1"
+version = "0.1.2"
 kind = "library"
+description = "整数溢出检查、浮点运算、大整数与十进制计算"
+categories = ["base", "math"]
+keywords = ["数学", "数值", "浮点", "大整数", "十进制", "decimal"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.math/README.md"
+readme = "README.md"
 supported-targets = [
     "aarch64-apple-darwin",
     "aarch64-apple-ios",

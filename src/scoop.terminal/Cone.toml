@@ -3,8 +3,17 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.terminal"
-version = "0.1.1"
+version = "0.1.2"
 kind = "library"
+description = "控制终端样式和光标，解析键盘与鼠标输入"
+categories = ["base", "terminal"]
+keywords = ["终端", "ANSI", "键盘", "鼠标", "光标"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.terminal/README.md"
+readme = "README.md"
 
 [[sources]]
 path = "src"

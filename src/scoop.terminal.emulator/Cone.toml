@@ -3,9 +3,16 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.terminal.emulator"
-version = "0.1.0"
+version = "0.1.1"
 kind = "library"
+description = "解析 VT 控制序列，维护终端屏幕和光标状态"
+categories = ["base", "terminal"]
+keywords = ["终端", "模拟器", "VT", "ANSI", "emulator"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
 repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.terminal.emulator/README.md"
 readme = "README.md"
 supported-targets = [
     "aarch64-apple-darwin",

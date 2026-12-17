@@ -3,8 +3,17 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.os.linux"
-version = "0.1.0"
+version = "0.1.1"
 kind = "library"
+description = "用 Linux eventfd 在线程和事件循环之间发送通知"
+categories = ["base", "platform"]
+keywords = ["Linux", "eventfd", "系统调用", "事件"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.os.linux/README.md"
+readme = "README.md"
 
 [[sources]]
 path = "src"

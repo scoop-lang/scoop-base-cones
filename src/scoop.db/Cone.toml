@@ -3,10 +3,17 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.db"
-version = "0.1.0"
+version = "0.1.1"
 kind = "library"
+description = "管理数据库连接、异步结果流和数据行映射"
+categories = ["base", "database"]
+keywords = ["数据库", "database", "连接", "异步", "映射"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.db/README.md"
+readme = "README.md"
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"

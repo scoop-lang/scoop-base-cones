@@ -3,8 +3,17 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.platform"
-version = "0.1.1"
+version = "0.1.2"
 kind = "library"
+description = "跨平台访问文件、进程、线程、时钟与网络"
+categories = ["base", "platform"]
+keywords = ["操作系统", "文件", "目录", "进程", "线程", "网络", "filesystem"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/README.md"
+readme = "README.md"
 
 [[sources]]
 path = "src/concurrent"

@@ -9,7 +9,6 @@ from pathlib import Path
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ClientError
 
 
 def main():
@@ -50,37 +49,25 @@ def publish_candidate(client, bucket, candidate):
         if current
         else None
     )
-    if prior is None:
-        with tempfile.TemporaryDirectory() as tmp:
-            publish.publish(
-                client,
-                bucket,
-                "scoop-pm",
-                Path(tmp),
-                "add",
-                candidate / record["archive"],
-            )
-    elif {k: v for k, v in prior.items() if k != "yanked"} != {
+    if prior is not None and {k: v for k, v in prior.items() if k != "yanked"} != {
         k: v for k, v in record.items() if k != "yanked"
     }:
         raise ValueError(f"{key} already contains different content for {record['version']}")
-    else:
-        print(f"{key} already contains the same version and archives")
-    # Only refresh the shared catalog or static page after a concurrent write.
+
+    # add also repairs an interrupted catalog update for an identical release.
+    # The paired writer migrates old catalogs and merges later updates by key.
+    with tempfile.TemporaryDirectory() as tmp:
+        publish.publish(client, bucket, "scoop-pm", Path(tmp), "add", candidate / record["archive"])
+    # Only the generated HTML page needs a separate refresh. Running "site"
+    # here would reindex every version of every package on each upload.
     for attempt in range(3):
         try:
-            with tempfile.TemporaryDirectory() as tmp:
-                publish.publish(client, bucket, "scoop-pm", Path(tmp), "site")
+            publish.publish_site(client, bucket)
             break
-        except ValueError as error:
-            cause = error.__cause__
-            if (
-                attempt == 2
-                or not isinstance(cause, ClientError)
-                or cause.response["ResponseMetadata"]["HTTPStatusCode"] not in (409, 412)
-            ):
+        except publish.Conflict:
+            if attempt == 2:
                 raise
-            print("Registry listing changed during publication. Refreshing from current indexes.")
+            print("Registry page changed during publication. Refreshing from current indexes.")
     print(f"Published {key} version {record['version']}")
 
 

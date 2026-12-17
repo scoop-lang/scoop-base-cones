@@ -3,8 +3,17 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.http.server"
-version = "0.1.1"
+version = "0.1.2"
 kind = "library"
+description = "通过路由和中间件构建 HTTP 服务"
+categories = ["base", "network"]
+keywords = ["HTTP", "server", "服务器", "路由", "中间件", "web"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.server/README.md"
+readme = "README.md"
 
 [[test.sources]]
 path = "test-platform/standalone"
@@ -31,7 +40,7 @@ path = "tests"
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
 "scoop:scoop.crypto" = "0.1.0"
-"scoop.tests:crypto-certificates" = {version = "0.1.0", path = "../scoop.crypto/test-certificates"}
+"scoop.tests:crypto-certificates" = {version = "0.1.1", path = "../scoop.crypto/test-certificates"}
 
 [[test-cones]]
 name = "consumer"

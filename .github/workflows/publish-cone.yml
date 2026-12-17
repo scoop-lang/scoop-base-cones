@@ -194,6 +194,14 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/registry-package"
           "$RUNNER_TEMP/registry-package/bin/pip" install 'tomli-w>=1.2,<2'
           "$RUNNER_TEMP/registry-package/bin/python" tools/scripts/registry/release.py package project native candidate
+      - name: Verify the search entry and version metadata
+        run: |
+          jq -e '
+            .search == 1 and (.packages | length == 1) and
+            (.packages[0] | .group and .name and .description and
+              (.categories | length > 0) and (.keywords | length > 0))
+          ' candidate/packages.json
+          jq -e '.metadata | .repository and (.authors | length > 0)' candidate/metadata/*/*/*.json
       - if: ${{ !inputs.publish }}
         uses: actions/checkout@v7
         with:
