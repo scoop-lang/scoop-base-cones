@@ -3,8 +3,17 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.audio"
-version = "0.1.1"
+version = "0.1.2"
 kind = "library"
+description = "播放 WAV 音效，混合多路 PCM 音频流"
+categories = ["base", "multimedia"]
+keywords = ["音频", "混音", "WAV", "PCM", "audio"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.audio/README.md"
+readme = "README.md"
 
 [[sources]]
 path = "src"

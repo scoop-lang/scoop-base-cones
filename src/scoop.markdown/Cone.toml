@@ -3,11 +3,16 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.markdown"
-version = "0.1.0"
+version = "0.1.1"
 kind = "library"
 description = "Persistent Markdown documents, parsing, source maps and structural editing"
+categories = ["base", "text"]
+keywords = ["Markdown", "标记", "编辑", "解析", "HTML"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/scoop-lang/scoop"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.markdown/README.md"
 readme = "README.md"
 
 [dependencies]

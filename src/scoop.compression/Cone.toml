@@ -2,8 +2,18 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.compression"
-version = "0.1.0"
+version = "0.1.1"
 kind = "library"
+description = "压缩与解压 gzip、zlib、DEFLATE、Brotli 和 zstd 数据"
+categories = ["base", "compression"]
+keywords = ["压缩", "解压", "gzip", "zlib", "Brotli", "zstd", "DEFLATE"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.compression/README.md"
+readme = "README.md"
+
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"

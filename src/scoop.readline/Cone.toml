@@ -3,8 +3,17 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.readline"
-version = "0.1.0"
+version = "0.1.1"
 kind = "library"
+description = "交互式行编辑、历史记录、补全和语法高亮"
+categories = ["base", "terminal"]
+keywords = ["命令行", "终端", "补全", "历史", "readline"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.readline/README.md"
+readme = "README.md"
 
 [[sources]]
 path = "src"
@@ -41,4 +50,4 @@ when = { os = ["darwin", "linux", "windows"] }
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
-"scoop.tests:readline-native" = { version = "0.1.0", path = "test-native", when = { os = ["darwin", "linux", "windows"] } }
+"scoop.tests:readline-native" = { version = "0.1.1", path = "test-native", when = { os = ["darwin", "linux", "windows"] } }

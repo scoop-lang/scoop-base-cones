@@ -2,8 +2,18 @@ schema = 1
 [cone]
 group = "scoop.tests"
 name = "readline-native"
-version = "0.1.0"
+version = "0.1.1"
 kind = "library"
+description = "交互式行编辑的原生测试辅助工具"
+categories = ["tests", "terminal"]
+keywords = ["readline", "PTY", "终端", "行编辑"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.readline/test-native/README.md"
+readme = "README.md"
+
 [[sources]]
 path = "src"
 [[sources]]

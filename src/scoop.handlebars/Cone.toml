@@ -3,10 +3,16 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.handlebars"
-version = "0.1.0"
+version = "0.1.1"
 kind = "library"
+description = "用 Handlebars 模板和数据生成文本"
+categories = ["base", "templates"]
+keywords = ["模板", "渲染", "Handlebars", "template"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
 license = "MIT"
 repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.handlebars/README.md"
 readme = "README.md"
 supported-targets = [
     "aarch64-apple-darwin",
