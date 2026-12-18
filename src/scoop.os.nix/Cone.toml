@@ -3,8 +3,17 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.os.nix"
-version = "0.1.1"
+version = "0.1.3"
 kind = "library"
+description = "读取 Unix 文件标识和所有者，操作命名管道"
+categories = ["base", "platform"]
+keywords = ["Unix", "POSIX", "FIFO", "文件", "管道"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.os.nix/README.md"
+readme = "README.md"
 
 [[sources]]
 path = "src"

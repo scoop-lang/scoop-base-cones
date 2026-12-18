@@ -3,8 +3,16 @@ schema = 1
 [cone]
 group = "scoop.tests"
 name = "registry-native"
-version = "0.1.0"
+version = "0.1.1"
 kind = "library"
+description = "Windows 注册表的原生测试辅助工具"
+categories = ["tests", "windows"]
+keywords = ["Windows", "Win32", "registry", "注册表"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.os.windows/README.md"
 
 [[native.sources]]
 path = "registry.c"

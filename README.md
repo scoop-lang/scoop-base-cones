@@ -26,23 +26,43 @@ scoop pm package -p scoop:scoop.json --list
 
 跨目标原生库和兼容当前发行布局的构建入口见 [Scoop 构建说明](https://github.com/scoop-lang/scoop/blob/main/scripts/README.md)。
 
-## CI 与 registry 发布
+## Linux ARM64 原生验证
 
-PR 和 `main` 的 CI 在 Linux x86-64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行标准库、平台库、JSON、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
-
-每个 Cone 独立发版。先修改并合入对应 `Cone.toml` 的版本，再推送格式为 `<group>/<name>/v<version>` 的标签。下面以 `scoop.json 0.1.2` 为例。
+在 aarch64 Linux（glibc）上使用匹配工具链的 Scoop 源码目录。下方的 `$compiler/sysroot/libraries/base` 应指向这份工作区，可在独立的编译器源码副本中创建该链接。需要 Python 3.11+、tomli-w、CMake、Ninja、Make、Perl 和 C/C++ 编译工具。运行异步测试的内核和容器策略须允许 `io_uring_setup`、`io_uring_register` 和 `io_uring_enter`。
 
 ```sh
-git tag scoop/scoop.json/v0.1.2
-git push origin refs/tags/scoop/scoop.json/v0.1.2
+compiler=../scoop
+target=aarch64-unknown-linux-gnu
+work=$(mktemp -d)
+CONE_RECIPES='["compression","openssl","pcre2"]' python3 scripts/registry/build_native.py "$compiler" "$work" "$target"
+mkdir "$work/$target"
+tar xf "$work/$target.tar" -C "$work/$target"
+python3 scripts/registry/test_linux_arm64.py "$work" "$work/test-base"
+```
+
+测试在新目录使用发布脚本组装静态库、头文件和工作区覆盖项，覆盖适用的原生主包及通过测试依赖引入的原生辅助包。仅适用其他系统的包保留原有范围。
+
+## CI 与 registry 发布
+
+PR 和 `main` 的 CI 在 Linux x86-64、Linux ARM64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行标准库、平台库、JSON、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
+
+每个 Cone 独立发版。先修改并合入对应 `Cone.toml` 的版本，再推送格式为 `<group>/<name>/v<version>` 的标签。下面以 `scoop.json 0.1.1` 为例。
+
+```sh
+git tag scoop/scoop.json/v0.1.1
+git push origin refs/tags/scoop/scoop.json/v0.1.1
 ```
 
 标签触发的 Release 会查询同一提交在 `main` 上由 push 触发的 CI。已有成功记录时直接复用，未找到或查询失败时运行完整 CI。同一提交发布多个包时，可以等 `main` 的 CI 通过后再分别推送标签。
 
-每个标签单独核对清单，按需从该提交的 vendor 源码构建各目标的原生输入，用 Scoop PM 生成源码包、目标包和索引。工作区引用的本地测试辅助 Cone 也可用自己的坐标发版。先发布新依赖，再发布引用它的库。目标范围优先取清单的 `supported-targets`，旧库未声明时沿用 registry 记录的范围。Actions 中手动运行 **Release** 并输入同样格式的坐标，即可从所选 Git ref 生成可下载的 `registry-candidate` 预演产物。
+每个标签单独核对清单，按需从该提交的 vendor 源码构建各目标的原生输入，用 Scoop PM 生成源码包、目标包和索引。工作区引用的本地测试辅助 Cone 也可用自己的坐标发版。先发布新依赖，再发布引用它的库。纯 Scoop 包省略 `supported-targets`，包括仅测试依赖使用原生代码的包。自带原生输入的包按当前清单的 `supported-targets` 或源文件的平台条件选择目标，发布时不再继承旧版本的平台列表。Actions 中手动运行 **Release** 并输入同样格式的坐标，即可从所选 Git ref 生成可下载的 `registry-candidate` 预演产物。
 
-在仓库 **Settings → Secrets and variables → Actions** 配置两个 secrets `R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`，以及两个 variables `R2_ENDPOINT_URL`（R2 S3 API endpoint）和 `R2_BUCKET_NAME`（`registry`）。标签发布先写 `archives/` 下的归档，再条件更新 `packages/<group>/<name>.json` 并同步 `packages.json` 包目录。上传中断可从 Actions 重跑失败作业。上传时若该版本已存在且元数据与归档相同，会跳过归档和单包索引的写入，保留撤回状态并重新同步目录。内容冲突时发布失败，不能覆盖已有版本。
+在仓库 **Settings → Secrets and variables → Actions** 配置两个 secrets `R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`，以及两个 variables `R2_ENDPOINT_URL`（R2 S3 API endpoint）和 `R2_BUCKET_NAME`（`registry`）。标签发布先写 `archives/` 下的归档和 `metadata/<group>/<name>/<version>.json` 版本详情，再条件更新 `packages/<group>/<name>.json` 并同步 `packages.json` 搜索目录。上传中断可从 Actions 重跑失败作业。上传时若该版本已存在且元数据与归档相同，会跳过归档和单包索引的写入，保留撤回状态并重新同步目录。内容冲突时发布失败，不能覆盖已有版本。
 
-[共享发布工作流](.github/workflows/publish-cone.yml) 用 `REGISTRY_WRITER_REF` 固定 `scoop` 仓库中的发布脚本，预演和正式上传使用同一提交。要为 `wasm32-unknown-wasmgc` 出包，先在 Actions 仓库变量 `SCOOP_VERSION` 中选择带该目标、PCRE2 和 Skia 构建脚本的 Scoop 发行版本（不含 `v` 前缀）。源码 CI、目标清单、构建脚本与打包工具都使用所选发行。调用共享工作流时也可以显式传入 `scoop-version`。Scoop v0.1.0-alpha.8 的目标清单中还没有这个目标。准备好相应工具链后再发库标签。
+CI 和 Release 每次运行都从[官网发行索引](https://release.scoop-lang.org/latest.toml)读取一次最新版本，包括预发布版。各平台使用同一版 Scoop 工具链。[共享发布工作流](.github/workflows/publish-cone.yml) 从对应的 Scoop 版本标签读取目标清单、原生构建脚本和 registry 发布脚本。
 
-正式站点保留手动部署的 `index.html`，由浏览器从单包索引读取版本。多个发布任务同时更新包目录时，写入冲突的任务会重新列举包并读取最新目录，最多重试两次。重试期间不再上传包。
+正式站点保留手动部署的 `index.html` 和已有的图标、颜色与分类。首次遇到旧版网站目录，发布工具会从稀疏索引和历史源码归档补齐版本详情，并生成带 `search: 1` 的目录。后续发布只合并当前包，遇到并发更新时重新读取最新目录再合并。
+
+发布后用 `scoop pm search --refresh` 查看目录，用 `scoop pm info scoop:scoop.json --refresh` 检查版本详情。已发布的版本保持不变，修订包介绍和作者时发布新的补丁版本。
+
+带原生输入的库通过 `supported-targets` 显式选择 `wasm32-unknown-wasmgc`。该目标的 PCRE2 和 Skia 归档在 Linux 上由 Emscripten 7.0.5 构建。发版前，CI 选择的 Scoop 版本需要已提供该目标和相应构建脚本。

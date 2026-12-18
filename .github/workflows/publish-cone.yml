@@ -3,6 +3,10 @@ name: Package and publish one Cone
 on:
   workflow_call:
     inputs:
+      scoop-version:
+        description: Official Scoop release selected by CI
+        type: string
+        required: true
       tag:
         type: string
         required: true
@@ -10,9 +14,6 @@ on:
         description: Library checkout used by the Scoop native recipes (base or ui)
         type: string
         required: true
-      scoop-version:
-        description: Scoop release containing the target catalog and native recipes
-        type: string
       tools-ref:
         description: Revision of scoop-base-cones providing the workflow's scripts
         type: string
@@ -29,9 +30,7 @@ permissions:
   contents: read
 
 env:
-  SCOOP_VERSION: ${{ inputs.scoop-version || vars.SCOOP_VERSION || '0.1.0-alpha.2' }}
-  # Use the same writer in the dry run and the upload, independently of the installed PM.
-  REGISTRY_WRITER_REF: b97e8470dc1cbacc3dcacfc5d404946f847f180d
+  SCOOP_VERSION: ${{ inputs.scoop-version }}
 
 jobs:
   plan:
@@ -209,11 +208,19 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/registry-package"
           "$RUNNER_TEMP/registry-package/bin/pip" install 'tomli-w>=1.2,<2'
           "$RUNNER_TEMP/registry-package/bin/python" tools/scripts/registry/release.py package project native candidate
+      - name: Verify the search entry and version metadata
+        run: |
+          jq -e '
+            .search == 1 and (.packages | length == 1) and
+            (.packages[0] | .group and .name and .description and
+              (.categories | length > 0) and (.keywords | length > 0))
+          ' candidate/packages.json
+          jq -e '.metadata | .repository and (.authors | length > 0)' candidate/metadata/*/*/*.json
       - if: ${{ !inputs.publish }}
         uses: actions/checkout@v7
         with:
           repository: scoop-lang/scoop
-          ref: ${{ env.REGISTRY_WRITER_REF }}
+          ref: v${{ env.SCOOP_VERSION }}
           path: compiler
           sparse-checkout: tooling/registry
           persist-credentials: false
@@ -252,7 +259,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: scoop-lang/scoop
-          ref: ${{ env.REGISTRY_WRITER_REF }}
+          ref: v${{ env.SCOOP_VERSION }}
           path: compiler
           sparse-checkout: tooling/registry
           persist-credentials: false

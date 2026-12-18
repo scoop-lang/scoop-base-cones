@@ -17,19 +17,16 @@ def check_catalog_retry(client, bucket, candidate, key):
     page = b'<meta name="scoop-registry-catalog" content="packages.json">'
     put = client.put_object
     put(Bucket=bucket, Key="index.html", Body=page)
-    old = put(Bucket=bucket, Key="packages.json", Body=b'{"schema":1,"packages":[]}')
-    other = {"path": "packages/another/draw.json", "description": "Drawing"}
+    # The sparse write succeeded, but the search catalog still points at
+    # the old website entries. Retry after a simultaneous site edit.
+    entry = {"path": key, "icon": "box", "color": "gold", "category": "tools"}
+    previous = {"schema": 1, "packages": [entry]}
+    old = put(Bucket=bucket, Key="packages.json", Body=json.dumps(previous).encode())
 
     def concurrent_publish(**kwargs):
         if kwargs["Key"] == "packages.json" and kwargs.get("IfMatch") == old["ETag"]:
-            # Another job published a new package while this job was listing the bucket.
-            put(
-                Bucket=bucket,
-                Key=other["path"],
-                Body=b'{"group":"another","name":"draw","versions":[]}',
-            )
-            catalog = {"schema": 1, "packages": [other]}
-            put(Bucket=bucket, Key="packages.json", Body=json.dumps(catalog).encode())
+            entry["color"] = "cyan"
+            put(Bucket=bucket, Key="packages.json", Body=json.dumps(previous).encode())
         return put(**kwargs)
 
     with patch.object(client, "put_object", side_effect=concurrent_publish) as writes:
@@ -38,8 +35,13 @@ def check_catalog_retry(client, bucket, candidate, key):
     assert [call.kwargs["Key"] for call in writes.call_args_list] == ["packages.json"] * 2
     assert publish.read_object(client, bucket, "index.html")[0] == page
     result = json.loads(publish.read_object(client, bucket, "packages.json")[0])
-    expected = sorted([other, {"path": key}], key=lambda entry: entry["path"])
-    assert result == {"schema": 1, "packages": expected}
+    assert (result["schema"], result["search"]) == (1, 1)
+    (item,) = result["packages"]
+    assert all(item[k] == v for k, v in entry.items())
+    assert item["versions"][0]["yanked"]
+    with patch.object(client, "put_object") as writes:
+        publish_candidate(client, bucket, candidate)
+        writes.assert_not_called()
 
 
 @mock_aws
@@ -54,11 +56,12 @@ def check(writer, candidate):
         publish.publish(client, bucket, "scoop-pm", Path(tmp), "init")
     # Another package refreshes the homepage between the read and conditional write.
     put = client.put_object
-    old = put(Bucket=bucket, Key="index.html", Body=b"previous page")
+    generated = publish.render([]).encode()
+    old = put(Bucket=bucket, Key="index.html", Body=generated)
 
     def concurrent_refresh(**kwargs):
         if kwargs["Key"] == "index.html" and kwargs.get("IfMatch") == old["ETag"]:
-            put(Bucket=bucket, Key="index.html", Body=b"concurrent update")
+            put(Bucket=bucket, Key="index.html", Body=generated + b"\n")
         return put(**kwargs)
 
     with patch.object(client, "put_object", side_effect=concurrent_refresh) as writes:
@@ -77,6 +80,19 @@ def check(writer, candidate):
         assert keys.count(archive) == 1
         assert publish.read_object(client, bucket, archive)[0] == (candidate / archive).read_bytes()
     assert data["name"].encode() in publish.read_object(client, bucket, "index.html")[0]
+    detail = f"metadata/{data['group']}/{data['name']}/{record['version']}.json"
+    assert keys.index(detail) < keys.index(key) < keys.index("packages.json")
+    assert publish.read_object(client, bucket, detail)[0] == (candidate / detail).read_bytes()
+    catalog = json.loads(publish.read_object(client, bucket, "packages.json")[0])
+    assert catalog == json.loads((candidate / "packages.json").read_bytes())
+    assert catalog["search"] == 1
+    (entry,) = catalog["packages"]
+    metadata = json.loads((candidate / detail).read_bytes())["metadata"]
+    assert (entry["group"], entry["name"]) == (data["group"], data["name"])
+    assert entry["versions"][0]["version"] == record["version"]
+    for field in ("description", "categories", "keywords"):
+        assert entry[field] == metadata[field]
+    assert metadata["authors"]
 
     coordinate = f"{data['group']}:{data['name']}:{record['version']}"
     with tempfile.TemporaryDirectory() as tmp:

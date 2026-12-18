@@ -3,8 +3,17 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.os.ios"
-version = "0.1.0"
+version = "0.1.1"
 kind = "library"
+description = "查询 iOS 设备上的受保护数据是否可用"
+categories = ["base", "platform"]
+keywords = ["iOS", "Apple", "protected-data", "数据保护"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.os.ios/README.md"
+readme = "README.md"
 
 [[sources]]
 path = "src"
