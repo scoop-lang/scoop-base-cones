@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.url"
-version = "0.1.2"
+version = "0.1.3"
 kind = "library"
 description = "解析、构建和编码 URL"
 categories = ["base", "network"]

@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.charset"
-version = "0.1.2"
+version = "0.1.3"
 kind = "library"
 description = "字符集转换、Unicode 规范化与文本分段"
 categories = ["base", "text"]

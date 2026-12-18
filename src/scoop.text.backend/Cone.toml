@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.text.backend"
-version = "0.1.2"
+version = "0.1.3"
 kind = "library"
 description = "提供共享的 Unicode 属性、规范化和大小写转换算法"
 categories = ["base", "text"]

@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.json"
-version = "0.1.1"
+version = "0.1.2"
 kind = "library"
 description = "解析和生成 JSON，在值树与类型化对象之间转换"
 categories = ["base", "serialization"]

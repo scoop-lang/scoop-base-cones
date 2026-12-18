@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.idna"
-version = "0.1.2"
+version = "0.1.3"
 kind = "library"
 description = "转换国际化域名，编解码 Punycode"
 categories = ["base", "text"]
