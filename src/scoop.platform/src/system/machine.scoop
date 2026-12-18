@@ -1,0 +1,28 @@
+package scoop.platform.system
+
+internal fun currentOperatingSystem(): OperatingSystem {
+    @Unsafe
+    {
+        return when (nativeOperatingSystem()) {
+            case 0 -> OperatingSystem.Darwin
+            case 1 -> OperatingSystem.Linux
+            case 2 -> OperatingSystem.Windows
+            else -> OperatingSystem.Hmos
+        }
+    }
+}
+
+internal fun currentArchitecture(): Architecture {
+    @Unsafe
+    {
+        return if (nativeArchitecture() == 0) Architecture.Aarch64 else Architecture.X86_64
+    }
+}
+
+@GCLeaf
+@Extern(name = "scoop_platform_operating_system")
+private fun nativeOperatingSystem(): Int
+
+@GCLeaf
+@Extern(name = "scoop_platform_architecture")
+private fun nativeArchitecture(): Int

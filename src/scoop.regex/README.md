@@ -2,6 +2,8 @@
 
 基于 PCRE2-8 的 UTF-8 正则库，提供可复用模式、编号和命名捕获、惰性搜索、替换与分割。公开位置转换为 Scoop 的 Unicode 标量索引，捕获结果为独立快照。
 
+在 wasm32 GC 上使用 Emscripten 和随包的 PCRE2-8 静态归档，匹配由解释器执行。用 `Regex(...).use { ... }` 管理编译后的模式，或在 `finally` 中显式调用 `close()`。引擎回收对象时不会释放 C 句柄。
+
 ## 主要 API
 
 | 需求 | 入口 |
@@ -18,7 +20,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.regex" = "0.1.1"
+"scoop:scoop.regex" = "0.1.4"
 ```
 
 以下片段使用公开 API：

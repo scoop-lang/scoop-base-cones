@@ -19,22 +19,31 @@ private class PrecompiledMathTests {
         assertEquals(large + large, twice(large))
         assertEquals(1L, compareThroughView(large, BigInteger.TEN))
         assertTrue(equalThroughView(BigDecimal.parse("1.0"), BigDecimal.parse("1.00")))
-        assertEquals("6.65", roundedRatio(BigDecimal.parse("19.95"), BigDecimal(3L), MathContext.Decimal64).toString())
+        assertEquals(
+            "6.65",
+            roundedRatio(BigDecimal.parse("19.95"), BigDecimal(3L), MathContext.Decimal64)
+                .toString()
+        )
         assertEquals("1.414213562", BigDecimal.TWO.sqrt(MathContext(10L)).toString())
         assertEquals("1.00e3", BigDecimal.parse("999.9").round(MathContext(3L)).toString())
         assertEquals(nextUp(1f), BigDecimal.parse("1.0000000596046447753906250000001").toFloat())
-        assertTrue(BigInteger.parse("170141183460469231731687303715884105727").isProbablePrime(Random.seeded(41L), 16))
+        assertTrue(
+            BigInteger
+                .parse("170141183460469231731687303715884105727")
+                .isProbablePrime(Random.seeded(41L), 16)
+        )
     }
 
     @Test
-    fun retainedStorageAfterCollection() {
+    fun retainedStorage() {
         val integer = (BigInteger.ONE shl 512L) - BigInteger.ONE
         val decimal = BigDecimal(integer, 20L)
         val snapshot = integer.toByteArray()
-        val retained = Array<Amounts>(16L) { index -> Amounts(integer + BigInteger(index), decimal.setScale(index + 20L)) }
+        val retained = Array<Amounts>(16L) { index ->
+            Amounts(integer + BigInteger(index), decimal.setScale(index + 20L))
+        }
         val map = HashMap<BigDecimal, BigInteger>()
         map[decimal] = integer
-        gcCollect()
         var index = 0L
         while (index < retained.size) {
             val entry = retained[index]

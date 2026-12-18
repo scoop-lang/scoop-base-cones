@@ -1,0 +1,23 @@
+package scoop.text.backend
+
+import scoop.test.*
+
+@Test
+private class RootCaseTests {
+    @Test
+    fun `root case mapping preserves complete context expansions NUL and BOM`() {
+        assertEquals("ος", rootLowercase("ΟΣ"))
+        assertEquals("οσα", rootLowercase("ΟΣΑ"))
+        assertEquals("ος", rootLowercase("ΟΣ ").slice(0L, 2L))
+        assertEquals("οσ\u{0301}α", rootLowercase("ΟΣ\u{0301}Α"))
+        assertEquals("ος\u{0301}", rootLowercase("ΟΣ\u{0301}"))
+        assertEquals("\u{03C3}", rootLowercase("Σ"))
+        assertEquals("i\u{0307}", rootLowercase("İ"))
+        assertEquals("STRASSE FF", rootUppercase("Straße ﬀ"))
+        assertEquals("σσss", fullCasefold("Σςß"))
+        assertEquals("\u{FEFF}a\u{0000}ss", fullCasefold("\u{FEFF}A\u{0000}ß"))
+        assertEquals("", rootLowercase(""))
+        assertEquals("", rootUppercase(""))
+        assertEquals("", fullCasefold(""))
+    }
+}

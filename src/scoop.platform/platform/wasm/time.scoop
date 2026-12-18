@@ -1,0 +1,12 @@
+package scoop.platform.time
+
+@GCLeaf
+@Extern(name = "scoop_platform_monotonic_nanos")
+private fun monotonicNanos(): Long
+
+internal fun monotonicReading(): MonotonicInstant {
+    @Unsafe {
+        val nanos = monotonicNanos()
+        return MonotonicInstant(nanos / 1000000000L, (nanos % 1000000000L).toInt())
+    }
+}

@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.platform"
-version = "0.1.3"
+version = "0.1.4"
 kind = "library"
 description = "跨平台访问文件、进程、线程、时钟与网络"
 categories = ["base", "platform"]
@@ -14,30 +14,53 @@ repository = "https://github.com/scoop-lang/scoop-base-cones"
 homepage = "https://scoop-lang.org/"
 documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.platform/README.md"
 readme = "README.md"
+supported-targets = [
+    "aarch64-apple-darwin",
+    "aarch64-apple-ios",
+    "aarch64-apple-ios-sim",
+    "aarch64-unknown-linux-gnu",
+    "aarch64-unknown-linux-musl",
+    "aarch64-unknown-linux-ohos",
+    "wasm32-unknown-wasmgc",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc-ucrt",
+    "x86_64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "x86_64-w64-windows-llvm-mingw-msvcrt",
+    "x86_64-w64-windows-llvm-mingw-ucrt",
+]
 
 [[sources]]
 path = "src/concurrent"
+when = { arch = ["aarch64", "x86_64"] }
 
 [[sources]]
 path = "src/env"
+when = { arch = ["aarch64", "x86_64"] }
 
 [[sources]]
 path = "src/fs"
+when = { arch = ["aarch64", "x86_64"] }
 
 [[sources]]
 path = "src/io"
+when = { arch = ["aarch64", "x86_64"] }
 
 [[sources]]
 path = "src/memory"
+when = { arch = ["aarch64", "x86_64"] }
 
 [[sources]]
 path = "src/native"
+when = { arch = ["aarch64", "x86_64"] }
 
 [[sources]]
 path = "src/system"
+when = { arch = ["aarch64", "x86_64"] }
 
 [[sources]]
 path = "src/time"
+when = { arch = ["aarch64", "x86_64"] }
 
 [[sources]]
 path = "src/net"
@@ -82,6 +105,21 @@ when = {os = ["ios", "hmos"]}
 [[sources]]
 path = "platform/posix/resolve.scoop"
 when = {os = "hmos"}
+
+[[sources]]
+path = "shared"
+
+[[sources]]
+path = "src/time/monotonic_instant.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "platform/wasm"
+when = { env = "wasmgc" }
+
+[[test.sources]]
+path = "test-wasm"
+when = { env = "wasmgc" }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
@@ -177,6 +215,14 @@ when = {os = "hmos"}
 [native]
 c_flags = ["-Wextra", "-Werror"]
 
+[[native.sources]]
+path = "native/wasm_clock.c"
+when = { env = "wasmgc" }
+
+[[native.sources]]
+path = "native/wasm_resources.c"
+when = { env = "wasmgc" }
+
 [[native.libraries]]
 name = "Security"
 kind = "framework"
@@ -217,9 +263,11 @@ when = {os = "ios"}
 
 [[native.sources]]
 path = "native/errors.c"
+when = { arch = ["aarch64", "x86_64"] }
 
 [[native.sources]]
 path = "native/memory.c"
+when = { arch = ["aarch64", "x86_64"] }
 
 [[native.sources]]
 path = "native/io.c"
@@ -232,41 +280,55 @@ path = "native/file_metadata.c"
 when = {os = ["darwin", "ios", "linux", "hmos"]}
 [[native.sources]]
 path = "native/file_handles.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/file_handle_io.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/file_handle_metadata.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/path_operations.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/paths.c"
 when = {os = ["darwin", "ios", "linux", "hmos"]}
 [[native.sources]]
 path = "native/path_links.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/path_canonical.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/temporary_directory.c"
 when = {os = ["darwin", "linux", "windows", "hmos"]}
 [[native.sources]]
 path = "native/strings.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/directory.c"
 when = {os = ["darwin", "ios", "linux", "hmos"]}
 [[native.sources]]
 path = "native/directory_owner.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/environment.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/environment_directories.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/environment_executable.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/system.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/target.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/time.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/random_ios.c"
 when = {os = "ios"}
@@ -275,12 +337,16 @@ path = "native/random.c"
 when = {os = ["darwin", "linux", "windows", "hmos"]}
 [[native.sources]]
 path = "native/thread_attributes.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/threads.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/mutex.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/condition.c"
+when = { arch = ["aarch64", "x86_64"] }
 [[native.sources]]
 path = "native/pipes.c"
 when = {os = ["darwin", "ios", "linux", "hmos"]}
@@ -348,3 +414,23 @@ when = {os = "linux"}
 [[native.sources]]
 path = "native/tty/resize_darwin.c"
 when = {os = "darwin"}
+
+[[sources]]
+path = "src/system/target.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/system/os_string.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/system/os_string_utf16.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/fs/path.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/fs/path_syntax.scoop"
+when = { env = "wasmgc" }

@@ -1,0 +1,23 @@
+package scoop.tests.math
+
+import scoop.collections.HashMap
+import scoop.math.*
+import scoop.test.*
+
+@Test
+private class CollectionTests {
+    @Test
+    fun retainedStorageAfterCollection() {
+        val integer = (BigInteger.ONE shl 512L) - BigInteger.ONE
+        val decimal = BigDecimal(integer, 20L)
+        val map = HashMap<BigDecimal, BigInteger>()
+        map[decimal] = integer
+        val amounts = Array<Amounts>(16L) { i ->
+            Amounts(integer + BigInteger(i), decimal.setScale(20L + i))
+        }
+        gcCollect()
+        assertEquals(integer, amounts[15L].integer - BigInteger(15L))
+        assertEquals(Some(integer), map[amounts[15L].decimal])
+        assertEquals(integer, decimal.unscaledValue())
+    }
+}

@@ -1,0 +1,35 @@
+package scoop.tests.regex.consumer
+
+import scoop.platform.concurrent.Thread
+import scoop.regex.*
+import scoop.test.*
+
+@Test
+private class RegexThreadTests {
+    @Test
+    fun `read-only compiled patterns are shared with separate match state`() {
+        Regex("(?<number>[0-9]+)")
+            .use { regex ->
+                val work: () -> Unit = {
+                    for (index in 0L..<24L) {
+                        val text = index.toString()
+                        val match = regex.find("prefix:" + text)!!
+                        assertEquals(text, match.groups["number"]!!.value)
+                        assertEquals(MatchRange(7L, 7L + text.charLength), match.range)
+                        assertEquals("prefix:X", regex.replace("prefix:" + text, "X"))
+                    }
+                }
+                Thread
+                    .start(work)
+                    .use { first ->
+                        Thread
+                            .start(work)
+                            .use { second ->
+                                work()
+                                first.join()
+                                second.join()
+                            }
+                    }
+            }
+    }
+}

@@ -27,8 +27,9 @@ public class Regex public constructor(
 ) : Closeable {
     /** An independent snapshot of the constructor options. Inline pattern options are separate. */
     public val options: Set<RegexOption> = options.toSet()
-    private var handle: ULong = compileRegex(pattern, this.options)
-    private val names: Array<RegexName> = copyRegexNames(handle)
+    private val owner = RegexHandle(compileRegex(pattern, this.options))
+    private val handle: ULong get() = owner.value
+    private val names: Array<RegexName> = copyRegexNames(owner)
 
     /** Whether close has released the compiled pattern. */
     public val isClosed: Boolean get() = handle == 0UL
@@ -152,17 +153,10 @@ public class Regex public constructor(
     /** Releases the compiled pattern. Repeated closes are harmless. */
     public override fun close() {
         val owned = handle
-        handle = 0UL
+        owner.value = 0UL
         if (owned != 0UL)
             @Unsafe {
                 regexFree(owned)
-            }
-    }
-
-    release {
-        if (handle != 0UL)
-            @Unsafe {
-                regexFree(handle)
             }
     }
 

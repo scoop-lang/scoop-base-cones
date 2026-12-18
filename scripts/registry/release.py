@@ -69,7 +69,8 @@ def supported_targets(manifest, facts):
         return manifest["cone"]["supported-targets"]
     sources = manifest.get("sources") or native.get("sources") or [{}]
     return [
-        target for target, fields in facts.items()
+        target
+        for target, fields in facts.items()
         if any(applies(source.get("when", {}), fields) for source in sources)
     ]
 
@@ -88,20 +89,29 @@ def plan(project, compiler, tag):
         catalog = tomllib.load(source)
     facts = {t["canonical"]: {k: t[k] for k in ("os", "arch", "env")} for t in catalog["targets"]}
     targets = supported_targets(manifest, facts)
+    wasm = catalog.get("wasm_gc")
+    if wasm and targets is not None and wasm["canonical"] in targets:
+        facts[wasm["canonical"]] = {k: wasm[k] for k in ("os", "arch", "env")}
     if targets == []:
         raise ValueError(f"{tag} has no supported targets")
     matrix = []
     for target in sorted(facts if targets is None else targets):
+        if target not in facts:
+            raise ValueError(f"{tag} requires a toolchain that supports {target}")
         f = facts[target]
         needed = recipes(manifest, f)
         if needed:
-            runner = {
-                "darwin": "xcode-27",
-                "ios": "xcode-27",
-                "hmos": "xcode-27",
-                "linux": "ubuntu-26.04-arm" if f["arch"] == "aarch64" else "ubuntu-26.04",
-                "windows": "windows-2025",
-            }[f["os"]]
+            runner = (
+                "ubuntu-26.04"
+                if wasm and target == wasm["canonical"]
+                else {
+                    "darwin": "xcode-27",
+                    "ios": "xcode-27",
+                    "hmos": "xcode-27",
+                    "linux": "ubuntu-26.04-arm" if f["arch"] == "aarch64" else "ubuntu-26.04",
+                    "windows": "windows-2025",
+                }[f["os"]]
+            )
             matrix.append({"target": target, "os": f["os"], "runner": runner, "recipes": needed})
     return {
         "path": path.as_posix(),

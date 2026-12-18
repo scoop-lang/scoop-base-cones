@@ -1,0 +1,18 @@
+package scoop.platform.time
+
+import scoop.time.*
+
+/**
+ * A monotonic source for elapsed-time measurement, independent of wall-clock adjustments.
+ */
+public object MonotonicTimeSource : TimeSource {
+    /** Captures the fixed system clock as a reference-free timestamp. */
+    public fun now(): MonotonicInstant = monotonicReading()
+
+    /**
+     * Captures a monotonic time mark.
+     */
+    public override fun markNow(): TimeMark {
+        return TimeMark(this, now().reading())
+    }
+}

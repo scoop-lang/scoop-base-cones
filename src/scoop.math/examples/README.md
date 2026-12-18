@@ -22,7 +22,7 @@ scoop run --release primes.scoop
 
 ```toml
 [dependencies]
-"scoop:scoop.math" = "0.1.1"
+"scoop:scoop.math" = "0.1.4"
 ```
 
 再导入所用实体：

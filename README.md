@@ -10,6 +10,8 @@
 
 工作区通过根清单的 overrides 使用本地库。首次发布时依次发布 `scoop.std`、`scoop.platform`、`scoop.concurrent`、`scoop.asyncio`。前两个库仅需工具链提供 `scoop.core` 和测试用的 `scoop.test`。
 
+使用发行版工具链检查 `scoop.markdown` 时，`scoop.regex` 由 registry 提供，随包带有匹配的 PCRE2 头文件和静态库。直接测试本地 `scoop.regex` 源码时，请先准备仓库指定版本的 PCRE2。下方的 Linux ARM64 原生验证会在测试工作区内完成准备并使用本地源码。
+
 ```sh
 scoop pm members
 scoop test src/scoop.json --release
@@ -64,3 +66,5 @@ CI 和 Release 每次运行都从[官网发行索引](https://release.scoop-lang
 正式站点保留手动部署的 `index.html` 和已有的图标、颜色与分类。首次遇到旧版网站目录，发布工具会从稀疏索引和历史源码归档补齐版本详情，并生成带 `search: 1` 的目录。后续发布只合并当前包，遇到并发更新时重新读取最新目录再合并。
 
 发布后用 `scoop pm search --refresh` 查看目录，用 `scoop pm info scoop:scoop.json --refresh` 检查版本详情。已发布的版本保持不变，修订包介绍和作者时发布新的补丁版本。
+
+带原生输入的库通过 `supported-targets` 显式选择 `wasm32-unknown-wasmgc`。该目标的 PCRE2 和 Skia 归档在 Linux 上由 Emscripten 7.0.5 构建。发版前，CI 选择的 Scoop 版本需要已提供该目标和相应构建脚本。

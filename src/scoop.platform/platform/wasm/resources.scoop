@@ -1,0 +1,27 @@
+package scoop.platform.resources
+
+/** Copies one file supplied by --web-resource into an immutable array.
+ * @throws IllegalArgumentException If the name was not deployed in this application.
+ */
+public fun resourceBytes(name: String): Array<Byte> {
+    @Unsafe {
+        return name
+            .withUtf8Bytes { bytes, length ->
+                @Unsafe {
+                    val size = readResource(bytes, length, None)
+                    if (size < 0L) throw IllegalArgumentException(Some(name))
+                    val result = MutableArray<Byte>(size) { _ -> 0 }
+                    result
+                        .withDataPointer { address, _ ->
+                            @Unsafe {
+                                readResource(bytes, length, Some(address.cast<UInt8>()))
+                            }
+                        }
+                    return@withUtf8Bytes result.toArray()
+                }
+            }
+    }
+}
+
+@Extern(name = "scoop_platform_web_resource")
+private fun readResource(name: Ptr<UInt8>, length: Long, out: Ptr<UInt8>?): Long

@@ -4,23 +4,6 @@ import scoop.platform.io.checkNativeStatus
 import scoop.platform.io.failNative
 
 /**
- * A native thread identity suitable for equality and hashing within this process.
- */
-public struct ThreadId(
-    /** Native thread identity value. */
-    val value: ULong
-) : Equals<ThreadId>, Hash {
-    /**
-     * Compares native thread identity values.
-     */
-    public override operator fun equals(other: ThreadId): Boolean = value == other.value
-    /**
-     * Hashes the native thread identity.
-     */
-    public override fun hash(): Long = value.hash()
-}
-
-/**
  * Returns the identity of the calling native thread.
  */
 public fun currentThreadId(): ThreadId {

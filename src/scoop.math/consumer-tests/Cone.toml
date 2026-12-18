@@ -6,10 +6,17 @@ name = "math-consumer"
 version = "0.1.0"
 kind = "library"
 
+[[test.sources]]
+path = "tests"
+
+[[test.sources]]
+path = "native-tests"
+when = {arch = ["aarch64", "x86_64"]}
+
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
-"scoop:scoop.math" = "0.1.1"
+"scoop:scoop.math" = "0.1.4"
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"

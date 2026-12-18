@@ -1,12 +1,8 @@
 package scoop.charset
 
-import scoop.text.backend.fullCasefold
 import scoop.text.backend.rootLowercase
 import scoop.text.backend.rootUppercase
 import scoop.text.backend.unicodeAlphanumeric
-
-/** Returns extended-grapheme boundaries as scalar indices, using fixed Unicode 18 rules. */
-public fun graphemeBoundaries(text: String): Array<Long> = segmentGraphemes(text.toCharArray())
 
 /** Returns locale-independent dictionary word boundaries as scalar indices, including non-word segments. */
 public fun wordBoundaries(text: String): Array<Long> = segmentWords(text.toCharArray())
@@ -45,6 +41,3 @@ public fun unicodeLowercase(text: String): String = rootLowercase(text)
 
 /** Applies root-locale uppercase with full string context and multi-scalar mappings. */
 public fun unicodeUppercase(text: String): String = rootUppercase(text)
-
-/** Applies locale-independent Unicode full case folding for caseless matching. */
-public fun unicodeCasefold(text: String): String = fullCasefold(text)

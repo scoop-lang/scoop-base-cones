@@ -1,0 +1,4 @@
+package scoop.platform.concurrent
+
+/** A single execution thread owns all resources in this application instance. */
+public fun currentThreadId(): ThreadId = ThreadId(1uL)

@@ -5,23 +5,6 @@ import scoop.test.*
 @Test
 private class UnicodeTextTests {
     @Test
-    fun `root case mapping preserves complete context expansions NUL and BOM`() {
-        assertEquals("ος", rootLowercase("ΟΣ"))
-        assertEquals("οσα", rootLowercase("ΟΣΑ"))
-        assertEquals("ος", rootLowercase("ΟΣ ").slice(0L, 2L))
-        assertEquals("οσ\u{0301}α", rootLowercase("ΟΣ\u{0301}Α"))
-        assertEquals("ος\u{0301}", rootLowercase("ΟΣ\u{0301}"))
-        assertEquals("\u{03C3}", rootLowercase("Σ"))
-        assertEquals("i\u{0307}", rootLowercase("İ"))
-        assertEquals("STRASSE FF", rootUppercase("Straße ﬀ"))
-        assertEquals("σσss", fullCasefold("Σςß"))
-        assertEquals("\u{FEFF}a\u{0000}ss", fullCasefold("\u{FEFF}A\u{0000}ß"))
-        assertEquals("", rootLowercase(""))
-        assertEquals("", rootUppercase(""))
-        assertEquals("", fullCasefold(""))
-    }
-
-    @Test
     fun `NFC handles Hangul exclusions stable long combining runs and independent values`() {
         assertEquals("각", normalizeNfc("\u{1100}\u{1161}\u{11A8}"))
         assertEquals("\u{09CB}", normalizeNfc("\u{09C7}\u{09BE}"))

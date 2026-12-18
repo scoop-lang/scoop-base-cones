@@ -1,0 +1,10 @@
+package scoop.regex
+
+internal class RegexHandle internal constructor(internal var value: ULong) {
+    release {
+        if (value != 0UL)
+            @Unsafe {
+                regexFree(value)
+            }
+    }
+}

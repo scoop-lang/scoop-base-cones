@@ -1,0 +1,9 @@
+package scoop.charset
+
+import scoop.text.backend.fullCasefold
+
+/** Returns extended-grapheme boundaries as scalar indices, using fixed Unicode 18 rules. */
+public fun graphemeBoundaries(text: String): Array<Long> = segmentGraphemes(text.toCharArray())
+
+/** Applies locale-independent Unicode full case folding for caseless matching. */
+public fun unicodeCasefold(text: String): String = fullCasefold(text)

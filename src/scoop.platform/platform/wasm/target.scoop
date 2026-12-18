@@ -1,0 +1,5 @@
+package scoop.platform.system
+
+internal fun currentOperatingSystem(): OperatingSystem = OperatingSystem.Unknown
+
+internal fun currentArchitecture(): Architecture = Architecture.Wasm32
