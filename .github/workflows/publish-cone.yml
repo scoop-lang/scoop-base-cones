@@ -10,6 +10,10 @@ on:
         description: Library checkout used by the Scoop native recipes (base or ui)
         type: string
         required: true
+      scoop-version:
+        description: Scoop release containing the target catalog and native recipes
+        type: string
+        default: 0.1.0-alpha.2
       tools-ref:
         description: Revision of scoop-base-cones providing the workflow's scripts
         type: string
@@ -26,7 +30,7 @@ permissions:
   contents: read
 
 env:
-  SCOOP_VERSION: 0.1.0-alpha.2
+  SCOOP_VERSION: ${{ inputs.scoop-version }}
   # Use the same writer in the dry run and the upload, independently of the installed PM.
   REGISTRY_WRITER_REF: b97e8470dc1cbacc3dcacfc5d404946f847f180d
 
@@ -126,6 +130,14 @@ jobs:
           fi
           sudo apt-get update
           sudo apt-get install -y "${packages[@]}"
+      - if: matrix.target == 'wasm32-unknown-wasmgc'
+        name: Install Emscripten for WebAssembly archives
+        run: |
+          git clone --quiet --no-checkout https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          git -C "$RUNNER_TEMP/emsdk" checkout --quiet 7f4280111b8477703938110161e480c85229f710
+          "$RUNNER_TEMP/emsdk/emsdk" install 7.0.5
+          "$RUNNER_TEMP/emsdk/emsdk" activate 7.0.5
+          echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
       - if: endsWith(matrix.target, '-musl')
         name: Make Linux UAPI headers available to musl-gcc
         run: |
@@ -140,6 +152,11 @@ jobs:
           TARGET: ${{ matrix.target }}
           CONE_RECIPES: ${{ toJSON(matrix.recipes) }}
         run: python tools/scripts/registry/build_native.py compiler native-work "$TARGET"
+      - if: matrix.target == 'wasm32-unknown-wasmgc' && contains(matrix.recipes, 'pcre2')
+        name: Check regex length conversions
+        run: |
+          emcc -O2 -Wextra -Werror -I native-work/inputs/include compiler/sysroot/libraries/base/scripts/tests/regex_sizes.c -o native-work/sizes.mjs
+          node native-work/sizes.mjs
       - uses: actions/upload-artifact@v7
         with:
           name: native-${{ matrix.target }}

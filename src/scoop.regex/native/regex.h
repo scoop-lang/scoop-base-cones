@@ -7,6 +7,21 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* The all-ones PCRE2_SIZE is a sentinel, never an explicit length. */
+#if SIZE_MAX < INT64_MAX
+#define SCOOP_REGEX_MAX_SIZE (SIZE_MAX - 1)
+#else
+#define SCOOP_REGEX_MAX_SIZE INT64_MAX
+#endif
+
+static inline bool scoop_regex_size(int64_t value) {
+    return (uint64_t)value <= SCOOP_REGEX_MAX_SIZE;
+}
+
+static inline bool scoop_regex_growth(PCRE2_SIZE current, PCRE2_SIZE required) {
+    return required > current && required <= SCOOP_REGEX_MAX_SIZE;
+}
+
 typedef struct {
     uint64_t handle;
     int32_t code;

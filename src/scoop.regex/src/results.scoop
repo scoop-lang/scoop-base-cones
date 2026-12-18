@@ -79,7 +79,8 @@ public class MatchGroups internal constructor(
     }
 }
 
-internal fun copyRegexNames(handle: ULong): Array<RegexName> {
+internal fun copyRegexNames(owner: RegexHandle): Array<RegexName> {
+    val handle = owner.value
     try {
         @Unsafe {
             return Array<RegexName>(regexNameCount(handle)) { index ->
@@ -91,6 +92,7 @@ internal fun copyRegexNames(handle: ULong): Array<RegexName> {
         }
     } catch (error: Throwable) {
         @Unsafe {
+            owner.value = 0UL
             regexFree(handle)
         }
         throw error

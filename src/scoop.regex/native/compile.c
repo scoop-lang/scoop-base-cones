@@ -2,6 +2,8 @@
 #include <string.h>
 
 ScoopRegexCompile scoop_regex_compile(const uint8_t *pattern, int64_t length, uint32_t flags) {
+    if (!scoop_regex_size(length))
+        return (ScoopRegexCompile){0, PCRE2_ERROR_NOMEMORY, 0};
     uint32_t options = PCRE2_UTF | PCRE2_UCP | PCRE2_NEVER_BACKSLASH_C;
     if (flags & 1)
         options |= PCRE2_CASELESS;
@@ -29,8 +31,10 @@ ScoopRegexCompile scoop_regex_compile(const uint8_t *pattern, int64_t length, ui
         pcre2_compile(pattern, (PCRE2_SIZE)length, options, &code, &offset, context);
     pcre2_compile_context_free(context);
     /* JIT is optional: the compiled interpreter code remains usable on any JIT failure. */
+#ifndef __wasm__
     if (compiled)
         pcre2_jit_compile(compiled, PCRE2_JIT_COMPLETE);
+#endif
     if (code == PCRE2_ERROR_HEAP_FAILED)
         code = PCRE2_ERROR_NOMEMORY;
     return (ScoopRegexCompile){(uint64_t)(uintptr_t)compiled, code, (int64_t)offset};
@@ -49,12 +53,16 @@ ScoopRegexName scoop_regex_name(uint64_t handle, int64_t index) {
     PCRE2_SPTR table = NULL;
     pcre2_pattern_info(scoop_regex_code(handle), PCRE2_INFO_NAMEENTRYSIZE, &width);
     pcre2_pattern_info(scoop_regex_code(handle), PCRE2_INFO_NAMETABLE, &table);
+    if (!scoop_regex_size(index) || !width || (uint64_t)index >= (uint64_t)scoop_regex_name_count(handle))
+        return (ScoopRegexName){0};
     PCRE2_SPTR entry = table + (size_t)index * width;
     return (ScoopRegexName){entry + 2, (int64_t)strlen((const char *)entry + 2),
                             (int64_t)((entry[0] << 8) | entry[1])};
 }
 
 int64_t scoop_regex_message(int32_t code, uint8_t *output, int64_t capacity) {
+    if (!scoop_regex_size(capacity) || capacity == 0)
+        return 0;
     int length = pcre2_get_error_message(code, output, (PCRE2_SIZE)capacity);
     if (length >= 0)
         return length;

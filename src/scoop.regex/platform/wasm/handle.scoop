@@ -1,0 +1,3 @@
+package scoop.regex
+
+internal class RegexHandle internal constructor(internal var value: ULong)

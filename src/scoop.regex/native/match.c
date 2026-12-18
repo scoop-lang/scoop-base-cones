@@ -2,6 +2,10 @@
 
 ScoopRegexMatch scoop_regex_match(uint64_t handle, const uint8_t *input, int64_t length,
                                   int64_t start, uint32_t options, int32_t mode, bool captures) {
+    if (!scoop_regex_size(length))
+        return (ScoopRegexMatch){.code = PCRE2_ERROR_NOMEMORY};
+    if (start < 0 || start > length)
+        return (ScoopRegexMatch){.code = PCRE2_ERROR_BADOFFSET};
     pcre2_code *code = scoop_regex_code(handle);
     pcre2_match_data *data = captures ? pcre2_match_data_create_from_pattern(code, NULL)
                                       : pcre2_match_data_create(1, NULL);
@@ -31,6 +35,8 @@ int64_t scoop_regex_group_count(uint64_t data) {
 }
 
 ScoopRegexRange scoop_regex_group(uint64_t data, int64_t group) {
+    if (group < 0 || group >= scoop_regex_group_count(data))
+        return (ScoopRegexRange){-1, -1};
     PCRE2_SIZE *vector = pcre2_get_ovector_pointer(scoop_regex_data(data));
     PCRE2_SIZE start = vector[group * 2];
     PCRE2_SIZE end = vector[group * 2 + 1];

@@ -98,8 +98,8 @@ def plan(project, compiler, tag):
             read_manifest(project)["registry"]["default"], group, name, cone["version"]
         )
     # Only opt in Cones that declare or have published Wasm support.
-    wasm = catalog["wasm_gc"]
-    if targets is not None and wasm["canonical"] in targets:
+    wasm = catalog.get("wasm_gc")
+    if wasm and targets is not None and wasm["canonical"] in targets:
         facts[wasm["canonical"]] = {k: wasm[k] for k in ("os", "arch", "env")}
     if targets is None and "sources" in manifest:
         enabled = [
@@ -113,12 +113,14 @@ def plan(project, compiler, tag):
         raise ValueError(f"{tag} has no supported targets")
     matrix = []
     for target in sorted(facts if targets is None else targets):
+        if target not in facts:
+            raise ValueError(f"{tag} requires a toolchain that supports {target}")
         f = facts[target]
         needed = recipes(manifest, f)
         if needed:
             runner = (
                 "ubuntu-26.04"
-                if target == wasm["canonical"]
+                if wasm and target == wasm["canonical"]
                 else {
                     "darwin": "xcode-27",
                     "ios": "xcode-27",
