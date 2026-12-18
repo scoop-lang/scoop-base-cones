@@ -1,6 +1,6 @@
 # scoop.platform
 
-wasm32 GC 只提供实例内的 currentThreadId、ThreadId、MonotonicInstant 和 MonotonicTimeSource。使用同一实例和单线程执行，时钟来自 Emscripten 单调时间。
+wasm32 GC 支持 resourceBytes(name) 从应用加载用 --web-resource 发布的文件，还提供实例内的 currentThreadId、ThreadId、MonotonicInstant 和 MonotonicTimeSource。使用同一实例和单线程执行，时钟来自 Emscripten 单调时间。
 
 跨平台的同步操作系统接口，提供文件、目录、进程、线程、锁、内存、时钟与网络。公共类型保留操作系统返回的错误信息和路径表示；平台特有扩展由 `scoop.os.*` 的独立 Cone 提供。
 

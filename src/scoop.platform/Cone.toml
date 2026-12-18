@@ -219,6 +219,10 @@ c_flags = ["-Wextra", "-Werror"]
 path = "native/wasm_clock.c"
 when = { env = "wasmgc" }
 
+[[native.sources]]
+path = "native/wasm_resources.c"
+when = { env = "wasmgc" }
+
 [[native.libraries]]
 name = "Security"
 kind = "framework"
