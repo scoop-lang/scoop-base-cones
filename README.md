@@ -10,6 +10,8 @@
 
 工作区通过根清单的 overrides 使用本地库。首次发布时依次发布 `scoop.std`、`scoop.platform`、`scoop.concurrent`、`scoop.asyncio`。前两个库仅需工具链提供 `scoop.core` 和测试用的 `scoop.test`。
 
+使用发行版工具链检查 `scoop.markdown` 时，`scoop.regex` 由 registry 提供，随包带有匹配的 PCRE2 头文件和静态库。直接测试本地 `scoop.regex` 源码时，请先准备仓库指定版本的 PCRE2。下方的 Linux ARM64 原生验证会在测试工作区内完成准备并使用本地源码。
+
 ```sh
 scoop pm members
 scoop test src/scoop.json --release
