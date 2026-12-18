@@ -13,7 +13,6 @@ on:
       scoop-version:
         description: Scoop release containing the target catalog and native recipes
         type: string
-        default: 0.1.0-alpha.2
       tools-ref:
         description: Revision of scoop-base-cones providing the workflow's scripts
         type: string
@@ -30,7 +29,7 @@ permissions:
   contents: read
 
 env:
-  SCOOP_VERSION: ${{ inputs.scoop-version }}
+  SCOOP_VERSION: ${{ inputs.scoop-version || vars.SCOOP_VERSION || '0.1.0-alpha.2' }}
   # Use the same writer in the dry run and the upload, independently of the installed PM.
   REGISTRY_WRITER_REF: b97e8470dc1cbacc3dcacfc5d404946f847f180d
 
@@ -83,6 +82,7 @@ jobs:
           sparse-checkout: |
             scripts
             compiler/target-data
+            sysroot/libraries
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
@@ -122,7 +122,7 @@ jobs:
       - if: runner.os == 'Linux'
         name: Install native build dependencies
         env:
-          GUI: ${{ contains(matrix.recipes, 'skia') || contains(matrix.recipes, 'gtk') || contains(matrix.recipes, 'tray') }}
+          GUI: ${{ matrix.os == 'linux' && (contains(matrix.recipes, 'skia') || contains(matrix.recipes, 'gtk') || contains(matrix.recipes, 'tray')) }}
         run: |
           packages=(build-essential cmake ninja-build musl-tools linux-libc-dev)
           if [[ "$GUI" == true ]]; then
