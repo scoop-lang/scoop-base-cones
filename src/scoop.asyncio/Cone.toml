@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.asyncio"
-version = "0.1.3"
+version = "0.1.4"
 kind = "library"
 description = "异步读写文件和网络数据，管理计时器与子进程"
 categories = ["base", "io"]
@@ -223,7 +223,7 @@ when = { os = ["darwin", "linux", "windows", "hmos"] }
 "scoop:scoop.os.nix" = { version = "0.1.0", when = { os = ["darwin", "linux"] } }
 "scoop:scoop.crypto" = { version = "0.1.0", when = { os = ["darwin", "linux", "windows"] } }
 "scoop:scoop.test" = "0.1.0"
-"scoop.tests:asyncio-native" = { version = "0.1.1", path = "test-native" }
+"scoop.tests:asyncio-native" = { version = "0.1.2", path = "test-native" }
 
 [native]
 include = [

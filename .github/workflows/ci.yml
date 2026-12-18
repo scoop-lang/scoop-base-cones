@@ -32,6 +32,9 @@ jobs:
           - runner: ubuntu-26.04
             target: x86_64-unknown-linux-gnu
             driver: scoop
+          - runner: ubuntu-26.04-arm
+            target: aarch64-unknown-linux-gnu
+            driver: scoop
           - runner: xcode-27
             target: aarch64-apple-darwin
             driver: scoop
@@ -59,10 +62,40 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: amd64
+      - if: matrix.target == 'aarch64-unknown-linux-gnu'
+        uses: actions/checkout@v7
+        with:
+          repository: scoop-lang/scoop
+          ref: v${{ needs.scoop.outputs.version }}
+          path: .compiler
+          sparse-checkout: |
+            scripts
+            compiler/target-data
+            sysroot/libraries
+          persist-credentials: false
+      - if: matrix.target == 'aarch64-unknown-linux-gnu'
+        name: Build and test native Cones with their release inputs
+        env:
+          CONE_RECIPES: '["compression","openssl","pcre2"]'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build linux-libc-dev
+          python -m pip install 'tomli-w>=1.2,<2'
+          work="$RUNNER_TEMP/base-native"
+          mkdir -p .compiler/sysroot/libraries/base
+          ln -s "$GITHUB_WORKSPACE/vendor" .compiler/sysroot/libraries/base/vendor
+          python scripts/registry/build_native.py .compiler "$work" "$TARGET"
+          mkdir "$work/$TARGET"
+          tar xf "$work/$TARGET.tar" -C "$work/$TARGET"
+          python scripts/registry/test_linux_arm64.py "$work" "$work/test-base"
+          echo "TEST_WORKSPACE=$work/test-base" >> "$GITHUB_ENV"
       - name: Check the workspace sources for this target
-        run: python scripts/check_workspace.py "$TARGET" --driver "$DRIVER"
+        run: |
+          cd "${TEST_WORKSPACE:-$GITHUB_WORKSPACE}"
+          python "$GITHUB_WORKSPACE/scripts/check_workspace.py" "$TARGET" --driver "$DRIVER"
       - name: Run release-mode Cone tests
         run: |
+          cd "${TEST_WORKSPACE:-$GITHUB_WORKSPACE}"
           "$DRIVER" test --release -p scoop:scoop.std -p scoop:scoop.platform
           "$DRIVER" test src/scoop.json --release
           "$DRIVER" test src/scoop.concurrent --release

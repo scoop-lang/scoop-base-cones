@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.compression"
-version = "0.1.1"
+version = "0.1.2"
 kind = "library"
 description = "压缩与解压 gzip、zlib、DEFLATE、Brotli 和 zstd 数据"
 categories = ["base", "compression"]

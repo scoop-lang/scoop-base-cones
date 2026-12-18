@@ -8,7 +8,6 @@ import subprocess
 import tempfile
 import tomllib
 from pathlib import Path
-from urllib.parse import urljoin
 
 from native_inputs import STATIC, applies, family, filecopy, localize_test_includes, native_assets
 
@@ -32,24 +31,6 @@ def find_cone(project, group, name):
         if (cone["group"], cone["name"]) == (group, name):
             return path.relative_to(project), path in helpers
     raise ValueError(f"{group}:{name} is not a workspace member or a local test dependency")
-
-
-def published_targets(base, group, name, version):
-    # Earlier releases recorded platform coverage only in their published manifests.
-    url = urljoin(base, f"packages/{group}/{name}.json")
-    with tempfile.TemporaryDirectory() as tmp:
-        index = Path(tmp) / "index.json"
-        status = subprocess.check_output(
-            ["curl", "-sSL", "--retry", "3", "-w", "%{http_code}", "-o", index, url], text=True
-        )
-        if status == "404":
-            return None
-        if status != "200":
-            raise ValueError(f"HTTP {status} reading {url}")
-        versions = json.loads(index.read_bytes())["versions"]
-    # PM writes versions in SemVer order. On retry use the tagged version itself.
-    record = next((r for r in versions if r["version"] == version), versions[-1])
-    return record.get("supported-targets")
 
 
 def recipes(manifest, target):
@@ -79,6 +60,20 @@ def recipes(manifest, target):
     return sorted(selected)
 
 
+def supported_targets(manifest, facts):
+    """Use the current native inputs, never a previous release's platform list."""
+    native = manifest.get("native")
+    if not native:
+        return None
+    if "supported-targets" in manifest["cone"]:
+        return manifest["cone"]["supported-targets"]
+    sources = manifest.get("sources") or native.get("sources") or [{}]
+    return [
+        target for target, fields in facts.items()
+        if any(applies(source.get("when", {}), fields) for source in sources)
+    ]
+
+
 def plan(project, compiler, tag):
     parts = tag.split("/")
     if len(parts) != 3:
@@ -92,19 +87,7 @@ def plan(project, compiler, tag):
     with (compiler / "compiler/target-data/targets.toml").open("rb") as source:
         catalog = tomllib.load(source)
     facts = {t["canonical"]: {k: t[k] for k in ("os", "arch", "env")} for t in catalog["targets"]}
-    targets = cone.get("supported-targets")
-    if targets is None:
-        targets = published_targets(
-            read_manifest(project)["registry"]["default"], group, name, cone["version"]
-        )
-    if targets is None and "sources" in manifest:
-        enabled = [
-            t
-            for t, f in facts.items()
-            if any(applies(s.get("when", {}), f) for s in manifest["sources"])
-        ]
-        if len(enabled) != len(facts):
-            targets = enabled
+    targets = supported_targets(manifest, facts)
     if targets == []:
         raise ValueError(f"{tag} has no supported targets")
     matrix = []
@@ -160,7 +143,9 @@ def stage(project, data, native):
 
     root = project / data["path"]
     manifest = read_manifest(root)
-    if data["targets"] is not None:
+    if data["targets"] is None:
+        manifest["cone"].pop("supported-targets", None)
+    else:
         manifest["cone"]["supported-targets"] = data["targets"]
     if data["helper"]:
         prepare_helper(root, project, manifest)
@@ -175,7 +160,8 @@ def stage(project, data, native):
                     "registry": workspace["registry"]["default"],
                 }
     facts = data["facts"]
-    native_assets(manifest, root, sorted(facts), facts, native, project / "vendor", {})
+    if manifest.get("native"):
+        native_assets(manifest, root, sorted(facts), facts, native, project / "vendor", {})
     if not (root / "LICENSE").is_file():
         for license in ("LICENSE-MIT", "LICENSE-APACHE"):
             filecopy(project / license, root / license)
