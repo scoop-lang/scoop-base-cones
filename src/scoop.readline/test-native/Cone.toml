@@ -16,6 +16,7 @@ readme = "README.md"
 
 [[sources]]
 path = "src"
+when = { os = ["darwin", "linux", "windows"] }
 [[sources]]
 path = "platform/unix"
 when = { os = ["darwin", "linux"] }

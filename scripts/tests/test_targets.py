@@ -13,6 +13,7 @@ FACTS = {
     ARM: {"arch": "aarch64", "os": "linux", "env": "gnu"},
     "x86_64-unknown-linux-gnu": {"arch": "x86_64", "os": "linux", "env": "gnu"},
     "aarch64-apple-darwin": {"arch": "aarch64", "os": "darwin", "env": "none"},
+    "aarch64-unknown-linux-ohos": {"arch": "aarch64", "os": "hmos", "env": "ohos"},
     "aarch64-apple-ios": {"arch": "aarch64", "os": "ios", "env": "none"},
     "x86_64-pc-windows-msvc-ucrt": {
         "arch": "x86_64",
@@ -48,6 +49,15 @@ class TargetTests(unittest.TestCase):
                     self.assertNotIn("supported-targets", doc["cone"])
                     self.assertIsNone(targets)
                     self.assertFalse(recipes(doc, FACTS[ARM]))
+
+    def test_readline_helper_requires_a_pty_backend(self):
+        doc = read_manifest(ROOT / "src/scoop.readline/test-native")
+        expected = {
+            target
+            for target, facts in FACTS.items()
+            if facts["os"] in {"darwin", "linux", "windows"}
+        }
+        self.assertEqual(set(supported_targets(doc, FACTS)), expected)
 
     def test_pure_packages_drop_stale_targets(self):
         manifest = {"cone": {"supported-targets": ["aarch64-apple-darwin"]}}
