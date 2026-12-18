@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.regex"
-version = "0.1.2"
+version = "0.1.3"
 kind = "library"
 description = "用 PCRE2 正则表达式搜索、捕获和替换 UTF-8 文本"
 categories = ["base", "text"]

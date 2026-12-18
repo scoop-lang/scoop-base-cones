@@ -26,9 +26,25 @@ scoop pm package -p scoop:scoop.json --list
 
 跨目标原生库和兼容当前发行布局的构建入口见 [Scoop 构建说明](https://github.com/scoop-lang/scoop/blob/main/scripts/README.md)。
 
+## Linux ARM64 原生验证
+
+在 aarch64 Linux（glibc）上使用匹配工具链的 Scoop 源码目录。下方的 `$compiler/sysroot/libraries/base` 应指向这份工作区，可在独立的编译器源码副本中创建该链接。需要 Python 3.11+、tomli-w、CMake、Ninja、Make、Perl 和 C/C++ 编译工具。运行异步测试的内核和容器策略须允许 `io_uring_setup`、`io_uring_register` 和 `io_uring_enter`。
+
+```sh
+compiler=../scoop
+target=aarch64-unknown-linux-gnu
+work=$(mktemp -d)
+CONE_RECIPES='["compression","openssl","pcre2"]' python3 scripts/registry/build_native.py "$compiler" "$work" "$target"
+mkdir "$work/$target"
+tar xf "$work/$target.tar" -C "$work/$target"
+python3 scripts/registry/test_linux_arm64.py "$work" "$work/test-base"
+```
+
+测试在新目录使用发布脚本组装静态库、头文件和工作区覆盖项，覆盖适用的原生主包及通过测试依赖引入的原生辅助包。仅适用其他系统的包保留原有范围。
+
 ## CI 与 registry 发布
 
-PR 和 `main` 的 CI 在 Linux x86-64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行标准库、平台库、JSON、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
+PR 和 `main` 的 CI 在 Linux x86-64、Linux ARM64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行标准库、平台库、JSON、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
 
 每个 Cone 独立发版。先修改并合入对应 `Cone.toml` 的版本，再推送格式为 `<group>/<name>/v<version>` 的标签。下面以 `scoop.json 0.1.1` 为例。
 
@@ -39,7 +55,7 @@ git push origin refs/tags/scoop/scoop.json/v0.1.1
 
 标签触发的 Release 会查询同一提交在 `main` 上由 push 触发的 CI。已有成功记录时直接复用，未找到或查询失败时运行完整 CI。同一提交发布多个包时，可以等 `main` 的 CI 通过后再分别推送标签。
 
-每个标签单独核对清单，按需从该提交的 vendor 源码构建各目标的原生输入，用 Scoop PM 生成源码包、目标包和索引。工作区引用的本地测试辅助 Cone 也可用自己的坐标发版。先发布新依赖，再发布引用它的库。目标范围优先取清单的 `supported-targets`，旧库未声明时沿用 registry 记录的范围。Actions 中手动运行 **Release** 并输入同样格式的坐标，即可从所选 Git ref 生成可下载的 `registry-candidate` 预演产物。
+每个标签单独核对清单，按需从该提交的 vendor 源码构建各目标的原生输入，用 Scoop PM 生成源码包、目标包和索引。工作区引用的本地测试辅助 Cone 也可用自己的坐标发版。先发布新依赖，再发布引用它的库。纯 Scoop 包省略 `supported-targets`，包括仅测试依赖使用原生代码的包。自带原生输入的包按当前清单的 `supported-targets` 或源文件的平台条件选择目标，发布时不再继承旧版本的平台列表。Actions 中手动运行 **Release** 并输入同样格式的坐标，即可从所选 Git ref 生成可下载的 `registry-candidate` 预演产物。
 
 在仓库 **Settings → Secrets and variables → Actions** 配置两个 secrets `R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`，以及两个 variables `R2_ENDPOINT_URL`（R2 S3 API endpoint）和 `R2_BUCKET_NAME`（`registry`）。标签发布先写 `archives/` 下的归档和 `metadata/<group>/<name>/<version>.json` 版本详情，再条件更新 `packages/<group>/<name>.json` 并同步 `packages.json` 搜索目录。上传中断可从 Actions 重跑失败作业。上传时若该版本已存在且元数据与归档相同，会跳过归档和单包索引的写入，保留撤回状态并重新同步目录。内容冲突时发布失败，不能覆盖已有版本。
 

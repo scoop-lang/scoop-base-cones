@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.http"
-version = "0.1.2"
+version = "0.1.3"
 kind = "library"
 description = "编解码 HTTP 报文，处理 HTTP/2 会话和 WebSocket 帧"
 categories = ["base", "network"]

@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.db.sqlite"
-version = "0.1.1"
+version = "0.1.2"
 kind = "library"
 description = "连接 SQLite 数据库，支持内存库和本地文件"
 categories = ["base", "database"]

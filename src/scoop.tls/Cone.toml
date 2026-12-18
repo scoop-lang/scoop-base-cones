@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.tls"
-version = "0.1.2"
+version = "0.1.3"
 kind = "library"
 description = "TLS 握手、证书验证与加密字节流"
 categories = ["base", "network"]
@@ -30,7 +30,7 @@ path = "tests"
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
 "scoop.tests:crypto-certificates" = { version = "0.1.1", path = "../scoop.crypto/test-certificates" }
-"scoop.tests:tls-system-native" = { version = "0.1.1", path = "test-native" }
+"scoop.tests:tls-system-native" = { version = "0.1.2", path = "test-native" }
 
 [native]
 include = [

@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop.tests"
 name = "asyncio-native"
-version = "0.1.1"
+version = "0.1.2"
 kind = "library"
 description = "异步 I/O 的原生测试辅助工具"
 categories = ["tests", "io"]

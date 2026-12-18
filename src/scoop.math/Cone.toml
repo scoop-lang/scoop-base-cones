@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.math"
-version = "0.1.2"
+version = "0.1.3"
 kind = "library"
 description = "整数溢出检查、浮点运算、大整数与十进制计算"
 categories = ["base", "math"]

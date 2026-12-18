@@ -1,0 +1,65 @@
+"""Registry target selection must be independent of previous releases."""
+
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts/registry"))
+from release import read_manifest, recipes, supported_targets  # noqa: E402
+
+ARM = "aarch64-unknown-linux-gnu"
+FACTS = {
+    ARM: {"arch": "aarch64", "os": "linux", "env": "gnu"},
+    "x86_64-unknown-linux-gnu": {"arch": "x86_64", "os": "linux", "env": "gnu"},
+    "aarch64-apple-darwin": {"arch": "aarch64", "os": "darwin", "env": "none"},
+    "aarch64-apple-ios": {"arch": "aarch64", "os": "ios", "env": "none"},
+    "x86_64-pc-windows-msvc-ucrt": {
+        "arch": "x86_64",
+        "os": "windows",
+        "env": "msvc-ucrt",
+    },
+}
+
+
+class TargetTests(unittest.TestCase):
+    def test_workspace_and_helpers(self):
+        members = {ROOT / path for path in read_manifest(ROOT)["workspace"]["members"]}
+        helpers = {
+            (member / dep["path"]).resolve()
+            for member in members
+            for dep in read_manifest(member).get("test-dependencies", {}).values()
+            if isinstance(dep, dict) and "path" in dep
+        }
+        excluded = {
+            "scoop.os.ios",
+            "scoop.os.macos",
+            "scoop.os.windows",
+            "registry-native",
+        }
+        for folder in sorted(members | helpers):
+            doc = read_manifest(folder)
+            name = doc["cone"]["name"]
+            with self.subTest(name=name):
+                targets = supported_targets(doc, FACTS)
+                if doc.get("native"):
+                    self.assertEqual(ARM in targets, name not in excluded)
+                else:
+                    self.assertNotIn("supported-targets", doc["cone"])
+                    self.assertIsNone(targets)
+                    self.assertFalse(recipes(doc, FACTS[ARM]))
+
+    def test_pure_packages_drop_stale_targets(self):
+        manifest = {"cone": {"supported-targets": ["aarch64-apple-darwin"]}}
+        self.assertIsNone(supported_targets(manifest, FACTS))
+
+    def test_static_recipes(self):
+        for name, recipe in {
+            "crypto": "openssl",
+            "tls": "openssl",
+            "regex": "pcre2",
+            "compression": "compression",
+            "http": "compression",
+        }.items():
+            doc = read_manifest(ROOT / "src" / f"scoop.{name}")
+            self.assertIn(recipe, recipes(doc, FACTS[ARM]))

@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop.tests"
 name = "readline-native"
-version = "0.1.1"
+version = "0.1.2"
 kind = "library"
 description = "交互式行编辑的原生测试辅助工具"
 categories = ["tests", "terminal"]
