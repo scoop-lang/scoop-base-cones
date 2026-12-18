@@ -1,0 +1,49 @@
+// Fixed ICU4X 2.4 / Unicode 18 V2 symbols and state machines.
+package scoop.charset
+
+import scoop.compiler.includeBytes
+
+private const val wordProperties: Array<Byte> = includeBytes(
+    "../data/segmenter/word-properties.bin"
+)
+
+private const val wordStates: Array<Byte> = includeBytes("../data/segmenter/word-states.bin")
+
+private const val wordTransitions: Array<Byte> = includeBytes(
+    "../data/segmenter/word-transitions.bin"
+)
+
+internal fun wordRules(): BreakRules = BreakRules(wordProperties, wordStates, wordTransitions)
+
+private fun segmentRules(
+    characters: Array<Char>,
+    start: Long,
+    end: Long,
+    rules: BreakRules,
+    dictionary: Boolean
+): Array<Long> {
+    val result = ArrayList<Long>()
+    result.add(start)
+    var symbols: MutableArray<UByte>? = None
+    var position = start
+    while (position < end) {
+        when (nextRuleBoundary(characters, position, end, rules, dictionary)) {
+            case Plain(val boundary) -> {
+                result.add(boundary);
+                position = boundary
+            }
+
+            case Complex(val runStart, val runEnd, val script) -> {
+                if (runStart > position) result.add(runStart)
+                if (script != DictionaryScript.Cj)
+                    symbols = Some(symbols ?: MutableArray<UByte>(characters.size) { _ -> 0u })
+                appendDictionaryBreaks(characters, runStart, runEnd, script, result, symbols)
+                position = runEnd
+            }
+        }
+    }
+    return result.toArray()
+}
+
+internal fun segmentWords(characters: Array<Char>, dictionaries: Boolean = true): Array<Long> =
+    segmentRules(characters, 0L, characters.size, wordRules(), dictionaries)

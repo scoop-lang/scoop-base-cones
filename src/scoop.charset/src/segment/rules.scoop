@@ -2,11 +2,11 @@
 // Copyright Unicode, Inc.; see vendor/text_backend/segmenter/LICENSE.
 package scoop.charset
 
-private enum RuleBoundary {
+internal enum RuleBoundary {
     Plain(val offset: Long), Complex(val start: Long, val end: Long, val script: DictionaryScript)
 }
 
-private fun nextRuleBoundary(
+internal fun nextRuleBoundary(
     characters: Array<Char>,
     start: Long,
     end: Long,
@@ -45,41 +45,21 @@ private fun nextRuleBoundary(
     }
 }
 
-private fun segmentRules(
-    characters: Array<Char>,
-    start: Long,
-    end: Long,
-    rules: BreakRules,
-    dictionary: Boolean
-): Array<Long> {
-    val result = ArrayList<Long>()
-    result.add(start)
-    var symbols: MutableArray<UByte>? = None
-    var position = start
-    while (position < end) {
-        when (nextRuleBoundary(characters, position, end, rules, dictionary)) {
-            case Plain(val boundary) -> {
-                result.add(boundary);
-                position = boundary
-            }
-
-            case Complex(val runStart, val runEnd, val script) -> {
-                if (runStart > position) result.add(runStart)
-                if (script != DictionaryScript.Cj)
-                    symbols = Some(symbols ?: MutableArray<UByte>(characters.size) { _ -> 0u })
-                appendDictionaryBreaks(characters, runStart, runEnd, script, result, symbols)
-                position = runEnd
-            }
-        }
-    }
-    return result.toArray()
-}
-
 internal fun segmentGraphemes(
     characters: Array<Char>,
     start: Long = 0L,
     end: Long = characters.size
-): Array<Long> = segmentRules(characters, start, end, graphemeRules(), false)
-
-internal fun segmentWords(characters: Array<Char>, dictionaries: Boolean = true): Array<Long> =
-    segmentRules(characters, 0L, characters.size, wordRules(), dictionaries)
+): Array<Long> {
+    val result = ArrayList<Long>()
+    val rules = graphemeRules()
+    result.add(start)
+    var position = start
+    while (position < end) {
+        position = when (nextRuleBoundary(characters, position, end, rules, false)) {
+            case Plain(val boundary) -> boundary
+            case Complex(_, _, _) -> throw IllegalStateException(Some("invalid grapheme rule"))
+        }
+        result.add(position)
+    }
+    return result.toArray()
+}

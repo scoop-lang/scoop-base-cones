@@ -46,6 +46,7 @@ members = [
 default = "https://registry.scoop-lang.org/"
 
 [overrides]
+"scoop:scoop.text.backend" = { path = "src/scoop.text.backend" }
 "scoop:scoop.regex" = { path = "src/scoop.regex" }
 "scoop:scoop.math" = { path = "src/scoop.math" }
 "scoop:scoop.std" = { path = "src/scoop.std" }

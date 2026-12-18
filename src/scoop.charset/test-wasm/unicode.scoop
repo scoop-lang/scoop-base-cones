@@ -1,0 +1,16 @@
+package scoop.charset
+
+import scoop.test.*
+
+@Test private class GraphemeTests {
+    @Test fun scalarPositions() {
+        val boundaries = graphemeBoundaries("e\u0301中👩‍💻🇨🇳")
+        assertEquals(5L, boundaries.size)
+        assertEquals(0L, boundaries[0L])
+        assertEquals(2L, boundaries[1L])
+        assertEquals(3L, boundaries[2L])
+        assertEquals(6L, boundaries[3L])
+        assertEquals(8L, boundaries[4L])
+        assertEquals("strasse", unicodeCasefold("Straße"))
+    }
+}

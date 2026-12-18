@@ -1,5 +1,7 @@
 # scoop.text.backend
 
+wasm32 GC 选入大小写折叠及其共享的标量属性与 UTF-8 支持。此目标不提供 NFC。
+
 共享 Unicode 基础库，使用固定 Unicode 18.0.0 数据实现 NFC、完整 root 大小写、默认非 Turkic casefold 和必要的字符属性查询。charset、IDNA 与需要这些规则的系统库通过普通 Cone 依赖复用算法。
 
 ## 主要能力

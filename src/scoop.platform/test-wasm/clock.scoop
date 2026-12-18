@@ -1,0 +1,16 @@
+package scoop.platform.time
+
+import scoop.platform.concurrent.currentThreadId
+import scoop.test.*
+
+@Test private class InstanceClockTests {
+    @Test fun reading() {
+        val id = currentThreadId()
+        val first = MonotonicTimeSource.now()
+        val mark = MonotonicTimeSource.markNow()
+        val second = MonotonicTimeSource.now()
+        assertTrue(second >= first)
+        assertTrue(MonotonicTimeSource.markNow() >= mark)
+        assertEquals(id, currentThreadId())
+    }
+}

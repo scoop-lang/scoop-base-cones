@@ -1,0 +1,18 @@
+package scoop.platform.concurrent
+
+/**
+ * A thread identity suitable for equality and hashing within this process.
+ */
+public struct ThreadId(
+    /** Thread identity value. */
+    val value: ULong
+) : Equals<ThreadId>, Hash {
+    /**
+     * Compares thread identity values.
+     */
+    public override operator fun equals(other: ThreadId): Boolean = value == other.value
+    /**
+     * Hashes the thread identity.
+     */
+    public override fun hash(): Long = value.hash()
+}
