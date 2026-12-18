@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.http.server"
-version = "0.1.2"
+version = "0.1.3"
 kind = "library"
 description = "通过路由和中间件构建 HTTP 服务"
 categories = ["base", "network"]
