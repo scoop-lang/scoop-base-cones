@@ -414,3 +414,23 @@ when = {os = "linux"}
 [[native.sources]]
 path = "native/tty/resize_darwin.c"
 when = {os = "darwin"}
+
+[[sources]]
+path = "src/system/target.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/system/os_string.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/system/os_string_utf16.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/fs/path.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/fs/path_syntax.scoop"
+when = { env = "wasmgc" }

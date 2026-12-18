@@ -9,7 +9,9 @@ public enum OperatingSystem {
     /** The Windows operating-system family. */
     Windows,
     /** HarmonyOS using the OHOS native ABI. */
-    Hmos
+    Hmos,
+    /** The target does not select an operating system. */
+    Unknown
 }
 
 /** The processor architecture selected by the compilation target. */
@@ -17,7 +19,9 @@ public enum Architecture {
     /** The 64-bit Arm architecture. */
     Aarch64,
     /** The 64-bit x86 architecture. */
-    X86_64
+    X86_64,
+    /** WebAssembly with 32-bit linear addresses. */
+    Wasm32
 }
 
 /** The operating-system family of the compiled target. */
@@ -25,30 +29,3 @@ public val operatingSystem: OperatingSystem = currentOperatingSystem()
 
 /** The architecture of the compiled target. */
 public val architecture: Architecture = currentArchitecture()
-
-private fun currentOperatingSystem(): OperatingSystem {
-    @Unsafe
-    {
-        return when (nativeOperatingSystem()) {
-            case 0 -> OperatingSystem.Darwin
-            case 1 -> OperatingSystem.Linux
-            case 2 -> OperatingSystem.Windows
-            else -> OperatingSystem.Hmos
-        }
-    }
-}
-
-private fun currentArchitecture(): Architecture {
-    @Unsafe
-    {
-        return if (nativeArchitecture() == 0) Architecture.Aarch64 else Architecture.X86_64
-    }
-}
-
-@GCLeaf
-@Extern(name = "scoop_platform_operating_system")
-private fun nativeOperatingSystem(): Int
-
-@GCLeaf
-@Extern(name = "scoop_platform_architecture")
-private fun nativeArchitecture(): Int
