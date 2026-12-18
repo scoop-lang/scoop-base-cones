@@ -97,6 +97,10 @@ def plan(project, compiler, tag):
         targets = published_targets(
             read_manifest(project)["registry"]["default"], group, name, cone["version"]
         )
+    # Only opt in Cones that declare or have published Wasm support.
+    wasm = catalog["wasm_gc"]
+    if targets is not None and wasm["canonical"] in targets:
+        facts[wasm["canonical"]] = {k: wasm[k] for k in ("os", "arch", "env")}
     if targets is None and "sources" in manifest:
         enabled = [
             t
@@ -112,13 +116,17 @@ def plan(project, compiler, tag):
         f = facts[target]
         needed = recipes(manifest, f)
         if needed:
-            runner = {
-                "darwin": "xcode-27",
-                "ios": "xcode-27",
-                "hmos": "xcode-27",
-                "linux": "ubuntu-26.04-arm" if f["arch"] == "aarch64" else "ubuntu-26.04",
-                "windows": "windows-2025",
-            }[f["os"]]
+            runner = (
+                "ubuntu-26.04"
+                if target == wasm["canonical"]
+                else {
+                    "darwin": "xcode-27",
+                    "ios": "xcode-27",
+                    "hmos": "xcode-27",
+                    "linux": "ubuntu-26.04-arm" if f["arch"] == "aarch64" else "ubuntu-26.04",
+                    "windows": "windows-2025",
+                }[f["os"]]
+            )
             matrix.append({"target": target, "os": f["os"], "runner": runner, "recipes": needed})
     return {
         "path": path.as_posix(),

@@ -1,4 +1,4 @@
-//! dep: scoop:scoop.math:0.1.1
+//! dep: scoop:scoop.math:0.1.4
 
 import scoop.math.*
 

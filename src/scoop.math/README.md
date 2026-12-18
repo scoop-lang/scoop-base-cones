@@ -2,6 +2,8 @@
 
 数学库，提供定宽整数受检算术、Float／Double 数学函数，以及不可变的大整数和十进制数。适合需要明确溢出、精度和舍入规则的数值计算。
 
+在 `wasm32-unknown-wasmgc` 上构建源码时，先激活 Emscripten SDK。浮点函数使用目标 libm，保留融合乘加的单次舍入。只使用纯 Scoop 算法的应用可以链接成单个 Wasm 模块。调用 C 入口的应用会生成包含装载入口 `app.mjs` 的 `.web` 目录。
+
 ## 主要 API
 
 | 需求 | 入口 |
@@ -18,7 +20,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.math" = "0.1.1"
+"scoop:scoop.math" = "0.1.4"
 ```
 
 以下片段使用公开 API：
