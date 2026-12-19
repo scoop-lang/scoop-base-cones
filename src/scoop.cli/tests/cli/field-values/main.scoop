@@ -1,6 +1,7 @@
 package scoop.cli.tests.cli.field_values
 
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 import scoop.cli.*
 
 struct Port(val value: Int) {
@@ -54,7 +55,7 @@ private class ApiTests {
     fun stableFields() {
         val parser = CliParser(CliConfig("raw"), Raw)
         val fields = parsed(parser.parse(["--value=auto", "--items=bad", "--items=2", "--flag", "--choice=Hot", "--leftover=x", "--escaped=bad"]))
-        gcCollect()
+        exerciseHeap()
         val value = fields.required("value")
         fails("/value", { value.readLong() })
         equal(value.readString(), "auto")

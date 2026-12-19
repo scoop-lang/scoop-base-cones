@@ -74,6 +74,13 @@ def main():
         openssl_flags = ["--perl", "C:/Strawberry/perl/bin/perl.exe"]
 
     for recipe in json.loads(os.environ["CONE_RECIPES"]):
+        if recipe == "compression" and target == "wasm32-unknown-wasmgc":
+            from compression_backends import PACKAGES
+            from library_sources import BASE
+            import wasm_compression
+
+            wasm_compression.build(PACKAGES, BASE / "vendor", work, output, os.cpu_count() or 2)
+            continue
         prefix = output / "openssl" if recipe == "openssl" else output
         options = ["--target", target, "--build-dir", work / recipe, "--prefix", prefix]
         if recipe in ("gtk", "tray"):

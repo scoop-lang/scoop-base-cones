@@ -1,6 +1,7 @@
 package scoop.json.tests.values.values
 
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 import scoop.json.*
 
 struct Data(val id: Long, val text: String? = None) {
@@ -32,7 +33,7 @@ private fun exercise() {
         encoder.keyed().end()
     })
     val immutable = Json.encodeToValue(8L, writer)
-    gcCollect()
+    exerciseHeap()
     rejectEncode("") { holder.encoder!!.keyed().field("late") }
     check(Json.decodeFromValue(immutable, Data.Companion).id == 8L)
     rejectDecode("/id") { Json.decodeFromValue(Json.decodeFromString("{\"id\":false}", JsonValue.Companion), Data.Companion) }

@@ -1,0 +1,3 @@
+package scoop.compression
+
+internal class CompressionHandle(var value: ULong, var pressure: Long)

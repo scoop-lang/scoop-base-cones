@@ -3,6 +3,7 @@ package scoop.charset
 import scoop.compiler.includeStr
 import scoop.collections.joinToString
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 import scoop.text.*
 
 private fun verifyBreaks(expected: List<Long>, actual: List<Long>) {
@@ -127,7 +128,7 @@ private class ScoopSegmentationTests {
         val boundaries = wordBoundaries(text)
         assertEquals(text.charLength, boundaries[boundaries.size - 1L])
         assertEquals(text, graphemes(text).joinToString(""))
-        gcCollect()
+        exerciseHeap()
         verifyBreaks([0L, 5L, 10L], wordBoundaries("エディターエディター"))
     }
 }

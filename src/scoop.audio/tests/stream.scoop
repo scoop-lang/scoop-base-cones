@@ -7,10 +7,6 @@ import scoop.platform.time.sleep
 import scoop.test.*
 import scoop.time.Duration
 
-internal fun stereoPcm(values: List<Int>): Array<Float> = Array<Float>(values.size * 2L) { i ->
-    values[i / 2L].toFloat() / 32768.0f
-}
-
 private fun awaitFlag(flag: AtomicBoolean) {
     val start = MonotonicTimeSource.markNow()
     while (!flag.load() && start.elapsedNow() < Duration.seconds(2L))

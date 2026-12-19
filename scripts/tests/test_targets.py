@@ -58,25 +58,20 @@ class TargetTests(unittest.TestCase):
         }
         self.assertEqual(set(supported_targets(doc, FACTS)), expected)
 
-    def test_cli_publishes_only_desktop_targets(self):
-        doc = read_manifest(ROOT / "src/scoop.cli")
-        self.assertCountEqual(
-            supported_targets(doc, FACTS),
-            [
-                "aarch64-apple-darwin",
-                "aarch64-unknown-linux-gnu",
-                "aarch64-unknown-linux-musl",
-                "x86_64-apple-darwin",
-                "x86_64-pc-windows-msvc-ucrt",
-                "x86_64-unknown-linux-gnu",
-                "x86_64-unknown-linux-musl",
-                "x86_64-w64-windows-llvm-mingw-msvcrt",
-                "x86_64-w64-windows-llvm-mingw-ucrt",
-            ],
-        )
+    def test_pure_packages_are_portable(self):
+        for path in read_manifest(ROOT)["workspace"]["members"]:
+            doc = read_manifest(ROOT / path)
+            if not doc.get("native"):
+                with self.subTest(path=path):
+                    self.assertIsNone(supported_targets(doc, FACTS))
 
-    def test_unrestricted_pure_package(self):
-        self.assertIsNone(supported_targets(read_manifest(ROOT / "src/scoop.std"), FACTS))
+    def test_compression_includes_wasm_archives(self):
+        doc = read_manifest(ROOT / "src/scoop.compression")
+        self.assertIn("wasm32-unknown-wasmgc", supported_targets(doc, FACTS))
+        self.assertEqual(
+            recipes(doc, {"arch": "wasm32", "os": "none", "env": "wasmgc"}),
+            ["compression"],
+        )
 
     def test_static_recipes(self):
         for name, recipe in {

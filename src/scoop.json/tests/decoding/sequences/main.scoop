@@ -1,6 +1,7 @@
 package scoop.json.tests.decoding.sequences
 
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 import scoop.json.Json
 
 object SequenceReader : ValueDecoder<Long> {
@@ -19,7 +20,7 @@ object SequenceReader : ValueDecoder<Long> {
         check(!first.hasNext)
         reject("/2") { first.element() }
         check(!first.hasNext)
-        gcCollect()
+        exerciseHeap()
         check(String.decode(child) == "first")
         check(String.decode(child) == String.decode(second.element()))
         check(Long.decode(next) == Long.decode(second.element()))

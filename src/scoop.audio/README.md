@@ -1,6 +1,8 @@
 # scoop.audio
 
-桌面默认设备的音频播放库，可预载短 WAV 音效，并把连续 PCM 流与多个音效共同混音。macOS 使用 Core Audio，Linux GNU 使用 PulseAudio／ALSA，Windows 使用 WASAPI。
+默认设备的音频播放库，可预载短 WAV 音效，并把连续 PCM 流与多个音效共同混音。macOS 使用 Core Audio，Linux GNU 使用 PulseAudio／ALSA，Windows 使用 WASAPI。
+
+Wasm GC 在浏览器中通过 Web Audio 播放。请在用户交互后打开设备，使用 `tryWrite` 写入 PCM。队列已满时让出事件循环，稍后继续写入。如果需要等待浏览器回调，`write` 和 `drain` 会抛出 `AudioException`。
 
 ## 主要 API
 

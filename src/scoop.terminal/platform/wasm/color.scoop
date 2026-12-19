@@ -1,0 +1,4 @@
+package scoop.terminal.style
+
+// The Wasm host does not import the process environment.
+internal fun colorVariable(name: String): String? = None

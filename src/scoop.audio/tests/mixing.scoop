@@ -9,6 +9,10 @@ internal val shotWav = includeBytes("data/shot.wav")
 
 internal val blastWav = includeBytes("data/blast.wav")
 
+internal fun stereoPcm(values: List<Int>): Array<Float> = Array<Float>(values.size * 2L) { i ->
+    values[i / 2L].toFloat() / 32768.0f
+}
+
 // Pull the same mix that the device callback requests, in specified buffer sizes.
 @Extern(name = "scoop_audio_mix")
 private fun renderFrames(mixer: Ptr<Unit>, samples: Ptr<Float>, frames: UInt): Int

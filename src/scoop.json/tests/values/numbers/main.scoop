@@ -1,6 +1,7 @@
 package scoop.json.tests.values.numbers
 
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 import scoop.json.*
 
 object Capture : ValueDecoder<Array<JsonValue>> {
@@ -13,7 +14,7 @@ object Capture : ValueDecoder<Array<JsonValue>> {
         rejectDecode("/a~1~0/1") { Double.decode(exponent) }
         val second = JsonValue.Companion.decode(exponent)
         sequence.end()
-        gcCollect()
+        exerciseHeap()
         check(Json.encodeToString(JsonValue.Companion.decode(large), JsonValue.Companion) == "18446744073709551616")
         return [first, second]
     }
@@ -22,7 +23,7 @@ object Capture : ValueDecoder<Array<JsonValue>> {
 private fun exercise() {
     for (text in ["18446744073709551616", "0.12345678901234567890123456789", "1e400", "-0", "-12.3400E+007"]) {
         val saved = Json.decodeFromString(text, JsonValue.Companion)
-        gcCollect()
+        exerciseHeap()
         check(Json.encodeToString(saved, JsonValue.Companion) == text)
         check(Json.encodeToString(Json.encodeToValue(saved, JsonValue.Companion), JsonValue.Companion) == text)
     }

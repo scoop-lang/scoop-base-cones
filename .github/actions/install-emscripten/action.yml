@@ -1,0 +1,12 @@
+name: Install Emscripten
+description: Use the same Emscripten toolchain for Wasm tests and releases
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        git clone --quiet --no-checkout https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+        git -C "$RUNNER_TEMP/emsdk" checkout --quiet 7f4280111b8477703938110161e480c85229f710
+        "$RUNNER_TEMP/emsdk/emsdk" install 7.0.5
+        "$RUNNER_TEMP/emsdk/emsdk" activate 7.0.5
+        echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"

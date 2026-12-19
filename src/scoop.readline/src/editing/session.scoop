@@ -24,7 +24,7 @@ public class EditingSession public constructor(
     /** Current line editing configuration. */
     public val config: Config = readlineConfig(),
     /** History backend used by the editor and its callbacks. */
-    public val history: History = FileHistory(config),
+    public val history: History = defaultHistory(config),
     initial: String = "",
     cursor: Long = initial.charLength,
     /** Callback provider used to obtain completion candidates. */

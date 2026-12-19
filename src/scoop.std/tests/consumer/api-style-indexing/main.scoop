@@ -1,6 +1,7 @@
 package scoop.std.tests.consumer.api_style_indexing
 
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 import scoop.collections.*
 
 private fun check(value: Boolean) { if (!value) throw IllegalStateException() }
@@ -24,7 +25,7 @@ private fun exerciseConsumer() {
     check(read(array, 1L) == "new")
     val text: IndexGet<Long, Char> = "a中b".toCharArray()
     check(read(text, 1L) == '中')
-    gcCollect()
+    exerciseHeap()
     check(setter is IndexSet<String, Int> && elements.contains("two"))
 
 }

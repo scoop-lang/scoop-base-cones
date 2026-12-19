@@ -1,0 +1,6 @@
+package scoop.platform.memory
+
+internal class NativeBufferStorage {
+    var pointer: Ptr<Byte>? = None
+    var capacity: Long = 0L
+}

@@ -39,7 +39,7 @@ internal class ManualExecutor: CoroutineExecutor {
     }
 }
 
-private class ManualTicket(private val owner: ManualExecutor): ExecutorTask {
+private class ManualTicket(public override val owner: ManualExecutor): ManualTask {
     private val active = AtomicBoolean(true)
     public override val executor: CoroutineExecutor get() = owner
     public override fun dispatch(work: CoroutineWork) {
@@ -48,9 +48,6 @@ private class ManualTicket(private val owner: ManualExecutor): ExecutorTask {
     public override fun dispatchResume(work: CoroutineWork) {
         owner.resumed.fetchAdd(1)
         dispatch(work)
-    }
-    public override fun dispatchBlocking(work: BlockingWork) {
-        owner.enqueue { work.run() }
     }
     public override fun complete() {
         assertTrue(active.exchange(false))

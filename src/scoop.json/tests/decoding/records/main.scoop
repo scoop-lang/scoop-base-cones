@@ -1,6 +1,7 @@
 package scoop.json.tests.decoding.records
 
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 import scoop.json.Json
 
 object RecordReader : ValueDecoder<Long> {
@@ -34,7 +35,7 @@ object RecordReader : ValueDecoder<Long> {
         first.end()
         first.end()
         reject("/text") { Long.decode(text) }
-        gcCollect()
+        exerciseHeap()
         check(String.decode(text) == "retained")
         check(String.decode(first.required("text")) == "retained")
         check(nullValue.singleValue().isNull())

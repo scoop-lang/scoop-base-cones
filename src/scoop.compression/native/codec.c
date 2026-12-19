@@ -10,6 +10,7 @@ uint64_t scoop_compression_new(comp_options options, const void *dictionary,
   codec->has_dictionary = dictionary_size != 0;
   if (options.format < 0 || options.format > 4 || options.max_output < -1 ||
       options.max_window < -1 || options.max_window == 0 ||
+      (options.max_window > 0 && (uint64_t)options.max_window > SIZE_MAX) ||
       (options.format != 4 && (dictionary_size || options.max_window >= 0))) {
     comp_fail(codec, COMP_PARAMETER, 0,
               "invalid compression format, dictionary or limit options");

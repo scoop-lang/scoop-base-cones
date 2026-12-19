@@ -2,6 +2,8 @@
 
 压缩库，在同一个 Cone 中提供内存、增量、同步流和异步流接口。支持 gzip、zlib、raw DEFLATE、Brotli 与 zstd，默认通用压缩使用 zstd level 3。
 
+Wasm GC 支持全部五种格式的内存、增量和同步流接口，以及 DEFLATE 消息。发布包附带 Emscripten 构建的 zlib-ng、Brotli 和 zstd。使用 `use` 或 `close()` 释放编解码器和缓冲区。异步流需要原生目标上的 `scoop.asyncio`。
+
 ## 主要 API
 
 | 需求 | 入口 |

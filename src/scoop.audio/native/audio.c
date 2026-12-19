@@ -14,6 +14,8 @@
 #define MA_ENABLE_ALSA
 #elif defined(_WIN32)
 #define MA_ENABLE_WASAPI
+#elif defined(__EMSCRIPTEN__)
+#define MA_ENABLE_WEBAUDIO
 #endif
 #define MA_NO_RESOURCE_MANAGER
 #define MA_NO_ENCODING
@@ -107,7 +109,12 @@ static void wake_producers(Output *out) {
 
 // A timeout lets a producer notice a stopped device even without a callback.
 static ma_result wait_for_progress(Output *out, uint32_t observed) {
-#if defined(__APPLE__)
+#if defined(__EMSCRIPTEN__)
+  // Web Audio drains the ring on the same event thread. The caller must yield.
+  (void)out;
+  (void)observed;
+  return MA_BUSY;
+#elif defined(__APPLE__)
   int result = os_sync_wait_on_address_with_timeout(
       &out->progress, observed, sizeof(out->progress),
       OS_SYNC_WAIT_ON_ADDRESS_NONE, OS_CLOCK_MACH_ABSOLUTE_TIME, 250000000);
@@ -199,11 +206,12 @@ void scoop_audio_destroy(Output *out) {
 static bool complete_wave(const uint8_t *bytes, size_t size) {
   if (size < 12 || memcmp(bytes, "RIFF", 4) || memcmp(bytes + 8, "WAVE", 4))
     return false;
-  size_t end = 8ull + ma_dr_wav_bytes_to_u32(bytes + 4);
-  if (end < 12 || end > size)
+  uint32_t payload = ma_dr_wav_bytes_to_u32(bytes + 4);
+  if (payload < 4 || payload > size - 8)
     return false;
+  size_t end = 8 + (size_t)payload;
   uint16_t alignment = 0;
-  for (size_t at = 12; at + 8 <= end;) {
+  for (size_t at = 12; end - at >= 8;) {
     const uint8_t *chunk = bytes + at;
     size_t length = ma_dr_wav_bytes_to_u32(chunk + 4);
     at += 8;
@@ -214,13 +222,15 @@ static bool complete_wave(const uint8_t *bytes, size_t size) {
       alignment = ma_dr_wav_bytes_to_u16(bytes + at + 12);
     if (!memcmp(chunk, "data", 4))
       return length > 0 && (!alignment || length % alignment == 0);
+    if (length == end - at)
+      break;
     at += length + (length & 1);
   }
   return false;
 }
 
 AudioResult scoop_audio_load(const uint8_t *bytes, int64_t size) {
-  if (size < 0 || !complete_wave(bytes, (size_t)size))
+  if (size < 0 || (uint64_t)size > SIZE_MAX || !complete_wave(bytes, (size_t)size))
     return (AudioResult){NULL, MA_INVALID_FILE};
   Clip *clip = calloc(1, sizeof(*clip));
   if (!clip)

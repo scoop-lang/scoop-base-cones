@@ -1,6 +1,7 @@
 package scoop.json.tests.consumer.baseline_cone
 
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 import scoop.json.Json
 
 private fun exerciseConsumer(args: Array<String>) {
@@ -24,7 +25,7 @@ private fun exerciseConsumer(args: Array<String>) {
     check(predicate.matches("linux", "x86_64", "gnu") && predicate.matches("linux", "aarch64", "musl"))
     check(!predicate.matches("darwin", "aarch64", "none"))
     val encoded = Json.encodeToString(full, Manifest.Companion)
-    gcCollect()
+    exerciseHeap()
     check(Json.encodeToString(Json.decodeFromString(encoded, Manifest.Companion), Manifest.Companion) == encoded)
     val empty = Json.decodeFromString("""{"schema":1,"cone":{"group":"dev.example","name":"empty","version":"1.2.3-beta.1+build.007","kind":"executable"},"sources":[],"test":{"sources":[]},"native":{}}""", Manifest.Companion)
     check(empty.sources!!.size == 0L && empty.test.sources!!.size == 0L)

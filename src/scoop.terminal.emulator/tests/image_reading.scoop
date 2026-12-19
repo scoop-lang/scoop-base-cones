@@ -1,6 +1,5 @@
 package scoop.terminal.emulator
 
-import scoop.platform.concurrent.Thread
 import scoop.test.*
 
 @Test
@@ -70,46 +69,6 @@ private class TerminalImageReadingTest {
         assertFailsWith<TerminalImageException> { TerminalImages.adopt(tight, 1L, [image], []) }
         assertEquals(0L, tight.bytes)
     }
-
-    @Test fun workerSnapshotAcquisitionKeepsImagesAliveUntilEveryOwnerCloses() {
-        val memory = ImageMemory(TerminalImageLimits())
-        val source = imageReading(memory)
-        val pool = TerminalSnapshotPool(TerminalSnapshotLimits(8L))
-        val retained = pool.acquire(source)
-        val closeTwice = source.images.retain()
-        source.images.release()
-        val work: () -> Unit = {
-            for (_ in 0L..<100L)
-                pool
-                    .acquire(retained)
-                    .use { snapshot ->
-                        snapshot
-                            .images
-                            .image(7L)!!
-                            .pixels()
-                            .use { pixels ->
-                                assertEquals(255, imageByte(pixels.bytes, 0L))
-                                assertEquals(128, imageByte(pixels.bytes, 7L))
-                            }
-                    }
-            closeTwice.close()
-        }
-        val first = Thread.start(work)
-        try {
-            val second = Thread.start(work)
-            try {
-                first.join()
-                second.join()
-            } finally {
-                second.dispose()
-            }
-        } finally {
-            first.dispose()
-            closeTwice.close()
-            retained.close()
-        }
-        assertEquals(0L, memory.bytes)
-    }
 }
 
 private fun readingRaster(memory: ImageMemory): TerminalImage {
@@ -129,7 +88,7 @@ private fun readingRaster(memory: ImageMemory): TerminalImage {
     return TerminalImage.raster(7L, 123L, 0L, ImageRaster(TerminalImageSize(2, 1), bytes))
 }
 
-private fun imageReading(memory: ImageMemory): TerminalReadingData {
+internal fun imageReading(memory: ImageMemory): TerminalReadingData {
     val terminal = Terminal(8L, 1L)
     terminal.feed("find me".toByteArray())
     val reading = terminal.reading

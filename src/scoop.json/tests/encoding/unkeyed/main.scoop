@@ -1,6 +1,7 @@
 package scoop.json.tests.encoding.unkeyed
 
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 import scoop.json.Json
 
 object SharedSequence : ValueEncoder<Unit> {
@@ -12,7 +13,7 @@ object SharedSequence : ValueEncoder<Unit> {
         Long.encode(1L, first.element())
         String.encode("second", second.element())
         second.end()
-        gcCollect()
+        exerciseHeap()
         Boolean.encode(true, encoder.unkeyed().element())
         first.end()
         second.end()

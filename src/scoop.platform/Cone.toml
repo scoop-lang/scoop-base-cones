@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.platform"
-version = "0.1.4"
+version = "0.1.5"
 kind = "library"
 description = "跨平台访问文件、进程、线程、时钟与网络"
 categories = ["base", "platform"]
@@ -48,6 +48,9 @@ when = { arch = ["aarch64", "x86_64"] }
 
 [[sources]]
 path = "src/memory"
+
+[[sources]]
+path = "platform/native"
 when = { arch = ["aarch64", "x86_64"] }
 
 [[sources]]
@@ -117,8 +120,32 @@ when = { env = "wasmgc" }
 path = "platform/wasm"
 when = { env = "wasmgc" }
 
+[[sources]]
+path = "src/system/errors.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/io/streams.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/io/buffered.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/io/text.scoop"
+when = { env = "wasmgc" }
+
 [[test.sources]]
 path = "test-wasm"
+when = { env = "wasmgc" }
+
+[[test.sources]]
+path = "tests/memory/numbers.scoop"
+when = { env = "wasmgc" }
+
+[[test.sources]]
+path = "tests/memory/state.scoop"
 when = { env = "wasmgc" }
 
 [dependencies]
@@ -126,6 +153,7 @@ when = { env = "wasmgc" }
 "scoop:scoop.std" = "0.1.0"
 
 [test-dependencies]
+"scoop.tests:runtime" = { path = "../test-runtime", version = "0.1.0" }
 "scoop:scoop.test" = "0.1.0"
 
 [[test.sources]]
@@ -170,19 +198,23 @@ when = {os = ["ios", "hmos"]}
 
 [[test.sources]]
 path = "tests/io/buffered.scoop"
-when = {os = ["ios", "hmos"]}
+when = { os = ["ios", "hmos", "none"] }
 
 [[test.sources]]
 path = "tests/io/pipes.scoop"
 when = {os = ["ios", "hmos"]}
 
 [[test.sources]]
-path = "tests/io/streams.scoop"
+path = "tests/io/directory.scoop"
 when = {os = ["ios", "hmos"]}
 
 [[test.sources]]
+path = "tests/io/streams.scoop"
+when = { os = ["ios", "hmos", "none"] }
+
+[[test.sources]]
 path = "tests/io/support.scoop"
-when = {os = ["ios", "hmos"]}
+when = { os = ["ios", "hmos", "none"] }
 
 [[test.sources]]
 path = "test-darwin"
@@ -263,11 +295,9 @@ when = {os = "ios"}
 
 [[native.sources]]
 path = "native/errors.c"
-when = { arch = ["aarch64", "x86_64"] }
 
 [[native.sources]]
 path = "native/memory.c"
-when = { arch = ["aarch64", "x86_64"] }
 
 [[native.sources]]
 path = "native/io.c"

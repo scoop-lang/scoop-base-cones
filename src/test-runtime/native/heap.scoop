@@ -1,0 +1,4 @@
+package scoop.tests.runtime
+
+/** Request a collection while the caller keeps its test values live. */
+public fun exerciseHeap() = gcCollect()

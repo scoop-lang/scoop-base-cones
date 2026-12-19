@@ -15,9 +15,6 @@ public interface TransactionalSqlConnection : SqlConnection {
     public suspend fun beginTransaction(options: DbCallOptions = DbCallOptions()): SqlTransaction
 }
 
-/** A zero-based bind slot with the exact backend name, including any parameter prefix. */
-public struct SqlParameterInfo(val index: Long, val name: String?)
-
 /** A reusable single-statement execution resource, owned by its connection or transaction. */
 public interface Statement : AsyncCloseable {
     public val isClosed: Boolean

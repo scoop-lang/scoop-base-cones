@@ -1,0 +1,20 @@
+package scoop.audio
+
+import scoop.test.*
+
+@Test
+private class WebAudioStreamTest {
+    @Test fun backpressureYieldsToTheHostInsteadOfSpinning() {
+        AudioOutput().use { output ->
+            val stream = output.openStream(1)
+            val samples = stereoPcm([30])
+            assertEquals(1L, stream.write(samples))
+            assertEquals(0L, stream.tryWrite(samples))
+            assertFailsWith<AudioException> { stream.write(samples) }
+            assertFailsWith<AudioException> { stream.drain() }
+            expectMix(output, [30])
+            stream.drain()
+            assertEquals(1L, stream.consumedFrames)
+        }
+    }
+}

@@ -89,6 +89,7 @@ public class AudioStream internal constructor(
 
     /**
      * Waits for room for at least one frame of nonempty input, then returns the count copied.
+     * On Web Audio, a full queue raises AudioException. Use tryWrite and resume on a later turn.
      *
      * @param samples Interleaved left and right samples; two samples form one frame.
      * @param frameOffset First stereo frame to copy.
@@ -147,6 +148,7 @@ public class AudioStream internal constructor(
 
     /**
      * Waits for submitted frames to reach the mixer. Further writes can use this stream.
+     * On Web Audio, pending frames raise AudioException so the host can run the mixer.
      *
      * @throws IllegalStateException If the stream is closed or another producer operation is active.
      * @throws AudioException If the stream or device reports a failure.

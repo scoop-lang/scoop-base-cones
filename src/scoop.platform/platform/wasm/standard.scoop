@@ -1,0 +1,37 @@
+package scoop.platform.io
+
+import scoop.platform.memory.NativeByteBuffer
+
+@Extern(name = "scoop_host_write", abi = "scoop")
+private fun hostWrite(stream: Int, pointer: Ptr<UInt8>, length: UInt)
+
+@Extern(name = "scoop_host_flush", abi = "scoop")
+private fun hostFlush(stream: Int)
+
+private class StandardSink(private val stream: Int) : ByteSink {
+    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long {
+        requireTransfer(count, buffer.readableBytes)
+        if (count == 0L) return 0L
+        @Unsafe {
+            val read = buffer.borrowReadable(count)
+            try {
+                hostWrite(stream, read.pointer()!!.cast<UInt8>(), count.toUInt())
+            } catch (error: Throwable) {
+                read.complete(0L)
+                throw error
+            }
+            read.complete(count)
+        }
+        return count
+    }
+
+    public override fun flush() {
+        hostFlush(stream)
+    }
+}
+
+/** Writes bytes to the host output stream for this instance. */
+public val standardOutput: ByteSink = StandardSink(1)
+
+/** Writes bytes to the host error stream for this instance. */
+public val standardError: ByteSink = StandardSink(2)

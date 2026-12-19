@@ -2,9 +2,11 @@ package scoop.platform.time
 
 import scoop.platform.concurrent.currentThreadId
 import scoop.test.*
+import scoop.time.Instant
 
 @Test private class InstanceClockTests {
     @Test fun reading() {
+        assertTrue(SystemClock.now() > Instant.fromEpochMilliseconds(0L))
         val id = currentThreadId()
         val first = MonotonicTimeSource.now()
         val mark = MonotonicTimeSource.markNow()

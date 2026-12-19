@@ -1,5 +1,20 @@
 package scoop.platform.time
 
+import scoop.time.Clock
+import scoop.time.Instant
+
+/** The wall clock of this application instance, in milliseconds since the Unix epoch. */
+public object SystemClock : Clock {
+    public override fun now(): Instant {
+        @Unsafe {
+            return Instant.fromEpochMilliseconds(epochMilliseconds())
+        }
+    }
+}
+
+@Extern(name = "scoop_platform_epoch_milliseconds")
+private fun epochMilliseconds(): Long
+
 @GCLeaf
 @Extern(name = "scoop_platform_monotonic_nanos")
 private fun monotonicNanos(): Long

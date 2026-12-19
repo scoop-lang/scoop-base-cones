@@ -1,0 +1,9 @@
+package scoop.concurrent.tests
+
+internal interface ManualTask : ExecutorTask {
+    public val owner: ManualExecutor
+
+    public override fun dispatchBlocking(work: BlockingWork) {
+        owner.enqueue { work.run() }
+    }
+}

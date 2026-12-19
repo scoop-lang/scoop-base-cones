@@ -1,0 +1,40 @@
+package scoop.readline
+
+import scoop.readline.history.*
+import scoop.platform.fs.*
+import scoop.platform.system.OperatingSystem
+import scoop.platform.system.operatingSystem
+import scoop.terminal.event.*
+import scoop.test.*
+
+@Test
+private class FilenameTests {
+    @Test
+    fun filenameCompletionQuotesAndDirectories() {
+        val directory = createTempDirectory(prefix = "readline-completion-")
+        try {
+            directory.resolve(Path.fromString("a b")).writeText("")
+            directory.resolve(Path.fromString("a-dir")).createDirectory()
+            val windows = operatingSystem == OperatingSystem.Windows
+            val separator = if (windows) "\\" else "/"
+            val prefix = directory.toOsString().decodeUtf8() + separator + "a"
+            val completer = FilenameCompleter()
+            val result = completer.completePath(prefix, prefix.charLength)
+            assertEquals(2L, result.candidates.size)
+            val expected = if (windows)
+                "\"" + directory.toOsString().decodeUtf8() + separator + "a b\""
+            else
+                directory.toOsString().decodeUtf8() + separator + "a\\ b"
+            assertEquals(expected, result.candidates[0L].replacement)
+            val quoted = "'" + prefix
+            val quotes = completer.completePath(quoted, quoted.charLength)
+            assertEquals(1L, quotes.start)
+            assertEquals(
+                directory.toOsString().decodeUtf8() + separator + "a b",
+                quotes.candidates[0L].replacement
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+}

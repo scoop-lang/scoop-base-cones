@@ -1,6 +1,7 @@
 package scoop.json.tests.encoding.keyed
 
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 import scoop.json.Json
 
 object SharedRecord : ValueEncoder<Unit> {
@@ -13,7 +14,7 @@ object SharedRecord : ValueEncoder<Unit> {
         String.encode("second", second.field("second"))
         first.end()
         val third = encoder.keyed()
-        gcCollect()
+        exerciseHeap()
         Boolean.encode(true, third.field("third"))
         second.end()
         first.end()

@@ -1,8 +1,10 @@
 # scoop.platform
 
-wasm32 GC 支持 resourceBytes(name) 从应用加载用 --web-resource 发布的文件，还提供实例内的 currentThreadId、ThreadId、MonotonicInstant 和 MonotonicTimeSource。使用同一实例和单线程执行，时钟来自 Emscripten 单调时间。目标查询返回 Architecture.Wasm32 和 OperatingSystem.Unknown。可以构造和组合词法路径，页面文件访问使用显式资源接口。
-
 跨平台的同步操作系统接口，提供文件、目录、进程、线程、锁、内存、时钟与网络。公共类型保留操作系统返回的错误信息和路径表示；平台特有扩展由 `scoop.os.*` 的独立 Cone 提供。
+
+Wasm GC 提供词法路径、`resourceBytes(name)`、原生字节缓冲区、同步字节流与文本流，以及宿主的标准输出和错误流。使用 `--web-resource` 打包要读取的资源。用 `use` 或 `close()` 释放线性内存中的缓冲区。
+
+Wasm GC 在单线程上运行，`currentThreadId` 在实例内保持稳定，`Mutex` 重入会失败。`SystemClock` 和 `MonotonicTimeSource` 分别读取宿主的实时时钟和单调时钟。目标查询返回 `Architecture.Wasm32` 和 `OperatingSystem.Unknown`。
 
 ## 主要 API
 

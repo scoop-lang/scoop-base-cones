@@ -8,7 +8,7 @@
 
 [scoop.std](src/scoop.std/README.md) 和 [scoop.platform](src/scoop.platform/README.md) 由 registry 分发。单文件只隐式依赖 `scoop.core`，使用集合或文件 API 时分别在文件头写 `//! dep: scoop:scoop.std:0.1.0` 或 `//! dep: scoop:scoop.platform:0.1.1`。
 
-工作区通过根清单的 overrides 使用本地库。首次发布时依次发布 `scoop.std`、`scoop.platform`、`scoop.concurrent`、`scoop.asyncio`。前两个库仅需工具链提供 `scoop.core` 和测试用的 `scoop.test`。
+工作区通过根清单的 overrides 使用本地库。首次发布时依次发布 `scoop.std`、`scoop.platform`、`scoop.concurrent`、`scoop.asyncio`。测试还会使用工具链提供的 `scoop.test` 和本地测试辅助库 `scoop.tests:runtime`。
 
 使用发行版工具链检查 `scoop.markdown` 时，`scoop.regex` 由 registry 提供，随包带有匹配的 PCRE2 头文件和静态库。直接测试本地 `scoop.regex` 源码时，请先准备仓库指定版本的 PCRE2。下方的 Linux ARM64 原生验证会在测试工作区内完成准备并使用本地源码。
 
@@ -44,6 +44,22 @@ python3 scripts/registry/test_linux_arm64.py "$work" "$work/test-base"
 
 测试在新目录使用发布脚本组装静态库、头文件和工作区覆盖项，覆盖适用的原生主包及通过测试依赖引入的原生辅助包。仅适用其他系统的包保留原有范围。
 
+## Wasm GC 验证
+
+CI 在 `wasm32-unknown-wasmgc` 上测试 [23 个 Cone](scripts/registry/test_wasm.py)。复现时准备与上节相同的编译器源码目录，安装对应目标 SDK、Node.js 26、Emscripten 7.0.5、Python 3.13、tomli-w、CMake 和 Ninja。
+
+```sh
+compiler=../scoop
+target=wasm32-unknown-wasmgc
+work=$(mktemp -d)
+CONE_RECIPES='["compression","pcre2"]' python3 scripts/registry/build_native.py "$compiler" "$work" "$target"
+mkdir "$work/$target"
+tar xf "$work/$target.tar" -C "$work/$target"
+python3 scripts/registry/test_wasm.py "$work" "$work/test-base"
+```
+
+测试在独立工作区使用本地依赖和发布用的静态库。浏览器音频输出依赖 Web Audio。线程池、文件历史、终端设备访问以及依赖 `scoop.asyncio` 的接口只在相应的原生目标启用。`scoop.crypto` 和 `scoop.asyncio` 暂不支持 Wasm GC。
+
 ## CI 与 registry 发布
 
 PR 和 `main` 的 CI 在 Linux x86-64、Linux ARM64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行标准库、平台库、JSON、命令行、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
@@ -57,7 +73,7 @@ git push origin refs/tags/scoop/scoop.json/v0.1.1
 
 标签触发的 Release 会查询同一提交在 `main` 上由 push 触发的 CI。已有成功记录时直接复用，未找到或查询失败时运行完整 CI。同一提交发布多个包时，可以等 `main` 的 CI 通过后再分别推送标签。
 
-每个标签单独核对清单，按需从该提交的 vendor 源码构建各目标的原生输入，用 Scoop PM 生成源码包、目标包和索引。工作区引用的本地测试辅助 Cone 也可用自己的坐标发版。先发布新依赖，再发布引用它的库。发布时保留当前清单显式声明的 `supported-targets`。`scoop.cli` 限定为 macOS、Linux 和 Windows。未声明平台的纯 Scoop 包保持不限平台，自带原生输入的包按源文件的平台条件选择目标。Actions 中手动运行 **Release** 并输入同样格式的坐标，即可从所选 Git ref 生成可下载的 `registry-candidate` 预演产物。
+每个标签单独核对清单，按需从该提交的 vendor 源码构建各目标的原生输入，用 Scoop PM 生成源码包、目标包和索引。工作区引用的本地测试辅助 Cone 也可用自己的坐标发版。先发布新依赖，再发布引用它的库。发布时保留当前清单显式声明的 `supported-targets`。纯 Scoop 包默认不设平台限制。只有影响构建的平台依赖才需要限制目标，部分接口按平台选入。自带原生输入的包按源文件的平台条件选择目标。Actions 中手动运行 **Release** 并输入同样格式的坐标，即可从所选 Git ref 生成可下载的 `registry-candidate` 预演产物。
 
 在仓库 **Settings → Secrets and variables → Actions** 配置两个 secrets `R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`，以及两个 variables `R2_ENDPOINT_URL`（R2 S3 API endpoint）和 `R2_BUCKET_NAME`（`registry`）。标签发布先写 `archives/` 下的归档和 `metadata/<group>/<name>/<version>.json` 版本详情，再条件更新 `packages/<group>/<name>.json` 并同步 `packages.json` 搜索目录。上传中断可从 Actions 重跑失败作业。上传时若该版本已存在且元数据与归档相同，会跳过归档和单包索引的写入，保留撤回状态并重新同步目录。内容冲突时发布失败，不能覆盖已有版本。
 
@@ -67,4 +83,4 @@ CI 和 Release 每次运行都从[官网发行索引](https://release.scoop-lang
 
 发布后用 `scoop pm search --refresh` 查看目录，用 `scoop pm info scoop:scoop.json --refresh` 检查版本详情。已发布的版本保持不变，修订包介绍和作者时发布新的补丁版本。
 
-带原生输入的库通过 `supported-targets` 显式选择 `wasm32-unknown-wasmgc`。该目标的 PCRE2 和 Skia 归档在 Linux 上由 Emscripten 7.0.5 构建。发版前，CI 选择的 Scoop 版本需要已提供该目标和相应构建脚本。
+带原生输入的库通过 `supported-targets` 显式选择 `wasm32-unknown-wasmgc`。该目标的 PCRE2、zlib-ng、Brotli、zstd 和 Skia 归档在 Linux 上由 Emscripten 7.0.5 构建。发版前，CI 选择的 Scoop 版本需要已提供该目标和相应构建脚本。

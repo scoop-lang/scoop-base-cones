@@ -3,9 +3,10 @@ package scoop.compression
 import scoop.platform.memory.NativeByteBuffer
 
 internal class CompressionCodec(
-    private var handle: ULong, private var pressure: Long,
+    handle: ULong, pressure: Long,
     val format: CompressionFormat, private val encoding: Boolean
 ) : Closeable {
+    private val owner = CompressionHandle(handle, pressure)
     private val busy: AtomicBoolean = AtomicBoolean(false)
     private var phase: Int = 0
     private var inputEnded: Boolean = false
@@ -28,7 +29,7 @@ internal class CompressionCodec(
             if (encoding && ((phase == 1 && action != 1) || (phase == 2 && action != 2))) {
                 throw IllegalStateException(Some("complete the active flush or finish first"))
             }
-            val native = callCompression(handle, input, count, output, capacity, if (inputEnded) 2 else action)
+            val native = callCompression(owner.value, input, count, output, capacity, if (inputEnded) 2 else action)
             if (encoding && action != 0) phase = action
             account(native.memory)
             received = addCompressionCount(received, native.consumed)
@@ -52,7 +53,7 @@ internal class CompressionCodec(
         try {
             if (phase != 3) throw IllegalStateException(Some("finish the current DEFLATE message first"))
             @Unsafe {
-                val info = compressionNextMessage(handle)
+                val info = compressionNextMessage(owner.value)
                 account(info.memory)
                 checkFailure(info.kind, info.code)
             }
@@ -66,7 +67,7 @@ internal class CompressionCodec(
     private fun checkFailure(kind: Int, code: Int) {
         if (kind == 0) return
         @Unsafe {
-            val error = compressionError(kind, code, String.fromCString(compressionMessage(handle)), format)
+            val error = compressionError(kind, code, String.fromCString(compressionMessage(owner.value)), format)
             phase = 4
             failure = Some(error)
             throw error
@@ -74,8 +75,8 @@ internal class CompressionCodec(
     }
 
     private fun account(memory: Long) {
-        @Unsafe { gcAdjustPressure(memory - pressure) }
-        pressure = memory
+        @Unsafe { gcAdjustPressure(memory - owner.pressure) }
+        owner.pressure = memory
     }
 
     private fun enter() {
@@ -85,14 +86,12 @@ internal class CompressionCodec(
     public override fun close() {
         enter()
         try {
-            val owned = handle
-            handle = 0UL
+            val owned = owner.value
+            owner.value = 0UL
             phase = 5
-            if (owned != 0UL) @Unsafe { compressionFree(owned); gcAdjustPressure(-pressure); pressure = 0L }
+            if (owned != 0UL) @Unsafe { compressionFree(owned); gcAdjustPressure(-owner.pressure); owner.pressure = 0L }
         } finally { busy.store(false) }
     }
-
-    release { if (handle != 0UL) @Unsafe { compressionFree(handle); gcAdjustPressure(-pressure) } }
 }
 
 internal fun addCompressionCount(left: Long, right: Long): Long {

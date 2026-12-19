@@ -1,6 +1,5 @@
 package scoop.terminal.style
 
-import scoop.platform.env.environmentVariable
 import scoop.text.contains
 
 private val colorOverride: AtomicInt = AtomicInt(-1)
@@ -20,8 +19,8 @@ public fun resetColorOutput() { colorOverride.store(-1) }
 public fun isColorOutputEnabled(): Boolean {
     val decision = colorOverride.load()
     if (decision >= 0) return decision != 0
-    return when (environmentVariable("NO_COLOR")) {
-        case Some(val value) -> value.toByteArray().size == 0L
+    return when (colorVariable("NO_COLOR")) {
+        case Some(val value) -> value.byteLength == 0L
         case None -> true
     }
 }
@@ -31,14 +30,7 @@ public fun isColorOutputEnabled(): Boolean {
  * 256-color marker, otherwise 8. This does not probe the terminal.
  */
 public fun availableColorCount(): Long {
-    val value = when (environmentVariable("COLORTERM")) {
-        case Some(val text) -> Some(text)
-        case None -> environmentVariable("TERM")
-    }
-    val text = when (value) {
-        case Some(val text) -> text.decodeUtf8Lossy()
-        case None -> ""
-    }
+    val text = colorVariable("COLORTERM") ?: colorVariable("TERM") ?: ""
     return if (text.contains("24bit") || text.contains("truecolor")) 65535L
         else if (text.contains("256")) 256L else 8L
 }

@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.db.sql"
-version = "0.1.1"
+version = "0.1.2"
 kind = "library"
 description = "创建 SQL 会话，使用预编译语句和事务"
 categories = ["base", "database"]
@@ -15,10 +15,17 @@ homepage = "https://scoop-lang.org/"
 documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.db.sql/README.md"
 readme = "README.md"
 
+[[sources]]
+path = "src"
+
+[[sources]]
+path = "async"
+when = { arch = ["aarch64", "x86_64"] }
+
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.db" = { path = "../scoop.db", version = "0.1.1" }
-"scoop:scoop.asyncio" = "0.1.0"
+"scoop:scoop.db" = { path = "../scoop.db", version = "0.1.2" }
+"scoop:scoop.asyncio" = { version = "0.1.0", when = { arch = ["aarch64", "x86_64"] } }
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
