@@ -46,8 +46,7 @@ class TargetTests(unittest.TestCase):
                 if doc.get("native"):
                     self.assertEqual(ARM in targets, name not in excluded)
                 else:
-                    self.assertNotIn("supported-targets", doc["cone"])
-                    self.assertIsNone(targets)
+                    self.assertEqual(targets, doc["cone"].get("supported-targets"))
                     self.assertFalse(recipes(doc, FACTS[ARM]))
 
     def test_readline_helper_requires_a_pty_backend(self):
@@ -59,9 +58,25 @@ class TargetTests(unittest.TestCase):
         }
         self.assertEqual(set(supported_targets(doc, FACTS)), expected)
 
-    def test_pure_packages_drop_stale_targets(self):
-        manifest = {"cone": {"supported-targets": ["aarch64-apple-darwin"]}}
-        self.assertIsNone(supported_targets(manifest, FACTS))
+    def test_cli_publishes_only_desktop_targets(self):
+        doc = read_manifest(ROOT / "src/scoop.cli")
+        self.assertCountEqual(
+            supported_targets(doc, FACTS),
+            [
+                "aarch64-apple-darwin",
+                "aarch64-unknown-linux-gnu",
+                "aarch64-unknown-linux-musl",
+                "x86_64-apple-darwin",
+                "x86_64-pc-windows-msvc-ucrt",
+                "x86_64-unknown-linux-gnu",
+                "x86_64-unknown-linux-musl",
+                "x86_64-w64-windows-llvm-mingw-msvcrt",
+                "x86_64-w64-windows-llvm-mingw-ucrt",
+            ],
+        )
+
+    def test_unrestricted_pure_package(self):
+        self.assertIsNone(supported_targets(read_manifest(ROOT / "src/scoop.std"), FACTS))
 
     def test_static_recipes(self):
         for name, recipe in {
