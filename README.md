@@ -75,6 +75,8 @@ git push origin refs/tags/scoop/scoop.json/v0.1.1
 
 每个标签单独核对清单，按需从该提交的 vendor 源码构建各目标的原生输入，用 Scoop PM 生成源码包、目标包和索引。工作区引用的本地测试辅助 Cone 也可用自己的坐标发版。先发布新依赖，再发布引用它的库。发布时保留当前清单显式声明的 `supported-targets`。纯 Scoop 包默认不设平台限制。只有影响构建的平台依赖才需要限制目标，部分接口按平台选入。自带原生输入的包按源文件的平台条件选择目标。Actions 中手动运行 **Release** 并输入同样格式的坐标，即可从所选 Git ref 生成可下载的 `registry-candidate` 预演产物。
 
+[原生输入清单](scripts/registry/native_inputs.toml) 记录构建配方产出的静态库、提供这些库的 Cone 坐标、公开头文件和许可证。发布计划和打包使用同一份清单，按目标匹配 `native.libraries` 和 `native.include`。使用公共 `include` 的包只带入所声明静态库的头文件。使用独立目录的包按目录及其子目录匹配。每份静态库只随提供方发布，同组的使用方需要声明对应的生产依赖。发布保留清单里的依赖版本和来源。未指定来源的依赖由 Scoop PM 优先匹配工具链产物，再按默认 registry 规则解析。
+
 在仓库 **Settings → Secrets and variables → Actions** 配置两个 secrets `R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`，以及两个 variables `R2_ENDPOINT_URL`（R2 S3 API endpoint）和 `R2_BUCKET_NAME`（`registry`）。标签发布先写 `archives/` 下的归档和 `metadata/<group>/<name>/<version>.json` 版本详情，再条件更新 `packages/<group>/<name>.json` 并同步 `packages.json` 搜索目录。上传中断可从 Actions 重跑失败作业。上传时若该版本已存在且元数据与归档相同，会跳过归档和单包索引的写入，保留撤回状态并重新同步目录。内容冲突时发布失败，不能覆盖已有版本。
 
 CI 和 Release 每次运行都从[官网发行索引](https://release.scoop-lang.org/latest.toml)读取一次最新版本，包括预发布版。各平台使用同一版 Scoop 工具链。[共享发布工作流](.github/workflows/publish-cone.yml) 从对应的 Scoop 版本标签读取目标清单、原生构建脚本和 registry 发布脚本。
