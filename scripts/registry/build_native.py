@@ -63,6 +63,13 @@ def openssl_tools(target):
     return []
 
 
+def skia_options(target, gn, webgpu_ref):
+    options = ["--gn", gn]
+    if target == "wasm32-unknown-wasmgc" and webgpu_ref:
+        options.append("--webgpu")
+    return options
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("compiler", type=Path)
@@ -118,7 +125,7 @@ def main():
             if recipe == "openssl":
                 options += openssl_tools(target)
             if recipe == "skia":
-                options += ["--gn", fetch_gn(work)]
+                options += skia_options(target, fetch_gn(work), os.environ.get("WASM_WEBGPU_REF"))
         subprocess.run([sys.executable, scripts / script, *options], check=True)
     with tarfile.open(work / f"{target}.tar", "w", dereference=True) as archive:
         for item in sorted(output.iterdir()):
