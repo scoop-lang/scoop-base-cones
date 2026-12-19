@@ -46,7 +46,7 @@ python3 scripts/registry/test_linux_arm64.py "$work" "$work/test-base"
 
 ## CI 与 registry 发布
 
-PR 和 `main` 的 CI 在 Linux x86-64、Linux ARM64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行标准库、平台库、JSON、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
+PR 和 `main` 的 CI 在 Linux x86-64、Linux ARM64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行标准库、平台库、JSON、命令行、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
 
 每个 Cone 独立发版。先修改并合入对应 `Cone.toml` 的版本，再推送格式为 `<group>/<name>/v<version>` 的标签。下面以 `scoop.json 0.1.1` 为例。
 
@@ -57,7 +57,7 @@ git push origin refs/tags/scoop/scoop.json/v0.1.1
 
 标签触发的 Release 会查询同一提交在 `main` 上由 push 触发的 CI。已有成功记录时直接复用，未找到或查询失败时运行完整 CI。同一提交发布多个包时，可以等 `main` 的 CI 通过后再分别推送标签。
 
-每个标签单独核对清单，按需从该提交的 vendor 源码构建各目标的原生输入，用 Scoop PM 生成源码包、目标包和索引。工作区引用的本地测试辅助 Cone 也可用自己的坐标发版。先发布新依赖，再发布引用它的库。纯 Scoop 包省略 `supported-targets`，包括仅测试依赖使用原生代码的包。自带原生输入的包按当前清单的 `supported-targets` 或源文件的平台条件选择目标，发布时不再继承旧版本的平台列表。Actions 中手动运行 **Release** 并输入同样格式的坐标，即可从所选 Git ref 生成可下载的 `registry-candidate` 预演产物。
+每个标签单独核对清单，按需从该提交的 vendor 源码构建各目标的原生输入，用 Scoop PM 生成源码包、目标包和索引。工作区引用的本地测试辅助 Cone 也可用自己的坐标发版。先发布新依赖，再发布引用它的库。发布时保留当前清单显式声明的 `supported-targets`。`scoop.cli` 限定为 macOS、Linux 和 Windows。未声明平台的纯 Scoop 包保持不限平台，自带原生输入的包按源文件的平台条件选择目标。Actions 中手动运行 **Release** 并输入同样格式的坐标，即可从所选 Git ref 生成可下载的 `registry-candidate` 预演产物。
 
 在仓库 **Settings → Secrets and variables → Actions** 配置两个 secrets `R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`，以及两个 variables `R2_ENDPOINT_URL`（R2 S3 API endpoint）和 `R2_BUCKET_NAME`（`registry`）。标签发布先写 `archives/` 下的归档和 `metadata/<group>/<name>/<version>.json` 版本详情，再条件更新 `packages/<group>/<name>.json` 并同步 `packages.json` 搜索目录。上传中断可从 Actions 重跑失败作业。上传时若该版本已存在且元数据与归档相同，会跳过归档和单包索引的写入，保留撤回状态并重新同步目录。内容冲突时发布失败，不能覆盖已有版本。
 

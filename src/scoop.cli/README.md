@@ -2,6 +2,8 @@
 
 类型化命令行参数库，将参数声明、解析结果和帮助文本连接到普通 Scoop 类型。支持位置参数、具名选项、flag、重复选项与自定义值解析，适合 executable Cone 的 `main(args)`。
 
+从 0.1.2 起，支持 macOS、Linux 和 Windows 的全部 Scoop 原生目标，包括 Linux ARM64 的 GNU 和 musl 两种环境。
+
 ## 主要 API
 
 | 需求 | 入口 |
@@ -17,7 +19,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.cli" = "0.1.0"
+"scoop:scoop.cli" = "0.1.2"
 ```
 
 以下片段使用公开 API：

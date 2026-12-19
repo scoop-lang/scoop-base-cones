@@ -61,12 +61,12 @@ def recipes(manifest, target):
 
 
 def supported_targets(manifest, facts):
-    """Use the current native inputs, never a previous release's platform list."""
+    """Honor explicit targets, inferring them only for packages with native inputs."""
+    if "supported-targets" in manifest["cone"]:
+        return manifest["cone"]["supported-targets"]
     native = manifest.get("native")
     if not native:
         return None
-    if "supported-targets" in manifest["cone"]:
-        return manifest["cone"]["supported-targets"]
     sources = manifest.get("sources") or native.get("sources") or [{}]
     return [
         target

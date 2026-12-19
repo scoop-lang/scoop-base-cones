@@ -1,4 +1,4 @@
-//! dep: scoop:scoop.cli:0.1.0
+//! dep: scoop:scoop.cli:0.1.2
 
 import scoop.cli.*
 
@@ -17,16 +17,23 @@ struct Options(
 }
 
 fun main(args: Array<String>): Int {
-    val parser = CliParser(CliConfig("options", "Decode repeated and optional values"), Options.Companion)
+    val parser = CliParser(
+        CliConfig("options", "Decode repeated and optional values"),
+        Options.Companion
+    )
     try {
         when (parser.parseCommandLine(args)) {
             case CliResult.HelpRequested -> print(parser.help())
+
             case CliResult.Parsed(val options) -> {
-                for (directory in options.include) println(f"include=${directory}")
-                println(when (options.mode) {
-                    case Mode.Fast -> "mode=Fast"
-                    case Mode.Thorough -> "mode=Thorough"
-                })
+                for (directory in options.include)
+                    println(f"include=${directory}")
+                println(
+                    when (options.mode) {
+                        case Mode.Fast -> "mode=Fast"
+                        case Mode.Thorough -> "mode=Thorough"
+                    }
+                )
                 println(f"output=${options.output ?: "stdout"}")
             }
         }
