@@ -64,6 +64,8 @@ python3 scripts/registry/test_wasm.py "$work" "$work/test-base"
 
 PR 和 `main` 的 CI 在 Linux x86-64、Linux ARM64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行标准库、平台库、JSON、命令行、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
 
+在 Windows 上为 OpenSSL 准备原生输入时，MSVC 配方从 `PATH` 中选择自报平台为 `MSWin32` 的 Perl。LLVM-MinGW 配方使用 `MSYS2_ROOT` 指向的 MSYS2 安装中的 Perl、Make 和 shell。未配置时，脚本优先从 `PATH` 中的 `pacman.exe` 定位工具目录，再查找系统盘上的默认安装目录。
+
 每个 Cone 独立发版。先修改并合入对应 `Cone.toml` 的版本，再推送格式为 `<group>/<name>/v<version>` 的标签。下面以 `scoop.json 0.1.1` 为例。
 
 ```sh

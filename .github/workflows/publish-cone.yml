@@ -111,11 +111,18 @@ jobs:
       - if: runner.os == 'Windows' && contains(matrix.recipes, 'openssl')
         name: Install Perl, Make and NASM for OpenSSL
         shell: pwsh
+        working-directory: tools/scripts/registry
         run: |
           choco install strawberryperl nasm --yes --no-progress
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "$env:ProgramFiles\NASM" >> $env:GITHUB_PATH
-          & C:\msys64\usr\bin\bash.exe -lc 'pacman -S --needed --noconfirm make perl'
+          # Chocolatey may have updated the machine PATH after the job started.
+          foreach ($dir in [Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';') {
+            if ($dir -and (Test-Path -LiteralPath "$dir\perl.exe")) { $dir >> $env:GITHUB_PATH }
+          }
+          $msys = python -c 'from build_native import msys_bin; print(msys_bin())'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$msys\bash.exe" -lc 'pacman -S --needed --noconfirm make perl'
       - if: runner.os == 'macOS'
         name: Install native build tools
         run: brew install cmake ninja
