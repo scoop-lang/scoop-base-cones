@@ -4,33 +4,25 @@ import hashlib
 import os
 import re
 import shutil
+import tomllib
+from dataclasses import dataclass
 from pathlib import Path
 
-STATIC = {
-    "scoop.regex": {"pcre2-8": "libpcre2-8.a"},
-    "scoop.crypto": {"crypto": "openssl/lib/libcrypto.a"},
-    "scoop.tls": {"ssl": "openssl/lib/libssl.a"},
-    "scoop.compression": {
-        n: f"lib{n}.a" for n in ("zstd", "z-ng", "brotlienc", "brotlidec", "brotlicommon")
-    },
-    "scoop.graphics": {"scoop_skia": "libscoop_skia.a"},
-}
-NOTICES = {
-    "scoop.regex": ["pcre2"],
-    "scoop.crypto": ["openssl"],
-    "scoop.tls": ["openssl"],
-    "scoop.compression": ["zstd", "zlib-ng", "brotli"],
-    "scoop.graphics": ["skia"],
-}
-COMPRESSION_HEADERS = (
-    "zlib-ng.h",
-    "zconf-ng.h",
-    "zlib_name_mangling-ng.h",
-    "zstd.h",
-    "zstd_errors.h",
-    "zdict.h",
-    "brotli",
-)
+with Path(__file__).with_suffix(".toml").open("rb") as source:
+    COMPONENTS = tomllib.load(source)
+
+
+def archive_catalog(components):
+    catalog = {}
+    for component, spec in components.items():
+        for library, provider in spec.get("archives", {}).items():
+            if library in catalog:
+                raise ValueError(f"Duplicate archive provider for {library}")
+            catalog[library] = (component, provider)
+    return catalog
+
+
+ARCHIVES = archive_catalog(COMPONENTS)
 CPP_INCLUDE = re.compile(r'(?m)^(\s*#\s*include\s*")([^"]+)(")')
 
 
@@ -52,50 +44,96 @@ def copytree(src, dst):
         filecopy(src, dst)
 
 
-def family(name, sdk):
-    if sdk == "include":
-        if name == "scoop.compression":
-            return "compression", ["include/" + n for n in COMPRESSION_HEADERS], ""
-        if name == "scoop.http":
-            return "zlib-ng", ["include/" + n for n in COMPRESSION_HEADERS[:3]], ""
-        if name == "scoop.regex":
-            return "pcre2", ["include/pcre2.h"], ""
-        # These C sources include the public Scoop/platform headers in the host package.
-        return None
-    if sdk == "openssl/include":
-        return "openssl", [sdk + "/openssl"], ""
-    if sdk.startswith("include/skia"):
-        return "skia", ["include/skia"], sdk.removeprefix("include/skia").lstrip("/")
-    if sdk in ("include/gtk", "include/tray"):
-        return sdk.split("/")[-1], [sdk], ""
-    raise ValueError(f"Unknown target header tree {name}: {sdk}")
+def recipe(component):
+    return COMPONENTS[component].get("recipe", component)
 
 
-def members(root, items, category):
-    for item in items:
-        start = root / item
-        if start.is_dir():
-            for path in sorted(start.rglob("*")):
-                if path.is_file():
-                    relative = path.relative_to(start)
-                    if category in ("openssl", "compression") and start.name in (
-                        "openssl",
-                        "brotli",
-                    ):
-                        relative = Path(start.name) / relative
-                    yield path, relative
-        elif start.is_file():
-            yield start, Path(start.name)
-        else:
-            raise FileNotFoundError(start)
+def archive_inputs(manifest):
+    cone = manifest["cone"]
+    coordinate = f"{cone['group']}:{cone['name']}"
+    missing = {lib for lib, (_, owner) in ARCHIVES.items() if owner == coordinate}
+    for lib in manifest.get("native", {}).get("libraries", []):
+        logical = lib["name"]
+        if lib.get("kind") != "static" or logical not in ARCHIVES:
+            continue
+        component, provider = ARCHIVES[logical]
+        if provider == coordinate:
+            missing.discard(logical)
+            yield lib, component
+        elif (
+            "files" not in lib
+            and provider.split(":")[0] == cone["group"]
+            and provider not in manifest.get("dependencies", {})
+        ):
+            raise ValueError(
+                f"{coordinate} must declare the production provider {provider} for {logical}"
+            )
+    if missing:
+        raise ValueError(f"Missing static declarations: {coordinate} {missing}")
 
 
-def signatures(archives, target, category, items, cache):
-    key = target, category
+@dataclass(frozen=True)
+class Headers:
+    components: tuple[str, ...]
+    base: Path
+    suffix: Path = Path()
+
+    @property
+    def recipe(self):
+        return recipe(self.components[0])
+
+    @property
+    def category(self):
+        return self.components[0] if len(self.components) == 1 else self.recipe
+
+
+def header_inputs(native, sdk, target):
+    path = Path(sdk)
+    if ".." in path.parts:
+        raise ValueError(f"Invalid target header tree: {sdk}")
+    if path == Path("include"):
+        # Scoop/platform headers are already in the host package.
+        linked = {
+            lib["name"]
+            for lib in native.get("libraries", [])
+            if lib.get("kind") == "static" and applies(lib.get("when", {}), target)
+        }
+        groups = {}
+        for name, spec in COMPONENTS.items():
+            if "include" not in spec and linked.intersection(spec.get("archives", {})):
+                groups.setdefault(recipe(name), []).append(name)
+        for parts in groups.values():
+            yield Headers(tuple(parts), path)
+        return
+    for name, spec in COMPONENTS.items():
+        if "include" in spec and path.is_relative_to(spec["include"]):
+            base = Path(spec["include"])
+            yield Headers((name,), base, path.relative_to(base))
+            return
+    raise ValueError(f"Unknown target header tree: {sdk}")
+
+
+def members(root, headers):
+    base = root / headers.base
+    for component in headers.components:
+        for item in COMPONENTS[component].get("headers", ["."]):
+            start = base / item
+            if start.is_dir():
+                for path in sorted(start.rglob("*")):
+                    if path.is_file():
+                        yield path, path.relative_to(base)
+            elif start.is_file():
+                yield start, start.relative_to(base)
+            else:
+                raise FileNotFoundError(start)
+
+
+def signatures(archives, target, headers, cache):
+    key = target, headers.components
     if key not in cache:
-        files = list(members(archives / target, items, category))
+        files = list(members(archives / target, headers))
         if not files:
-            raise ValueError(f"No headers for {target} {category}")
+            raise ValueError(f"No headers for {target} {headers.category}")
         digest = hashlib.sha256()
         for path, relative in files:
             digest.update(relative.as_posix().encode() + b"\0")
@@ -106,80 +144,58 @@ def signatures(archives, target, category, items, cache):
 
 
 def native_assets(manifest, root, targets, facts, archives, vendors, cache):
-    co = manifest["cone"]
-    name = co["name"]
     native = manifest.setdefault("native", {})
-    libraries = native.get("libraries", [])
-    bindings = STATIC.get(name, {})
-    declared = set()
-    for lib in libraries:
-        if lib.get("kind") != "static":
+    components = set()
+    for lib, component in archive_inputs(manifest):
+        components.add(component)
+        if "files" in lib:
             continue
-        logical = lib["name"]
-        if logical in bindings:
-            declared.add(logical)
-            if "files" in lib:
+        files = {}
+        for t in targets:
+            if not applies(lib.get("when", {}), facts[t]):
                 continue
-            files = {}
-            for t in targets:
-                if not applies(lib.get("when", {}), facts[t]):
-                    continue
-                src = archives / t / bindings[logical]
-                rel = Path("native/archives") / t / src.name
-                filecopy(src, root / rel)
-                files[t] = rel.as_posix()
-            lib["files"] = files
-        elif owner := next((n for n, ls in STATIC.items() if logical in ls), None):
-            deps = manifest.get("dependencies", {})
-            key = "scoop:" + owner
-            if co["group"] == "scoop" and key not in deps:
-                raise ValueError(f"{name} must declare the production provider {key} for {logical}")
-    if declared != set(bindings):
-        raise ValueError(f"Missing static declarations: {name} {set(bindings) - declared}")
+            folder = archives / t / COMPONENTS[component].get("archive-dir", "")
+            src = folder / f"lib{lib['name']}.a"
+            rel = Path("native/archives") / t / src.name
+            filecopy(src, root / rel)
+            files[t] = rel.as_posix()
+        lib["files"] = files
     entries = []
     copied = {}
-    categories = set()
     for entry in native.get("include", []):
         if not isinstance(entry, dict) or "sysroot" not in entry:
             entries.append(entry)
             continue
-        spec = family(name, entry["sysroot"])
-        if not spec:
-            continue
-        kind, items, suffix = spec
-        categories.add(kind)
         for t in targets:
             if not applies(entry.get("when", {}), facts[t]):
                 continue
-            signature, files = signatures(archives, t, kind, items, cache)
-            if (kind, signature) not in copied:
-                folder = Path("native/headers") / kind / t
-                for src, rel in files:
-                    filecopy(src, root / folder / rel)
-                copied[kind, signature] = folder
-            folder = copied[kind, signature]
-            entries.append({"path": (folder / suffix).as_posix(), "when": facts[t]})
+            for headers in header_inputs(native, entry["sysroot"], facts[t]):
+                components.update(headers.components)
+                signature, files = signatures(archives, t, headers, cache)
+                key = headers.category, signature
+                if key not in copied:
+                    folder = Path("native/headers") / headers.category / t
+                    for src, rel in files:
+                        filecopy(src, root / folder / rel)
+                    copied[key] = folder
+                path = copied[key] / headers.suffix
+                entries.append({"path": path.as_posix(), "when": facts[t]})
     if "include" in native:
         native["include"] = entries
     if not native:
         del manifest["native"]
-    notices = set(NOTICES.get(name, []))
-    notices.update(
-        n
-        for h, n in (("openssl", "openssl"), ("skia", "skia"), ("zlib-ng", "zlib-ng"))
-        if h in categories
-    )
-    for provider in sorted(notices):
+    for provider in sorted(components):
+        if COMPONENTS[provider].get("target-licenses"):
+            for target in targets:
+                folder = archives / target / (provider + "-licenses")
+                if folder.is_dir():
+                    copytree(folder, root / "licenses" / provider)
+            continue
         for source in sorted((vendors / provider).iterdir()):
             if source.is_file() and any(
                 w in source.name.upper() for w in ("LICENSE", "LICENCE", "COPYING", "NOTICE")
             ):
                 filecopy(source, root / "licenses" / provider / source.name)
-    for category in categories & {"gtk", "tray"}:
-        for target in targets:
-            folder = archives / target / (category + "-licenses")
-            if folder.is_dir():
-                copytree(folder, root / "licenses" / category)
 
 
 def applies(predicate, facts):

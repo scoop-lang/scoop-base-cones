@@ -1,0 +1,38 @@
+# Each section describes one component under the target's native build output.
+# A shared include directory selects only the listed files of linked components.
+[pcre2]
+archives = { pcre2-8 = "scoop:scoop.regex" }
+headers = ["pcre2.h"]
+
+[openssl]
+archives = { crypto = "scoop:scoop.crypto", ssl = "scoop:scoop.tls" }
+archive-dir = "openssl/lib"
+include = "openssl/include"
+headers = ["openssl"]
+
+[zlib-ng]
+recipe = "compression"
+archives = { z-ng = "scoop:scoop.compression" }
+headers = ["zlib-ng.h", "zconf-ng.h", "zlib_name_mangling-ng.h"]
+
+[zstd]
+recipe = "compression"
+archives = { zstd = "scoop:scoop.compression" }
+headers = ["zstd.h", "zstd_errors.h", "zdict.h"]
+
+[brotli]
+recipe = "compression"
+archives = { brotlienc = "scoop:scoop.compression", brotlidec = "scoop:scoop.compression", brotlicommon = "scoop:scoop.compression" }
+headers = ["brotli"]
+
+[skia]
+archives = { scoop_skia = "scoop:scoop.graphics" }
+include = "include/skia"
+
+[gtk]
+include = "include/gtk"
+target-licenses = true
+
+[tray]
+include = "include/tray"
+target-licenses = true

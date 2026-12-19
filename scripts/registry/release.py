@@ -9,7 +9,15 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-from native_inputs import STATIC, applies, family, filecopy, localize_test_includes, native_assets
+from native_inputs import (
+    applies,
+    archive_inputs,
+    filecopy,
+    header_inputs,
+    localize_test_includes,
+    native_assets,
+    recipe,
+)
 
 
 def read_manifest(directory):
@@ -34,29 +42,15 @@ def find_cone(project, group, name):
 
 
 def recipes(manifest, target):
-    name = manifest["cone"]["name"]
     native = manifest.get("native", {})
-    selected = set()
+    selected = {
+        recipe(component)
+        for lib, component in archive_inputs(manifest)
+        if "files" not in lib and applies(lib.get("when", {}), target)
+    }
     for item in native.get("include", []):
         if isinstance(item, dict) and "sysroot" in item and applies(item.get("when", {}), target):
-            spec = family(name, item["sysroot"])
-            if spec:
-                selected.add("compression" if spec[0] == "zlib-ng" else spec[0])
-    for lib in native.get("libraries", []):
-        if (
-            "files" not in lib
-            and lib["name"] in STATIC.get(name, {})
-            and applies(lib.get("when", {}), target)
-        ):
-            selected.add(
-                {
-                    "scoop.regex": "pcre2",
-                    "scoop.crypto": "openssl",
-                    "scoop.tls": "openssl",
-                    "scoop.compression": "compression",
-                    "scoop.graphics": "skia",
-                }[name]
-            )
+            selected.update(h.recipe for h in header_inputs(native, item["sysroot"], target))
     return sorted(selected)
 
 
@@ -160,15 +154,6 @@ def stage(project, data, native):
     if data["helper"]:
         prepare_helper(root, project, manifest)
     workspace = read_manifest(project)
-    # The release runner may still ship a PM that classifies these as SDK libraries.
-    for section in ("dependencies", "test-dependencies"):
-        dependencies = manifest.get(section, {})
-        for key in ("scoop:scoop.std", "scoop:scoop.platform"):
-            if isinstance(version := dependencies.get(key), str):
-                dependencies[key] = {
-                    "version": version,
-                    "registry": workspace["registry"]["default"],
-                }
     facts = data["facts"]
     if manifest.get("native"):
         native_assets(manifest, root, sorted(facts), facts, native, project / "vendor", {})
