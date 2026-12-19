@@ -1,6 +1,7 @@
 package scoop.terminal.tests.consumer.terminal_key_switch
 
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 enum Code {
     Backspace, Enter, Left, Right, Up, Down, Home, End, PageUp, PageDown,
     Tab, BackTab, Delete, Insert, F(val number: Int), Char(val character: Char),
@@ -22,7 +23,7 @@ private fun exerciseConsumer() {
     var index = 0L
     for (letter in input) {
         val code = letterKey(letter)
-        gcCollect()
+        exerciseHeap()
         if (code != expected[index]) throw IllegalStateException()
         index += 1L
     }

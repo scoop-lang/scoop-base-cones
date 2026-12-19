@@ -3,6 +3,7 @@ package scoop.charset
 import scoop.bytes.ByteArrayBuilder
 import scoop.platform.memory.NativeByteBuffer
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 import scoop.text.*
 
 @Test
@@ -235,7 +236,7 @@ internal fun chunkedCharset(
                                 assertEquals(readable - step.consumed, input.readableBytes)
                                 assertEquals(step.produced, output.readableBytes)
                                 result.append(output.readBytes(step.produced))
-                                if (collectBetweenSteps) gcCollect()
+                                if (collectBetweenSteps) exerciseHeap()
                                 if (step.state == CharsetState.Finished) break
                             }
                             result.toByteArray()

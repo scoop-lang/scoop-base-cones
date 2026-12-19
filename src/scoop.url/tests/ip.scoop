@@ -1,6 +1,7 @@
 package scoop.url
 
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 
 @Test
 private class UrlIpTests {
@@ -28,7 +29,7 @@ private class UrlIpTests {
                 assertEquals(expected.toString(), value.authority!!.networkHost().toString())
                 assertEquals(Some(80), value.authority!!.port)
                 assertEquals(value, value.copy())
-                gcCollect()
+                exerciseHeap()
                 assertEquals(
                     value.httpOrigin(),
                     Url.parse("http://[" + expected.toString() + "]/b").httpOrigin()

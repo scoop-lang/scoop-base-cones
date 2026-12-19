@@ -1,0 +1,12 @@
+package scoop.platform.io
+
+import scoop.platform.fs.*
+
+internal class TestDirectory : Disposable {
+    val path: Path = createTempDirectory(prefix = "scoop-platform-test-")
+    private var disposed: Boolean = false
+    fun child(name: String): Path = path.resolve(Path.fromString(name))
+    public override fun dispose() {
+        if (!disposed) { disposed = true; path.deleteRecursively() }
+    }
+}

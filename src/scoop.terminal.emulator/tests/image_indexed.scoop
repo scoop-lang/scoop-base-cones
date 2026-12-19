@@ -1,7 +1,5 @@
 package scoop.terminal.emulator
 
-import scoop.collections.HashSet
-import scoop.platform.concurrent.Thread
 import scoop.test.*
 
 @Test
@@ -91,73 +89,6 @@ private class TerminalIndexedImageTest {
                 assertEquals(1, image.index(0L, 0L))
                 assertEquals(2, image.index(64L, 0L))
             }
-        assertEquals(0L, memory.bytes)
-    }
-
-    @Test fun workersShareImmutableTilesAndReleaseEachVersionOnce() {
-        val memory = ImageMemory(TerminalImageLimits())
-        val builder = ImageIndexedBuilder(memory, -1)
-        builder.extent(2L, 1L)
-        builder.set(0L, 0L, 1)
-        builder.set(1L, 0L, 1)
-        val source = builder.finish()!!
-        val sharedClose = source.retain()
-        val registers = SixelRegisters(memory)
-        registers.define(1L, 2L, 100L, 0L, 0L)
-        val palette = registers.snapshot()
-        val versions = [ArrayList<Long>(), ArrayList<Long>()]
-        val work: (Long) -> Unit = { worker ->
-            for (_ in 0L..<100L) {
-                source
-                    .retain()
-                    .use { retained ->
-                        retained
-                            .erased(0L, 0L, 1L, 1L)
-                            .use { edited ->
-                                versions[worker].add(edited.version)
-                                palette
-                                    .retain()
-                                    .use { colors ->
-                                        edited
-                                            .rgba(colors)
-                                            .use { rgba ->
-                                                assertIndexedRgba(
-                                                    [0, 0, 0, 0, 255, 0, 0, 255],
-                                                    rgba.pixels.bytes
-                                                )
-                                            }
-                                    }
-                                assertEquals(1, retained.index(0L, 0L))
-                            }
-                    }
-            }
-            sharedClose.close()
-        }
-        try {
-            val first = Thread.start { work(0L) }
-            try {
-                val second = Thread.start { work(1L) }
-                try {
-                    first.join()
-                    second.join()
-                } finally {
-                    second.dispose()
-                }
-            } finally {
-                first.dispose()
-            }
-            val unique = HashSet<Long>()
-            for (worker in versions)
-                for (version in worker)
-                    assertTrue(unique.add(version))
-            assertEquals(200L, unique.size)
-            assertEquals(1, source.index(0L, 0L))
-        } finally {
-            sharedClose.close()
-            source.close()
-            palette.close()
-            registers.close()
-        }
         assertEquals(0L, memory.bytes)
     }
 }
@@ -268,7 +199,7 @@ private fun assertImagePlaneFailure(action: () -> Unit) {
     assertEquals(TerminalImageFailure.Limit, error.kind)
 }
 
-private fun assertIndexedRgba(expected: Array<Int>, actual: Array<Byte>) {
+internal fun assertIndexedRgba(expected: Array<Int>, actual: Array<Byte>) {
     assertEquals(expected.size, actual.size)
     for (index in 0L..<expected.size)
         assertEquals(expected[index], imageByte(actual, index))

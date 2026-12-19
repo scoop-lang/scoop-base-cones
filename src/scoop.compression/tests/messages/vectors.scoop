@@ -3,6 +3,7 @@ package scoop.compression
 import scoop.collections.emptyList
 import scoop.text.*
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 
 @Test
 private class DeflateMessageVectorTests {
@@ -32,7 +33,7 @@ private class DeflateMessageVectorTests {
         DeflateMessageDecoder().use { decoder ->
             assertEquals(deflateContextText, String.fromUtf8(decodeDeflateMessage(decoder, deflateContextFirst.hexToByteArray())))
             decoder.nextMessage()
-            gcCollect()
+            exerciseHeap()
             assertEquals(0L, decoder.totals.inputBytes)
             assertEquals(0L, decoder.totals.outputBytes)
             assertEquals(deflateContextText, String.fromUtf8(decodeDeflateMessage(decoder, deflateContextSecond.hexToByteArray(), 1L)))
@@ -89,7 +90,7 @@ private class DeflateMessageVectorTests {
         val error = assertFailsWith<CompressionException> { decodeDeflateMessage(decoder, "f248cdc9c90700".hexToByteArray()) }
         assertTrue(error.kind == CompressionFailureKind.OutputLimit)
         assertSame(error, decoder.failure!!)
-        decoder.close(); decoder.close(); gcCollect()
+        decoder.close(); decoder.close(); exerciseHeap()
         assertTrue(error.detail.charLength > 0L)
         assertFailsWith<IllegalStateException> { decodeDeflateMessage(decoder, emptyList<Byte>()) }
     }

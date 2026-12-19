@@ -1,0 +1,27 @@
+schema = 1
+
+[cone]
+group = "scoop.tests"
+name = "runtime"
+version = "0.1.0"
+kind = "library"
+description = "在跨目标测试中对存活值施加堆分配或回收压力"
+categories = ["tests"]
+keywords = ["测试", "GC", "Wasm"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/test-runtime/README.md"
+readme = "README.md"
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+
+[[sources]]
+path = "native"
+when = { arch = ["aarch64", "x86_64"] }
+
+[[sources]]
+path = "wasm"
+when = { env = "wasmgc" }

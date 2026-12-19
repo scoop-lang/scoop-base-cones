@@ -1,0 +1,7 @@
+package scoop.tests.runtime
+
+/** Allocate while test values stay live. The engine controls when collection runs. */
+public fun exerciseHeap() {
+    val items = Array<String>(64L) { index -> index.toString() }
+    if (items[63L] != "63") throw IllegalStateException(Some("unexpected heap contents"))
+}

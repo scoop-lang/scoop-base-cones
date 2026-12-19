@@ -3,6 +3,7 @@ package scoop.compression
 import scoop.bytes.ByteArrayBuilder
 import scoop.platform.memory.NativeByteBuffer
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 
 @Test
 private class CompressionLifecycleTests {
@@ -58,7 +59,7 @@ private class CompressionLifecycleTests {
                 input.clear(); output.clear()
                 assertFailsWith<IllegalStateException> { decoder.process(input, output) }
                 decoder.close(); decoder.close()
-                gcCollect()
+                exerciseHeap()
                 assertTrue(failure.detail.charLength > 0L)
                 assertFailsWith<IllegalStateException> { decoder.process(input, output) }
             }

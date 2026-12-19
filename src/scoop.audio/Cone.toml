@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.audio"
-version = "0.1.3"
+version = "0.1.4"
 kind = "library"
 description = "播放 WAV 音效，混合多路 PCM 音频流"
 categories = ["base", "multimedia"]
@@ -14,24 +14,30 @@ repository = "https://github.com/scoop-lang/scoop-base-cones"
 homepage = "https://scoop-lang.org/"
 documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.audio/README.md"
 readme = "README.md"
-
-[[sources]]
-path = "src"
-when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+supported-targets = [
+    "aarch64-apple-darwin",
+    "aarch64-unknown-linux-gnu",
+    "wasm32-unknown-wasmgc",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc-ucrt",
+    "x86_64-unknown-linux-gnu",
+    "x86_64-w64-windows-llvm-mingw-msvcrt",
+    "x86_64-w64-windows-llvm-mingw-ucrt",
+]
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.platform" = "0.1.0"
+"scoop:scoop.platform" = "0.1.5"
 
 [overrides]
 "scoop:scoop.audio" = { path = "." }
 
 [native]
+c_flags = ["-std=gnu11"]
 include = ["../../vendor/miniaudio"]
 
 [[native.sources]]
 path = "native/audio.c"
-when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
 
 [[native.libraries]]
 name = "CoreAudio"
@@ -69,6 +75,14 @@ when = { os = "windows" }
 [[test.sources]]
 path = "tests"
 when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+
+[[test.sources]]
+path = "tests/mixing.scoop"
+when = { env = "wasmgc" }
+
+[[test.sources]]
+path = "test-wasm"
+when = { env = "wasmgc" }
 
 [[examples]]
 path = "examples/battle-city"

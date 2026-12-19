@@ -1,6 +1,7 @@
 package scoop.idna
 
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 import scoop.text.contains
 
 @Test
@@ -23,7 +24,7 @@ private class IdnaDomainTests {
     @Test
     fun `validated names retain both Scoop representations through GC`() {
         val name = Idna.parse("BÜCHER。example.")
-        gcCollect()
+        exerciseHeap()
         assertEquals("xn--bcher-kva.example.", name.ascii)
         assertEquals("bücher.example.", name.unicode)
         val second = Idna.parse(name.ascii)
@@ -127,7 +128,7 @@ private class IdnaDomainTests {
         assertEquals(valid + ".", Idna.toAscii(valid + "."))
         val error = assertFailsWith<IdnaException> { Idna.toAscii(valid + "a") }
         assertTrue(error.kind == IdnaFailureKind.NameTooLong)
-        gcCollect()
+        exerciseHeap()
         assertEquals(valid, Idna.toUnicode(valid))
     }
 
@@ -173,7 +174,7 @@ private fun letters(count: Long): String = String.fromUtf8(Array<Byte>(count) { 
 
 private fun checkName(input: String, ascii: String, unicode: String) {
     assertEquals(ascii, Idna.toAscii(input))
-    gcCollect()
+    exerciseHeap()
     assertEquals(unicode, Idna.toUnicode(ascii))
     assertEquals(unicode, Idna.toUnicode(input))
 }

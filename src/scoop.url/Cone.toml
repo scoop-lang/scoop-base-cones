@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.url"
-version = "0.1.3"
+version = "0.1.4"
 kind = "library"
 description = "解析、构建和编码 URL"
 categories = ["base", "network"]
@@ -17,10 +17,11 @@ readme = "README.md"
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
-"scoop:scoop.idna" = "0.1.0"
+"scoop:scoop.idna" = "0.1.4"
 [test-dependencies]
+"scoop.tests:runtime" = { path = "../test-runtime", version = "0.1.0" }
 "scoop:scoop.json" = "0.1.0"
-"scoop:scoop.platform" = "0.1.0"
+"scoop:scoop.platform" = { version = "0.1.0", when = { arch = ["aarch64", "x86_64"] } }
 "scoop:scoop.test" = "0.1.0"
 
 [[publish.files]]
@@ -30,3 +31,10 @@ to = "licenses/uriparser/COPYING.BSD-3-Clause"
 [[publish.files]]
 from = "../../vendor/uriparser/AUTHORS"
 to = "licenses/uriparser/AUTHORS"
+
+[[test.sources]]
+path = "tests"
+
+[[test.sources]]
+path = "test-native"
+when = { arch = ["aarch64", "x86_64"] }

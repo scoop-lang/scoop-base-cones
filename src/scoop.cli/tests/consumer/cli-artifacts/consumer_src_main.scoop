@@ -1,6 +1,7 @@
 package scoop.cli.tests.consumer.cli_artifacts.p0
 
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 import scoop.cli.tests.consumer.cli_artifacts.p2.*
 import scoop.cli.CliFlag as Toggle
 import scoop.cli.tests.consumer.cli_artifacts.p1.*
@@ -30,7 +31,7 @@ fun scenario() {
     check(parsed(classes.parse([])).code == 3)
     check(parsed(classes.parse(["--code=9"])).code == 9)
     val callback = forwarded<Option<String>>(CliParsers.optional(CliParsers.stringValue))
-    gcCollect()
+    exerciseHeap()
     val generic = callback()
     fails("/value", { generic.parse([]) })
     check(parsed(generic.parse(["-iabc"])).value == Some("abc"))

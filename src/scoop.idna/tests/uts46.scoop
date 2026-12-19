@@ -2,6 +2,7 @@ package scoop.idna
 
 import scoop.compiler.includeStr
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 import scoop.text.*
 
 private fun idnaHex(text: String): String {
@@ -94,7 +95,7 @@ private class ScoopUts46Tests {
     @Test
     fun `flat label arrays and both forms remain valid after moving GC`() {
         val name = Idna.parse("faß.BÜCHER.ب\u{200C}ب.")
-        gcCollect()
+        exerciseHeap()
         assertEquals("faß.bücher.ب\u{200C}ب.", name.unicode)
         assertEquals(name.ascii, Idna.toAscii(name.unicode))
         assertEquals(name.unicode, Idna.toUnicode(name.ascii))

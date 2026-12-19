@@ -2,6 +2,7 @@ package scoop.charset
 
 import scoop.compiler.includeStr
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 import scoop.text.*
 
 private fun widthSequence(hex: String): String {
@@ -56,14 +57,14 @@ private class ScoopWidthTests {
             assertEquals(-1, unicodeScalarWidth(character))
             assertEquals(-1L, unicodeTextWidth(String.fromChars([character])))
         }
-        gcCollect()
+        exerciseHeap()
         assertEquals(2L, unicodeTextWidth("👩‍🔬"))
         assertEquals(3L, unicodeTextWidth("e\u{0301}·", true))
         // A managed String exercises the byte cursor's roots through moving collections.
         val movedText = String.fromChars(['👩', '\u{200D}', '🔬', '中', 'Ω'])
-        gcCollect()
+        exerciseHeap()
         assertEquals(5L, unicodeTextWidth(movedText))
-        gcCollect()
+        exerciseHeap()
         assertEquals(6L, unicodeTextWidth(movedText, true))
     }
 }

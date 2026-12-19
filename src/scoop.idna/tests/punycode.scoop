@@ -1,6 +1,7 @@
 package scoop.idna
 
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 
 @Test
 private class PunycodeTests {
@@ -11,7 +12,7 @@ private class PunycodeTests {
         assertEquals("ihqwcrb4cv8a8dqg056pqjye", Punycode.encode("他们为什么不说中文"))
         for (value in ["", "abc", "Bücher", "他们为什么不说中文", "☃", "a.b", "a\u{0000}b", "é.☃", "a\u{0000}é", "_"]) {
             val encoded = Punycode.encode(value)
-            gcCollect()
+            exerciseHeap()
             assertEquals(value, Punycode.decode(encoded))
         }
         assertEquals("abc-", Punycode.encode("abc"))

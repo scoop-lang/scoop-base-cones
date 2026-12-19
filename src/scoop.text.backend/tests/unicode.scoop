@@ -1,6 +1,7 @@
 package scoop.text.backend
 
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 
 @Test
 private class UnicodeTextTests {
@@ -23,7 +24,7 @@ private class UnicodeTextTests {
         for (_ in 0L..<1024L)
             expected.append('\u{0315}')
         val normalized = normalizeNfc(source.toString())
-        gcCollect()
+        exerciseHeap()
         assertEquals(expected.toString(), normalized)
         assertEquals("\u{FEFF}\u{0000}é\u{0000}", normalizeNfc("\u{FEFF}\u{0000}e\u{0301}\u{0000}"))
         assertEquals("ﬀ①Ａ", normalizeNfc("ﬀ①Ａ"))
@@ -80,10 +81,10 @@ private class UnicodeTextTests {
     fun `borrowed Unicode scans preserve managed strings through collections`() {
         val input = String
             .fromChars(['Σ', ' ', 'A', 'ß', ' ', 'e', '\u{0301}', ' ', '👩', '\u{200D}', '🔬'])
-        gcCollect()
+        exerciseHeap()
         val folded = fullCasefold(input)
         val normalized = normalizeNfc(folded)
-        gcCollect()
+        exerciseHeap()
         assertEquals("σ ass e\u{0301} 👩‍🔬", folded)
         assertEquals("σ ass é 👩‍🔬", normalized)
         assertEquals("Σ Aß e\u{0301} 👩‍🔬", input)

@@ -1,0 +1,5 @@
+package scoop.terminal.style
+
+import scoop.platform.env.environmentVariable
+
+internal fun colorVariable(name: String): String? = environmentVariable(name)?.decodeUtf8Lossy()

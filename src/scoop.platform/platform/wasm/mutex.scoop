@@ -1,0 +1,40 @@
+package scoop.platform.concurrent
+
+/** A non-recursive mutex on the single Wasm execution thread. */
+public class Mutex public constructor() : Disposable {
+    private var held = false
+    private var disposed = false
+
+    public val isDisposed: Boolean get() = disposed
+
+    /** Re-entry cannot make progress on this thread. */
+    public fun lock() {
+        if (!tryLock()) throw IllegalStateException(Some("mutex is already locked"))
+    }
+
+    public fun tryLock(): Boolean {
+        if (disposed) throw IllegalStateException(Some("mutex is disposed"))
+        if (held) return false
+        held = true
+        return true
+    }
+
+    public fun unlock() {
+        if (!held) throw IllegalStateException(Some("mutex is not locked"))
+        held = false
+    }
+
+    public fun <T> withLock(block: () -> T): T {
+        lock()
+        try {
+            return block()
+        } finally {
+            unlock()
+        }
+    }
+
+    public override fun dispose() {
+        if (held) throw IllegalStateException(Some("mutex is locked"))
+        disposed = true
+    }
+}

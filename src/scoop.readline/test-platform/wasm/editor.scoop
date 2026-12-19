@@ -1,0 +1,18 @@
+package scoop.readline
+
+import scoop.platform.system.PlatformException
+import scoop.platform.system.PlatformErrorKind
+import scoop.readline.history.MemoryHistory
+import scoop.test.*
+
+@Test
+private class WasmEditorTest {
+    @Test fun eventDrivenEditorUsesMemoryHistory() {
+        val editor = Editor()
+        assertTrue(editor.history is MemoryHistory)
+        val error = assertFailsWith<PlatformException> { editor.readLine() }
+        assertEquals(PlatformErrorKind.Unsupported, error.kind)
+        val session = editor.start("hello")
+        assertEquals("hello", session.line)
+    }
+}

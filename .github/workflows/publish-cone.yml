@@ -95,6 +95,7 @@ jobs:
           sparse-checkout: |
             scripts/registry
             .github/actions/install-scoop
+            .github/actions/install-emscripten
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
@@ -130,13 +131,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y "${packages[@]}"
       - if: matrix.target == 'wasm32-unknown-wasmgc'
-        name: Install Emscripten for WebAssembly archives
-        run: |
-          git clone --quiet --no-checkout https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
-          git -C "$RUNNER_TEMP/emsdk" checkout --quiet 7f4280111b8477703938110161e480c85229f710
-          "$RUNNER_TEMP/emsdk/emsdk" install 7.0.5
-          "$RUNNER_TEMP/emsdk/emsdk" activate 7.0.5
-          echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
+        uses: ./tools/.github/actions/install-emscripten
       - if: endsWith(matrix.target, '-musl')
         name: Make Linux UAPI headers available to musl-gcc
         run: |

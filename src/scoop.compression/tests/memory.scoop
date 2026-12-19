@@ -46,6 +46,8 @@ private class CompressionMemoryTests {
         }
         assertFailsWith<IllegalArgumentException> { CompressionDecoder(DecompressionOptions(maxOutputBytes = Some(-1L))) }
         assertFailsWith<IllegalArgumentException> { CompressionDecoder(DecompressionOptions(maxWindowBytes = Some(1023L))) }
+        // A memory32 cast would wrap this limit to a valid 1024-byte window.
+        assertFailsWith<IllegalArgumentException> { CompressionDecoder(DecompressionOptions(maxWindowBytes = Some(4294968320L))) }
         assertFailsWith<IllegalArgumentException> { CompressionDecoder(DecompressionOptions(CompressionFormat.Gzip, maxWindowBytes = Some(4096L))) }
         CompressionDictionary.fromByteArray("dictionary".toByteArray()).use { dictionary ->
             assertFailsWith<IllegalArgumentException> { CompressionDecoder(DecompressionOptions(CompressionFormat.Zlib, Some(dictionary))) }

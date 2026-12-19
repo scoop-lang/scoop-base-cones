@@ -2,6 +2,8 @@
 
 交互式行编辑库，提供 Emacs／Vi 编辑、历史、补全、提示、语法高亮和多行验证。编辑器移植自 rustyline 19，公开接口使用 Scoop 的资源、异常和 Unicode 索引约定。
 
+Wasm GC 默认使用 `MemoryHistory`。使用 `Editor.start` 驱动编辑会话，或通过 `readLineFrom` 提供输入。文件历史和同步读取系统终端需要对应的平台支持。
+
 ## 主要 API
 
 | 需求 | 入口 |

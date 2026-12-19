@@ -10,7 +10,7 @@ public class Editor public constructor(
     /** Current line editing configuration. */
     public val config: Config = readlineConfig(),
     /** History backend used by the editor and its callbacks. */
-    public val history: History = FileHistory(config)
+    public val history: History = defaultHistory(config)
 ) {
     /** Callback provider used to obtain completion candidates. */
     public var completer: Completer = NoCompleter

@@ -103,6 +103,52 @@ jobs:
           "$DRIVER" test --release -p scoop:scoop.db -p scoop:scoop.db.sql -p scoop:scoop.db.sqlite
           "$DRIVER" test --release -p scoop:scoop.toml -p scoop:scoop.handlebars -p scoop:scoop.terminal.emulator
 
+  wasm:
+    needs: scoop
+    if: ${{ !inputs.skip-tests }}
+    name: wasm32-unknown-wasmgc
+    runs-on: ubuntu-26.04
+    env:
+      TARGET: wasm32-unknown-wasmgc
+      CONE_RECIPES: '["compression","pcre2"]'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: scoop-lang/scoop
+          ref: v${{ needs.scoop.outputs.version }}
+          path: .compiler
+          sparse-checkout: |
+            scripts
+            compiler/target-data
+            sysroot/libraries
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+      - uses: ./.github/actions/install-scoop
+        with:
+          version: ${{ needs.scoop.outputs.version }}
+          target: ${{ env.TARGET }}
+      - uses: ./.github/actions/install-emscripten
+      - name: Test portable Cones with their WebAssembly release inputs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build
+          python -m pip install 'tomli-w>=1.2,<2'
+          work="$RUNNER_TEMP/base-wasm"
+          mkdir -p .compiler/sysroot/libraries/base
+          ln -s "$GITHUB_WORKSPACE/vendor" .compiler/sysroot/libraries/base/vendor
+          python scripts/registry/build_native.py .compiler "$work" "$TARGET"
+          mkdir "$work/$TARGET"
+          tar xf "$work/$TARGET.tar" -C "$work/$TARGET"
+          python scripts/registry/test_wasm.py "$work" "$work/test-base"
+
   package:
     needs: scoop
     if: ${{ !inputs.skip-tests }}

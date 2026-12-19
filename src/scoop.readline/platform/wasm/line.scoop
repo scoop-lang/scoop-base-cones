@@ -1,0 +1,8 @@
+package scoop.readline
+
+import scoop.platform.system.PlatformErrorKind
+import scoop.platform.system.PlatformException
+
+// Browsers and Node share a host ABI without synchronous standard input.
+internal fun Editor.readDefaultLine(prompt: String, initial: String, cursor: Long): String =
+    throw PlatformException("read standard input", PlatformErrorKind.Unsupported)

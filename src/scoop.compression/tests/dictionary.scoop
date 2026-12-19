@@ -3,6 +3,7 @@ package scoop.compression
 import scoop.bytes.ByteArrayBuilder
 import scoop.platform.memory.NativeByteBuffer
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 
 private fun dictionaryPlaintext(): String =
     "GET /documents/42/content HTTP/1.1\r\nHost: example.test\r\nContent-Type: application/json\r\n\r\n"
@@ -35,7 +36,7 @@ private class CompressionDictionaryTests {
         val options = CompressionOptions.Zstd(ZstdOptions(dictionary = Some(dictionary)))
         CompressionEncoder(options).use { encoder ->
             CompressionDecoder(DecompressionOptions(dictionary = Some(dictionary))).use { decoder ->
-                dictionary.close(); dictionary.close(); gcCollect()
+                dictionary.close(); dictionary.close(); exerciseHeap()
                 assertFailsWith<IllegalStateException> { CompressionEncoder(options) }
                 NativeByteBuffer.allocate(512L).use { input ->
                     NativeByteBuffer.allocate(512L).use { output ->

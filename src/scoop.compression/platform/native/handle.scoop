@@ -1,0 +1,5 @@
+package scoop.compression
+
+internal class CompressionHandle(var value: ULong, var pressure: Long) {
+    release { if (value != 0UL) @Unsafe { compressionFree(value); gcAdjustPressure(-pressure) } }
+}

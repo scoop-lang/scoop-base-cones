@@ -1,7 +1,5 @@
 # scoop.charset
 
-wasm32 GC 只选入 graphemeBoundaries 和 unicodeCasefold。字素边界采用 Unicode 标量下标，不包含词典、转码流或平台内存依赖。
-
 字符集与 Unicode 文本工具库，提供 43 种编码的严格或有损转换、增量转码、NFC、完整大小写、字素和词边界，以及终端列宽。Unicode 算法使用固定的 18.0.0 数据，不依赖进程 locale。
 
 ## 主要 API

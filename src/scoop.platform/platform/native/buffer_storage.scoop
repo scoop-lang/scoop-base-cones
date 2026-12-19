@@ -1,0 +1,18 @@
+package scoop.platform.memory
+
+internal class NativeBufferStorage {
+    var pointer: Ptr<Byte>? = None
+    var capacity: Long = 0L
+
+    release {
+        when (pointer) {
+            case Some(val pointer) ->
+                @Unsafe
+                {
+                    nativeMemoryFree(pointer);
+                    gcAdjustPressure(-capacity)
+                }
+            case None -> {}
+        }
+    }
+}

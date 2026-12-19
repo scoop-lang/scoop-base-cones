@@ -1,0 +1,6 @@
+package scoop.readline.history
+
+import scoop.readline.Config
+
+@DocHidden
+public fun defaultHistory(config: Config): History = MemoryHistory(config)

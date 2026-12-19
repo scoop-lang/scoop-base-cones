@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.text.backend"
-version = "0.1.4"
+version = "0.1.5"
 kind = "library"
 description = "提供共享的 Unicode 属性、规范化和大小写转换算法"
 categories = ["base", "text"]
@@ -15,36 +15,16 @@ homepage = "https://scoop-lang.org/"
 documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.text.backend/README.md"
 readme = "README.md"
 
-[[sources]]
-path = "src"
-when = { arch = ["aarch64", "x86_64"] }
-
-[[sources]]
-path = "src/unicode/case.scoop"
-when = { env = "wasmgc" }
-
-[[sources]]
-path = "src/unicode/properties.scoop"
-when = { env = "wasmgc" }
-
-[[sources]]
-path = "src/unicode/tables.scoop"
-when = { env = "wasmgc" }
-
-[[sources]]
-path = "src/unicode/utf8.scoop"
-when = { env = "wasmgc" }
-
-[[test.sources]]
-path = "tests"
-when = { arch = ["aarch64", "x86_64"] }
-
-[[test.sources]]
-path = "shared-tests"
-
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
 
 [test-dependencies]
+"scoop.tests:runtime" = { path = "../test-runtime", version = "0.1.0" }
 "scoop:scoop.test" = "0.1.0"
+
+[[test.sources]]
+path = "tests"
+
+[[test.sources]]
+path = "shared-tests"

@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.log.console"
-version = "0.1.2"
+version = "0.1.3"
 kind = "library"
 description = "将日志写入标准输出或标准错误流"
 categories = ["base", "logging"]
@@ -18,8 +18,8 @@ readme = "README.md"
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
-"scoop:scoop.platform" = "0.1.0"
-"scoop:scoop.log" = "0.1.0"
+"scoop:scoop.platform" = "0.1.5"
+"scoop:scoop.log" = "0.1.3"
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
