@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.regex"
-version = "0.1.4"
+version = "0.1.5"
 kind = "library"
 description = "用 PCRE2 正则表达式搜索、捕获和替换 UTF-8 文本"
 categories = ["base", "text"]
@@ -20,7 +20,9 @@ supported-targets = [
     "aarch64-unknown-linux-gnu",
     "aarch64-unknown-linux-musl",
     "aarch64-unknown-linux-ohos",
+    "armv7-unknown-linux-gnueabihf",
     "wasm32-unknown-wasmgc",
+    "wasm32-wasip1",
     "x86_64-apple-darwin",
     "x86_64-pc-windows-msvc-ucrt",
     "x86_64-unknown-linux-gnu",
@@ -34,11 +36,11 @@ path = "src"
 
 [[sources]]
 path = "platform/native"
-when = { arch = ["aarch64", "x86_64"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
 
 [[sources]]
 path = "platform/wasm"
-when = { env = "wasmgc" }
+when = { arch = "wasm32" }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"

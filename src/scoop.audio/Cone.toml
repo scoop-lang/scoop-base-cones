@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.audio"
-version = "0.1.4"
+version = "0.1.5"
 kind = "library"
 description = "播放 WAV 音效，混合多路 PCM 音频流"
 categories = ["base", "multimedia"]
@@ -17,6 +17,7 @@ readme = "README.md"
 supported-targets = [
     "aarch64-apple-darwin",
     "aarch64-unknown-linux-gnu",
+    "armv7-unknown-linux-gnueabihf",
     "wasm32-unknown-wasmgc",
     "x86_64-apple-darwin",
     "x86_64-pc-windows-msvc-ucrt",
@@ -27,7 +28,7 @@ supported-targets = [
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.platform" = "0.1.5"
+"scoop:scoop.platform" = "0.1.6"
 
 [overrides]
 "scoop:scoop.audio" = { path = "." }

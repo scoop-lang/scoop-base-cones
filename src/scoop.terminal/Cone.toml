@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.terminal"
-version = "0.1.3"
+version = "0.1.4"
 kind = "library"
 description = "控制终端样式和光标，解析键盘与鼠标输入"
 categories = ["base", "terminal"]
@@ -20,11 +20,11 @@ path = "src"
 
 [[sources]]
 path = "platform/native"
-when = { arch = ["aarch64", "x86_64"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
 
 [[sources]]
 path = "platform/wasm"
-when = { env = "wasmgc" }
+when = { arch = "wasm32" }
 
 [[sources]]
 path = "platform/desktop"
@@ -33,8 +33,8 @@ when = { os = ["darwin", "linux", "windows"] }
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
-"scoop:scoop.platform" = "0.1.5"
+"scoop:scoop.platform" = "0.1.6"
 
 [test-dependencies]
-"scoop.tests:runtime" = { path = "../test-runtime", version = "0.1.0" }
+"scoop.tests:runtime" = { path = "../test-runtime", version = "0.1.1" }
 "scoop:scoop.test" = "0.1.0"

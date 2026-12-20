@@ -132,9 +132,14 @@ jobs:
       - if: runner.os == 'Linux'
         name: Install native build dependencies
         env:
+          TARGET: ${{ matrix.target }}
           GUI: ${{ matrix.os == 'linux' && (contains(matrix.recipes, 'skia') || contains(matrix.recipes, 'gtk') || contains(matrix.recipes, 'tray')) }}
         run: |
           packages=(build-essential cmake ninja-build musl-tools linux-libc-dev)
+          case "$TARGET" in
+            armv7-unknown-linux-gnueabihf) packages+=(libc6-dev-armhf-cross) ;;
+            wasm32-wasip1) packages+=(wasi-libc) ;;
+          esac
           if [[ "$GUI" == true ]]; then
             packages+=(pkg-config libgtk-4-dev libadwaita-1-dev libdbusmenu-glib-dev libegl-dev libgles-dev libfontconfig-dev libfreetype-dev)
           fi

@@ -10,6 +10,8 @@ public enum OperatingSystem {
     Windows,
     /** HarmonyOS using the OHOS native ABI. */
     Hmos,
+    /** WASI Preview 1. */
+    Wasi,
     /** The target does not select an operating system. */
     Unknown
 }
@@ -20,6 +22,8 @@ public enum Architecture {
     Aarch64,
     /** The 64-bit x86 architecture. */
     X86_64,
+    /** The 32-bit Armv7 architecture. */
+    Armv7,
     /** WebAssembly with 32-bit linear addresses. */
     Wasm32
 }

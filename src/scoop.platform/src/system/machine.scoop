@@ -15,7 +15,11 @@ internal fun currentOperatingSystem(): OperatingSystem {
 internal fun currentArchitecture(): Architecture {
     @Unsafe
     {
-        return if (nativeArchitecture() == 0) Architecture.Aarch64 else Architecture.X86_64
+        return when (nativeArchitecture()) {
+            case 0 -> Architecture.Aarch64
+            case 1 -> Architecture.X86_64
+            else -> Architecture.Armv7
+        }
     }
 }
 

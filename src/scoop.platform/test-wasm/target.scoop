@@ -5,7 +5,9 @@ import scoop.test.*
 
 @Test private class WasmTargetTests {
     @Test fun targetAndPaths() {
-        assertTrue(operatingSystem == OperatingSystem.Unknown)
+        assertTrue(
+            operatingSystem == OperatingSystem.Unknown || operatingSystem == OperatingSystem.Wasi
+        )
         assertTrue(architecture == Architecture.Wasm32)
         val name = Path.fromString("/art").resolve(Path.fromString("你好.svg"))
         assertTrue(name.isAbsolute)

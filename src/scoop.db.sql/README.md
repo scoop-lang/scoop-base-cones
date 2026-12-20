@@ -2,7 +2,7 @@
 
 在 `scoop.db` 之上提供可选 SQL 能力：SqlSession、Statement、ResultSet、SqlArguments，以及 TransactionalSqlConnection/SqlTransaction。非 SQL 驱动无需实现这些接口。
 
-Wasm GC 可构造和绑定 `SqlArguments`。会话、结果集和事务需要原生目标上的 `scoop.asyncio`。
+Wasm GC 和 WASI 可构造和绑定 `SqlArguments`。会话、结果集和事务需要支持 `scoop.asyncio` 的系统。
 
 `prepare(sql)` 使用后端方言，一次准备一条可执行语句。`execute(arguments)` 返回 `SqlResult.Rows` 或 `SqlResult.Update`；带 RETURNING 的写语句也属于 Rows。空查询保留 schema。Statement 可在前次结果耗尽或关闭后重新绑定执行，每次必须提供完整参数，不继承旧绑定。
 

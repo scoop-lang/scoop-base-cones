@@ -5,7 +5,7 @@
 #include <stdint.h>
 #ifdef _WIN32
 #include "errors_windows.h"
-#else
+#elif !defined(__wasi__)
 #include <netdb.h>
 #endif
 
@@ -77,6 +77,9 @@ int32_t scoop_platform_error_kind(int32_t domain, int32_t code, int32_t system_c
         return ntstatus_error_kind(code);
     if (domain == 1 || domain == 3)
         return winsock_error_kind(code);
+    return 0;
+#elif defined(__wasi__)
+    (void)system_code;
     return 0;
 #else
     if (domain != 1)

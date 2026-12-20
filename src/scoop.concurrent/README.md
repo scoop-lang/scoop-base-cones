@@ -2,7 +2,7 @@
 
 协程与线程之间的并发工具库，提供 channel、异步锁、多线程执行器和阻塞任务池。它把 core 的结构化任务模型连接到真实工作线程，适合需要并行计算或跨任务通信的程序。
 
-Wasm GC 可使用 `Channel`、`AsyncMutex` 和 `AsyncConditionVariable`。多线程执行器与阻塞任务池需要原生线程。
+Wasm GC 和 WASI 可使用 `Channel`、`AsyncMutex` 和 `AsyncConditionVariable`。多线程执行器与阻塞任务池需要原生线程。
 
 ## 主要 API
 

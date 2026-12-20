@@ -70,6 +70,12 @@ def skia_options(target, gn, webgpu_ref):
     return options
 
 
+CROSS_SYSROOTS = {
+    "armv7-unknown-linux-gnueabihf": ("ARMHF_SYSROOT", "/usr/arm-linux-gnueabihf"),
+    "wasm32-wasip1": ("WASI_SYSROOT", "/usr"),
+}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("compiler", type=Path)
@@ -84,13 +90,16 @@ def main():
     work = args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
     output = work / "inputs"
-    show = subprocess.check_output(["scoop-install", "show"], text=True)
+    show = subprocess.check_output(["scoopup", "show"], text=True)
     sdk = Path(
         next(line.removeprefix("Root: ") for line in show.splitlines() if line.startswith("Root: "))
     )
     llvm = sdk / "libexec/llvm/bin"
     flags = []
-    if target.endswith("-ohos"):
+    if target in CROSS_SYSROOTS:
+        variable, default = CROSS_SYSROOTS[target]
+        flags = ["--cc", llvm / "clang", "--native-sysroot", os.environ.get(variable, default)]
+    elif target.endswith("-ohos"):
         flags = [
             "--cc",
             llvm / "clang",

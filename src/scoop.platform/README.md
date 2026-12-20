@@ -2,6 +2,10 @@
 
 跨平台的同步操作系统接口，提供文件、目录、进程、线程、锁、内存、时钟与网络。公共类型保留操作系统返回的错误信息和路径表示；平台特有扩展由 `scoop.os.*` 的独立 Cone 提供。
 
+ARMv7 Linux 的目标查询返回 `Architecture.Armv7` 与 `OperatingSystem.Linux`。传递 pthread 标识和 `size_t` 时按 32 位 C ABI 声明参数。
+
+WASI Preview 1 的目标查询返回 `Architecture.Wasm32` 与 `OperatingSystem.Wasi`。可以使用词法路径、字节缓冲区、同步流、标准输出和错误流、单线程互斥锁，以及系统与单调时钟。缓冲区通过 `use` 或 `close()` 及时释放。
+
 Wasm GC 提供词法路径、`resourceBytes(name)`、原生字节缓冲区、同步字节流与文本流，以及宿主的标准输出和错误流。使用 `--web-resource` 打包要读取的资源。用 `use` 或 `close()` 释放线性内存中的缓冲区。
 
 Wasm GC 在单线程上运行，`currentThreadId` 在实例内保持稳定，`Mutex` 重入会失败。`SystemClock` 和 `MonotonicTimeSource` 分别读取宿主的实时时钟和单调时钟。目标查询返回 `Architecture.Wasm32` 和 `OperatingSystem.Unknown`。

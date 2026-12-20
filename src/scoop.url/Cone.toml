@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.url"
-version = "0.1.4"
+version = "0.1.5"
 kind = "library"
 description = "解析、构建和编码 URL"
 categories = ["base", "network"]
@@ -17,11 +17,11 @@ readme = "README.md"
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
-"scoop:scoop.idna" = "0.1.4"
+"scoop:scoop.idna" = "0.1.5"
 [test-dependencies]
-"scoop.tests:runtime" = { path = "../test-runtime", version = "0.1.0" }
+"scoop.tests:runtime" = { path = "../test-runtime", version = "0.1.1" }
 "scoop:scoop.json" = "0.1.0"
-"scoop:scoop.platform" = { version = "0.1.0", when = { arch = ["aarch64", "x86_64"] } }
+"scoop:scoop.platform" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "windows"] } }
 "scoop:scoop.test" = "0.1.0"
 
 [[publish.files]]
@@ -37,4 +37,4 @@ path = "tests"
 
 [[test.sources]]
 path = "test-native"
-when = { arch = ["aarch64", "x86_64"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }

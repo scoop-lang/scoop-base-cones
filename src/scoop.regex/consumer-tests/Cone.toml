@@ -2,19 +2,19 @@ schema = 1
 [cone]
 group = "scoop.tests"
 name = "regex-consumer"
-version = "0.1.0"
+version = "0.1.1"
 kind = "library"
 [[test.sources]]
 path = "tests"
 
 [[test.sources]]
 path = "native-tests"
-when = { arch = ["aarch64", "x86_64"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
-"scoop:scoop.regex" = "0.1.4"
+"scoop:scoop.regex" = "0.1.5"
 [test-dependencies]
-"scoop:scoop.platform" = { version = "0.1.0", when = { arch = ["aarch64", "x86_64"] } }
+"scoop:scoop.platform" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "windows"] } }
 "scoop:scoop.test" = "0.1.0"

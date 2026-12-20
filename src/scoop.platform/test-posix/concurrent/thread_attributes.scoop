@@ -5,16 +5,16 @@ import scoop.platform.system.*
 import scoop.test.*
 
 @Extern(name = "pthread_attr_getstacksize")
-private fun getStackSize(attributes: Ptr<Unit>, size: Ptr<ULong>): Int
+private fun getStackSize(attributes: Ptr<Unit>, size: Ptr<PthreadWord>): Int
 
 @Extern(name = "pthread_attr_setstacksize")
-private fun setStackSize(attributes: Ptr<Unit>, size: ULong): Int
+private fun setStackSize(attributes: Ptr<Unit>, size: PthreadWord): Int
 
 @Extern(name = "pthread_attr_setdetachstate")
 private fun setDetachState(attributes: Ptr<Unit>, state: Int): Int
 
 @Extern(name = "pthread_getname_np")
-private fun getName(thread: ULong, buffer: Ptr<Byte>, size: ULong): Int
+private fun getName(thread: PthreadWord, buffer: Ptr<Byte>, size: PthreadWord): Int
 
 @Test
 private class PthreadAttributesTest {
@@ -28,7 +28,14 @@ private class PthreadAttributesTest {
                     bytes
                         .withDataPointer { data, _ ->
                             @Unsafe {
-                                assertEquals(0, getName(currentThreadId().value, data, 64uL))
+                                assertEquals(
+                                    0,
+                                    getName(
+                                        currentThreadId().value.pthreadWord(),
+                                        data,
+                                        64uL.pthreadWord()
+                                    )
+                                )
                             }
                         }
                 }
@@ -51,10 +58,10 @@ private class PthreadAttributesTest {
                     starts.fetchAdd(1)
                     gcCollect()
                     @Unsafe {
-                        var bytes = 0uL
+                        var bytes = 0uL.pthreadWord()
                         assertEquals(0, getStackSize(pointer, addressOf(bytes)))
-                        assertEquals(2097152uL, bytes)
-                        return@withPthreadAttributes setStackSize(pointer, 4194304uL)
+                        assertEquals(2097152uL, bytes.toULong())
+                        return@withPthreadAttributes setStackSize(pointer, 4194304uL.pthreadWord())
                     }
                 }
             Thread.start(base) {}.join()

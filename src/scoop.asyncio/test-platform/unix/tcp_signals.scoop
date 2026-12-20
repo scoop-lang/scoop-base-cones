@@ -18,24 +18,25 @@ private fun breakOutput(stream: AsyncTcpStream) {
 private fun exerciseBrokenOutput() {
     val backend = eventLoop()
     val loop = backend
-    loop.run {
-        val scope = this;
-        val(_, client, _) = tcpPair(loop, scope)
-        breakOutput(client)
-        NativeByteBuffer.allocate(1L).use suspend {
-            bytes ->
-            bytes.writeByte(42)
-            try {
-                client.writeFrom(bytes, 1L);
-                fail(Some("broken pipe write succeeded"))
-            }
-            catch (error: PlatformException) {
-                assertTrue(error.kind == PlatformErrorKind.BrokenPipe)
-                assertTrue(error.nativeError!!.domain == testSocketErrorDomain())
-            }
-            assertEquals(0L, bytes.readPosition)
+    loop
+        .run {
+            val scope = this;
+            val(_, client, _) = tcpPair(loop, scope)
+            breakOutput(client)
+            NativeByteBuffer
+                .allocate(1L)
+                .use suspend { bytes ->
+                    bytes.writeByte(42)
+                    try {
+                        client.writeFrom(bytes, 1L);
+                        fail(Some("broken pipe write succeeded"))
+                    } catch (error: PlatformException) {
+                        assertTrue(error.kind == PlatformErrorKind.BrokenPipe)
+                        assertTrue(error.nativeError!!.domain == testSocketErrorDomain())
+                    }
+                    assertEquals(0L, bytes.readPosition)
+                }
         }
-    }
 }
 
 @Unsafe
@@ -46,16 +47,8 @@ private fun checkPipeSignals(masks: NativeByteBuffer, seed: Boolean) {
         val old = set + 128L
         val pending = set + 256L
         val observed = set + 384L
-        val block =
-            if (operatingSystem == OperatingSystem.Darwin)
-                1
-            else
-                0
-        val restore =
-            if (operatingSystem == OperatingSystem.Darwin)
-                3
-            else
-                2
+        val block = if (operatingSystem == OperatingSystem.Darwin) 1 else 0
+        val restore = if (operatingSystem == OperatingSystem.Darwin) 3 else 2
         assertEquals(0, signalEmpty(set))
         assertEquals(0, signalAdd(set, 13))
         assertEquals(0, signalMask(block, Some(set), Some(old)))
@@ -63,28 +56,24 @@ private fun checkPipeSignals(masks: NativeByteBuffer, seed: Boolean) {
         val hadPending = signalMember(pending, 13) == 1
         val previous = signalInstall(13, Some(::pipeHandler))
         try {
-            if (seed)
-                assertEquals(0, signalRaise(13))
+            if (seed) assertEquals(0, signalRaise(13))
             exerciseBrokenOutput()
             assertEquals(0, signalPending(pending))
             assertEquals(
-                if (seed || hadPending)
-                    1
-                else
-                    0,
+                if (seed || hadPending) 1 else 0,
                 signalMember(pending, 13)
             )
             assertEquals(0, signalMask(block, None, Some(observed)))
             assertEquals(1, signalMember(observed, 13))
-            for (number in 1 .. 64) {
+            for (number in 1..64) {
                 if (number != 13)
                     assertEquals(signalMember(old, number), signalMember(observed, number))
             }
             val installed = signalInstall(13, Some(::pipeHandler))!!
             val expected: FunPtr<(Int) -> Unit> = ::pipeHandler
-            assertEquals(
-                addressOf(expected).cast<ULong>().load(),
-                addressOf(installed).cast<ULong>().load()
+            assertTrue(
+                addressOf(expected).cast<Ptr<Unit>>().load() ==
+                    addressOf(installed).cast<Ptr<Unit>>().load()
             )
         } finally {
             if (seed && !hadPending) {
@@ -104,13 +93,15 @@ private fun checkPipeSignals(masks: NativeByteBuffer, seed: Boolean) {
 private class AsyncTcpSignalTest {
     @Test
     fun `broken output preserves SIGPIPE handler mask and existing pending signal`() {
-        NativeByteBuffer.allocate(512L).use {
-            masks -> @Unsafe
-            {
-                checkPipeSignals(masks, false);
-                checkPipeSignals(masks, true)
+        NativeByteBuffer
+            .allocate(512L)
+            .use { masks ->
+                @Unsafe
+                {
+                    checkPipeSignals(masks, false);
+                    checkPipeSignals(masks, true)
+                }
             }
-        }
     }
 }
 

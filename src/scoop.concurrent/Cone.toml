@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.concurrent"
-version = "0.1.4"
+version = "0.1.5"
 kind = "library"
 description = "通过通道、异步锁和执行器协调协程与线程"
 categories = ["base", "concurrency"]
@@ -20,12 +20,12 @@ path = "shared"
 
 [[sources]]
 path = "src"
-when = { arch = ["aarch64", "x86_64"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
-"scoop:scoop.platform" = "0.1.5"
+"scoop:scoop.platform" = "0.1.6"
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
@@ -35,8 +35,12 @@ path = "test-shared"
 
 [[test.sources]]
 path = "tests"
-when = { arch = ["aarch64", "x86_64"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
 
 [[test.sources]]
 path = "test-wasm"
 when = { env = "wasmgc" }
+
+[[test.sources]]
+path = "tests/ticket.scoop"
+when = { os = "wasi" }

@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.os.nix"
-version = "0.1.3"
+version = "0.1.4"
 kind = "library"
 description = "读取 Unix 文件标识和所有者，操作命名管道"
 categories = ["base", "platform"]
@@ -25,6 +25,9 @@ when = { os = ["darwin", "ios", "linux", "hmos"] }
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
+
+[native]
+c_flags = ["-D_FILE_OFFSET_BITS=64"]
 
 [[native.sources]]
 path = "native/files.c"

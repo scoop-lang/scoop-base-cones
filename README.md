@@ -45,14 +45,44 @@ work=$(mktemp -d)
 CONE_RECIPES='["compression","openssl","pcre2"]' python3 scripts/registry/build_native.py "$compiler" "$work" "$target"
 mkdir "$work/$target"
 tar xf "$work/$target.tar" -C "$work/$target"
-python3 scripts/registry/test_linux_arm64.py "$work" "$work/test-base"
+python3 scripts/registry/test_target.py "$target" "$work" "$work/test-base"
 ```
 
 测试在新目录使用发布脚本组装静态库、头文件和工作区覆盖项，覆盖适用的原生主包及通过测试依赖引入的原生辅助包。仅适用其他系统的包保留原有范围。
 
+## ARMv7 Linux 与 WASI
+
+从 Scoop 0.1.4 开始可使用下面两个 LLVM 交叉目标。先按[工具链说明](https://github.com/scoop-lang/scoop/blob/v0.1.4/scripts/README.md#显式根帧交叉目标)准备相应的 C sysroot 和 Scoop 系统库，保留宿主生成器。使用与上一节相同的编译器源码和本仓库的 vendor 目录。
+
+| 目标 | 库与使用范围 | 验证 |
+| --- | --- | --- |
+| `armv7-unknown-linux-gnueabihf` | 37 个适用于 Linux 的库，含平台接口、异步 I/O、SQLite、OpenSSL、HTTP 和音频 | 交叉编译并链接测试程序，在 ARMv7 Linux 上运行。异步 I/O 需要可用的 io_uring |
+| `wasm32-wasip1` | [24 个库](scripts/registry/test_target.py)，含同步字节流、时钟、内存缓冲、压缩、正则、SQL 参数和终端协议 | 在 PATH 中提供 Wasmtime，直接执行测试 |
+
+WASI 使用单线程命令模块。文件系统操作、套接字、子进程、系统线程、异步 I/O 和浏览器 Web Audio 不在这组接口中。`--web-resource` 属于浏览器目标。两种 WebAssembly 目标使用各自的 C ABI 和归档。
+
+```sh
+compiler=../scoop
+cc="$LLVM_SYS_221_PREFIX/bin/clang"
+test_cross() {
+    target=$1
+    work=$(mktemp -d)
+    CONE_RECIPES="$3" python3 scripts/registry/build_native.py "$compiler" "$work" "$target"
+    mkdir "$work/$target"
+    tar xf "$work/$target.tar" -C "$work/$target"
+    python3 scripts/registry/test_target.py "$target" "$work" "$work/test-base" \
+        --cc "$cc" --native-sysroot "$2"
+}
+export ARMHF_SYSROOT WASI_SYSROOT
+test_cross armv7-unknown-linux-gnueabihf "$ARMHF_SYSROOT" '["compression","pcre2","openssl"]'
+test_cross wasm32-wasip1 "$WASI_SYSROOT" '["compression","pcre2"]'
+```
+
+CI 使用 Ubuntu 26.04 的 `libc6-dev-armhf-cross` 和 `wasi-libc` 交叉编译静态库，再以 `--package-only` 验证头文件、归档与清单能一起打包。这个步骤不执行目标程序。
+
 ## Wasm GC 验证
 
-CI 在 `wasm32-unknown-wasmgc` 上测试 [25 个 Cone](scripts/registry/test_wasm.py)。复现时准备与上节相同的编译器源码目录，安装对应目标 SDK、Node.js 26、Emscripten 7.0.5、Python 3.13、tomli-w、CMake 和 Ninja。
+CI 在 `wasm32-unknown-wasmgc` 上测试 [25 个 Cone](scripts/registry/test_target.py)。复现时准备与上节相同的编译器源码目录，安装对应目标 SDK、Node.js 26、Emscripten 7.0.5、Python 3.13、tomli-w、CMake 和 Ninja。
 
 ```sh
 compiler=../scoop
@@ -61,7 +91,7 @@ work=$(mktemp -d)
 CONE_RECIPES='["compression","pcre2"]' python3 scripts/registry/build_native.py "$compiler" "$work" "$target"
 mkdir "$work/$target"
 tar xf "$work/$target.tar" -C "$work/$target"
-python3 scripts/registry/test_wasm.py "$work" "$work/test-base"
+python3 scripts/registry/test_target.py "$target" "$work" "$work/test-base"
 ```
 
 测试在独立工作区使用本地依赖和发布用的静态库。浏览器音频输出依赖 Web Audio。线程池、文件历史、终端设备访问以及依赖 `scoop.asyncio` 的接口只在相应的原生目标启用。`scoop.crypto` 和 `scoop.asyncio` 暂不支持 Wasm GC。
