@@ -1,0 +1,61 @@
+package scoop.cbor
+
+// Widen the significand explicitly for NaNs so conversion cannot quiet a signaling NaN.
+internal fun widenFloat(value: Float): Double {
+    if (!value.isNaN()) return value.toDouble()
+    val bits = value.toBits()
+    val sign = if (bits < 0) Long.MIN_VALUE else 0L
+    val fraction = (bits and 0x7fffff).toLong() shl 29L
+    return Double.fromBits(sign or 0x7ff0000000000000L or fraction)
+}
+
+internal fun decodeHalf(bits: Int): Double {
+    val exponent = (bits shr 10) and 31
+    val fraction = bits and 1023
+    val negative = (bits and 0x8000) != 0
+    if (exponent == 0) {
+        val value = fraction.toDouble() / 16777216.0
+        return if (negative) -value else value
+    }
+    val sign = if (negative) Long.MIN_VALUE else 0L
+    val biased = if (exponent == 31) 2047L else exponent.toLong() + 1008L
+    return Double.fromBits(sign or (biased shl 52L) or (fraction.toLong() shl 42L))
+}
+
+// Return -1 if binary16 would round. A subnormal is an integer multiple of 2^-24.
+private fun exactHalf(bits: Int): Int {
+    val sign = if (bits < 0) 0x8000 else 0
+    val exponent = (bits shr 23) and 255
+    val fraction = bits and 0x7fffff
+    if (exponent == 0 && fraction == 0) return sign
+    if ((fraction and 0x1fff) != 0) return -1
+    if (exponent == 255) return sign or 0x7c00 or (fraction shr 13)
+    if (exponent > 142 || exponent < 103) return -1
+    if (exponent >= 113) return sign or ((exponent - 112) shl 10) or (fraction shr 13)
+    val shift = (126 - exponent).toLong()
+    val mantissa = fraction or 0x800000
+    if ((mantissa and ((1 shl shift) - 1)) != 0) return -1
+    return sign or (mantissa shr shift)
+}
+
+/** Preferred width without changing the sign of zero or losing NaN payload bits. */
+internal fun writeFloat(out: CborWriter, value: Double) {
+    val bits = value.toBits()
+    val single = if (value.isNaN()) {
+        if ((bits and 0x1fffffffL) != 0L) {
+            out.fixed(0xfb, bits.toULong(), 8L)
+            return
+        }
+        val sign = if (bits < 0L) Int.MIN_VALUE else 0
+        sign or 0x7f800000 or ((bits shr 29L).toInt() and 0x7fffff)
+    } else {
+        val rounded = value.toFloat()
+        if (rounded.toDouble() != value) {
+            out.fixed(0xfb, bits.toULong(), 8L)
+            return
+        }
+        rounded.toBits()
+    }
+    val half = exactHalf(single)
+    if (half >= 0) out.fixed(0xf9, half.toULong(), 2L) else out.fixed(0xfa, single.toULong(), 4L)
+}

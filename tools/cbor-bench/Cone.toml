@@ -1,0 +1,15 @@
+schema = 1
+
+[cone]
+group = "scoop.tools"
+name = "cbor-bench"
+version = "0.1.0"
+kind = "executable"
+
+[dependencies]
+"scoop:scoop.cbor" = { path = "../../src/scoop.cbor" }
+"scoop:scoop.std" = { path = "../../src/scoop.std" }
+"scoop:scoop.platform" = { path = "../../src/scoop.platform" }
+
+[overrides]
+"scoop:scoop.std" = { path = "../../src/scoop.std" }

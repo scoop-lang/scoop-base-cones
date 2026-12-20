@@ -1,0 +1,140 @@
+package scoop.cbor
+
+import scoop.test.*
+import scoop.text.hexToByteArray
+import scoop.text.toHexString
+
+private fun parse(hex: String): CborValue = Cbor.parse(hex.hexToByteArray())
+
+private fun encoded(value: CborValue): String = Cbor.encode(value).toHexString()
+
+@Test
+private class WireTests {
+    @Test
+    fun `major types 0 and 1 retain the entire argument`() {
+        for (
+            (number, hex) in [
+                (0L, "00"),
+                (23L, "17"),
+                (24L, "1818"),
+                (255L, "18ff"),
+                (256L, "190100"),
+                (65535L, "19ffff"),
+                (65536L, "1a00010000"),
+                (4294967295L, "1affffffff"),
+                (4294967296L, "1b0000000100000000"),
+                (Long.MAX_VALUE, "1b7fffffffffffffff"),
+                (-1L, "20"),
+                (-24L, "37"),
+                (-25L, "3818"),
+                (-1000L, "3903e7"),
+                (Long.MIN_VALUE, "3b7fffffffffffffff")
+            ]
+        ) {
+            assertEquals(number, parse(hex).asLong())
+            assertEquals(hex, encoded(CborValue.fromLong(number)))
+        }
+        val positive = parse("1bffffffffffffffff")
+        val negative = parse("3bffffffffffffffff")
+        assertEquals(ULong.MAX_VALUE, positive.asULong())
+        assertEquals(ULong.MAX_VALUE, negative.negativeArgument())
+        assertEquals("3bffffffffffffffff", encoded(negative))
+        assertEquals("1bffffffffffffffff", encoded(positive))
+        assertFailsWith<DecodingException> { positive.asLong() }
+        assertFailsWith<DecodingException> { negative.asLong() }
+        assertFailsWith<DecodingException> { negative.asULong() }
+        assertEquals("01", encoded(parse("1b0000000000000001")))
+    }
+
+    @Test
+    fun `RFC 8949 Appendix A floats use shortest exact widths`() {
+        for (
+            (value, hex) in [
+                (0.0, "f90000"),
+                (-0.0, "f98000"),
+                (1.5, "f93e00"),
+                (65504.0, "f97bff"),
+                (5.960464477539063e-8, "f90001"),
+                (0.00006103515625, "f90400"),
+                (-4.0, "f9c400"),
+                (100000.0, "fa47c35000"),
+                (1000000.5, "fa49742408"),
+                (1.1, "fb3ff199999999999a"),
+                (-4.1, "fbc010666666666666"),
+                (Double.MIN_VALUE, "fb0000000000000001"),
+                (Double.POSITIVE_INFINITY, "f97c00"),
+                (Double.NEGATIVE_INFINITY, "f9fc00")
+            ]
+        ) {
+            assertEquals(value.toBits(), parse(hex).asDouble().toBits())
+            assertEquals(hex, encoded(CborValue.fromDouble(value)))
+        }
+        assertTrue(parse("f97e00").asDouble().isNaN())
+        assertEquals("f97e00", encoded(parse("fb7ff8000000000000")))
+        assertEquals("fa7fc00001", encoded(parse("fa7fc00001")))
+        assertEquals("f93c00", encoded(parse("fa3f800000")))
+        assertFailsWith<DecodingException> { CborValue.fromDouble(1e300).asFloat() }
+    }
+
+    @Test
+    fun `all binary16 encodings round trip including signaling NaNs`() {
+        for (bits in 0 until 65536) {
+            val bytes = [0xf9.toByte(), (bits shr 8).toByte(), bits.toByte()]
+            val result = Cbor.encode(Cbor.parse(bytes))
+            assertEquals(3L, result.size)
+            assertEquals(bytes[0L], result[0L])
+            assertEquals(bytes[1L], result[1L])
+            assertEquals(bytes[2L], result[2L])
+        }
+    }
+
+    @Test
+    fun `byte strings text and unassigned simple values stay distinct`() {
+        assertEquals("水", parse("63e6b0b4").asString())
+        assertEquals("e6b0b4", parse("43e6b0b4").asBytes().toHexString())
+        assertEquals("0102030405", parse("5f42010243030405ff").asBytes().toHexString())
+        assertEquals("streaming", parse("7f657374726561646d696e67ff").asString())
+        assertEquals("60", encoded(parse("7fff")))
+        assertEquals("40", encoded(parse("5fff")))
+        assertFalse(parse("f4").asBoolean())
+        assertTrue(parse("f5").asBoolean())
+        assertEquals(CborValueKind.Null, parse("f6").kind)
+        assertEquals(CborValueKind.Undefined, parse("f7").kind)
+        assertEquals(16, parse("f0").asSimple())
+        assertEquals(255, parse("f8ff").asSimple())
+        assertEquals("f820", encoded(CborValue.fromSimple(32)))
+        for (code in [-1, 24, 31, 256]) {
+            assertFailsWith<EncodingException> { CborValue.fromSimple(code) }
+        }
+    }
+
+    @Test
+    fun `tags nested containers and non text keys`() {
+        val tagged = parse("dbffffffffffffffffc249010000000000000000")
+        assertEquals(ULong.MAX_VALUE, tagged.tagNumber)
+        assertEquals(2UL, tagged.taggedValue.tagNumber)
+        assertEquals("010000000000000000", tagged.taggedValue.taggedValue.asBytes().toHexString())
+        assertEquals("dbffffffffffffffffc249010000000000000000", encoded(tagged))
+        val doc = parse("bf61610161629f0203ffff")
+        assertEquals(2L, doc.size)
+        assertEquals(3L, doc["b"]!![1L].asLong())
+        assertEquals("a26161016162820203", encoded(doc))
+        assertEquals("8301820203820405", encoded(parse("9f018202039f0405ffff")))
+        val map = parse("a301f64101f56131f7")
+        assertTrue(map["missing"] == None)
+        assertEquals(CborValueKind.Null, map[CborValue.fromLong(1L)]!!.kind)
+        assertTrue(map[parse("4101")]!!.asBoolean())
+        assertEquals(CborValueKind.Undefined, map["1"]!!.kind)
+        assertEquals(3L, map.entries().size)
+    }
+
+    @Test
+    fun `core deterministic order sorts by bytes including nested maps`() {
+        val map = parse("a320000aa202010100186400")
+        assertEquals("a320000aa202010100186400", encoded(map))
+        assertEquals(
+            "a30aa2010002011864002000",
+            Cbor.encode(map, deterministic = true).toHexString()
+        )
+    }
+}

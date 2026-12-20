@@ -1,0 +1,84 @@
+package scoop.cbor
+
+// Only the built-in array companion has the element representation used here.
+// Custom array codecs always go through the ordinary Encoder/Decoder protocols.
+internal fun <T> writeNumberArray(codec: Any, values: T, output: CborWriter): Boolean {
+    if (codec === Array<Long>.Companion)
+        writeArray<Long>(values, output) { n -> output.signed(n) }
+    else if (codec === Array<Int>.Companion)
+        writeArray<Int>(values, output) { n -> output.signed(n.toLong()) }
+    else if (codec === Array<ULong>.Companion)
+        writeArray<ULong>(values, output) { n -> output.head(0, n) }
+    else if (codec === Array<UInt>.Companion)
+        writeArray<UInt>(values, output) { n -> output.head(0, n.toULong()) }
+    else if (codec === Array<Double>.Companion)
+        writeArray<Double>(values, output) { n -> writeFloat(output, n) }
+    else if (codec === Array<Float>.Companion)
+        writeArray<Float>(values, output) { n -> writeFloat(output, widenFloat(n)) }
+    else
+        return false
+    return true
+}
+
+private inline fun <T> writeArray(input: Any, output: CborWriter, emit: (T) -> Unit) {
+    val values = input as Array<T>
+    output.head(0x80, values.size.toULong())
+    var i = 0L
+    if (values.size > 64L) {
+        val start = output.written
+        while (i < 16L) {
+            emit(values[i])
+            i += 1L
+        }
+        output.suggestCapacity((output.written - start + 15L) / 16L, values.size - i)
+    }
+    while (i < values.size) {
+        emit(values[i])
+        i += 1L
+    }
+}
+
+// Definite lengths let us fill the final array in place, with no per-element
+// decoder, growable list or snapshot. Indefinite arrays use the streaming path.
+internal fun readNumberArray(codec: Any, reader: CborReader): Any? {
+    if (reader.input.size == 0L) return None
+    val head = reader.input[0L].toInt() and 255
+    if (head < 0x80 || head >= 0x9f) return None
+    if (codec === Array<Long>.Companion)
+        return Some(Array<Long>(size(reader)) { i -> reader.readSigned(None, i) })
+    if (codec === Array<Int>.Companion)
+        return Some(
+            Array<Int>(size(reader)) { i ->
+                val n = reader.readSigned(None, i)
+                if (n < Int.MIN_VALUE.toLong() || n > Int.MAX_VALUE.toLong()) throw range(i)
+                n.toInt()
+            }
+        )
+    if (codec === Array<ULong>.Companion)
+        return Some(Array<ULong>(size(reader)) { i -> reader.readUnsigned(None, i) })
+    if (codec === Array<UInt>.Companion)
+        return Some(
+            Array<UInt>(size(reader)) { i ->
+                val n = reader.readUnsigned(None, i)
+                if (n > UInt.MAX_VALUE.toULong()) throw range(i)
+                n.toUInt()
+            }
+        )
+    if (codec === Array<Double>.Companion)
+        return Some(Array<Double>(size(reader)) { i -> reader.readFloating(None, i) })
+    if (codec === Array<Float>.Companion)
+        return Some(
+            Array<Float>(size(reader)) { i ->
+                val n = reader.readFloating(None, i)
+                narrowFloat(n, None, i)
+            }
+        )
+    return None
+}
+
+private fun size(reader: CborReader): Long = reader.length(reader.byte() and 31)
+
+private fun range(i: Long): DecodingException = DecodingException(
+    "/" + i.toString(),
+    "integer is out of range"
+)

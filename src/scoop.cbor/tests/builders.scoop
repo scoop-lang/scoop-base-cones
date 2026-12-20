@@ -1,0 +1,82 @@
+package scoop.cbor
+
+import scoop.collections.LinkedHashMap
+import scoop.test.*
+import scoop.text.toHexString
+
+@Test
+private class BuilderTests {
+    @Test
+    fun `builders preserve explicit null byte strings and compound keys`() {
+        val key = cborArray { add(CborValue.fromLong(42L)) }
+        val record = cborMap {
+            add("status", CborValue.nullValue())
+            add(key, CborValue.fromBytes([1.toByte(), 2.toByte()]))
+        }
+        val restored = Cbor.parse(Cbor.encode(record))
+        assertEquals(record, restored)
+        assertEquals("0102", restored[key]!!.asBytes().toHexString())
+        assertEquals(CborValueKind.Null, restored["status"]!!.kind)
+        assertTrue(restored["absent"] == None)
+        assertFailsWith<EncodingException> {
+            cborMap {
+                add(key, CborValue.fromBoolean(true))
+                add(cborArray { add(CborValue.fromLong(42L)) }, CborValue.undefined())
+            }
+        }
+    }
+
+    @Test
+    fun `map adapters opt into major type five and retain order`() {
+        val input = LinkedHashMap<String, Int>()
+        input.put("z", 1)
+        input.put("a", 2)
+        val bytes = Cbor.encodeToBytes(input, Cbor.mapEncoder<Int>())
+        assertEquals("a2617a01616102", bytes.toHexString())
+        val output = Cbor.decodeFromBytes(bytes, Cbor.mapDecoder<Int>())
+        assertEquals(Some(2), output["a"])
+        assertEquals("z", output.iterator().next()!!.key)
+    }
+
+    @Test
+    fun `indexed maps preserve old keys order and duplicate checks`() {
+        val input = LinkedHashMap<String, Int>()
+        for (i in 0 until 256)
+            input.put(i.toString(), i)
+        val wire = Cbor.encodeToBytes(input, Cbor.mapEncoder<Int>())
+        val tree = Cbor.parse(wire)
+        assertEquals(256L, tree.size)
+        assertEquals(0L, tree["0"]!!.asLong())
+        assertEquals(8L, tree[CborValue.fromString("8")]!!.asLong())
+        assertEquals("255", tree.entries()[255L]._1.asString())
+        assertEquals(tree, Cbor.encodeToValue(input, Cbor.mapEncoder<Int>()))
+        val bad = ValueEncoderFunction<Unit> { _, encoder ->
+            val fields = encoder.keyed()
+            for (i in 0 until 12)
+                Int.encode(i, fields.field(i.toString()))
+            Int.encode(42, fields.field("0"))
+            fields.end()
+        }
+        assertFailsWith<EncodingException> { Cbor.encodeToBytes(Unit, bad) }
+        assertFailsWith<EncodingException> { Cbor.encodeToValue(Unit, bad) }
+    }
+
+    @Test
+    fun `array and map constructors retain immutable snapshots`() {
+        val elements = ArrayList<CborValue>()
+        elements.add(CborValue.fromLong(1L))
+        val items = CborValue.fromArray(elements)
+        elements.add(CborValue.fromLong(2L))
+        assertEquals(1L, items.size)
+        val a = cborMap {
+            add("x", items);
+            add("y", CborValue.fromLong(2L))
+        }
+        val b = cborMap {
+            add("y", CborValue.fromLong(2L));
+            add("x", items)
+        }
+        assertEquals(a, b)
+        assertEquals(a.hash(), b.hash())
+    }
+}

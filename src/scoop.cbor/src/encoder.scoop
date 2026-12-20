@@ -1,0 +1,230 @@
+package scoop.cbor
+
+private enum EncodingState {
+    Empty, Single, Written, Record, Sequence, Closed
+}
+
+// One short-lived handle per value. Committing closes the handle permanently,
+// even when its level is reused. A codec cannot write through an old sibling.
+internal class CborEncoder(private val level: EncodingLevel) :
+    Encoder,
+    SingleValueEncodingContainer,
+    KeyedEncodingContainer,
+    UnkeyedEncodingContainer {
+    private var state: EncodingState = EncodingState.Empty
+    public override val path: String get() = level.path
+
+    private fun select(kind: EncodingState) {
+        if (state == kind) return
+        if (state != EncodingState.Empty)
+            throw EncodingException(path, "different container already selected")
+        level.begin(kind == EncodingState.Record)
+        state = kind
+    }
+
+    public override fun keyed(): KeyedEncodingContainer {
+        select(EncodingState.Record)
+        return this
+    }
+
+    public override fun unkeyed(): UnkeyedEncodingContainer {
+        select(EncodingState.Sequence)
+        return this
+    }
+
+    public override fun field(name: String): Encoder {
+        if (state != EncodingState.Record) throw EncodingException(path, "expected an open record")
+        return level.open(Some(name))
+    }
+
+    public override fun element(): Encoder {
+        if (state != EncodingState.Sequence)
+            throw EncodingException(path, "expected an open sequence")
+        return level.open(None)
+    }
+
+    public override fun end() {
+        if (state != EncodingState.Record && state != EncodingState.Sequence)
+            throw EncodingException(path, "expected an open container")
+        level.end()
+    }
+
+    public override fun singleValue(): SingleValueEncodingContainer {
+        if (state == EncodingState.Empty) state = EncodingState.Single
+        if (state != EncodingState.Single) throw EncodingException(path, "value already selected")
+        return this
+    }
+
+    private inline fun scalar(): CborWriter? {
+        if (state != EncodingState.Single)
+            throw EncodingException(path, "expected one scalar write")
+        state = EncodingState.Written
+        return level.writer
+    }
+
+    internal fun emit(node: CborNode) {
+        when (scalar()) {
+            case Some(val output) -> output.write(node, level.depth)
+            case None -> level.tree = Some(CborValue(node))
+        }
+    }
+
+    internal fun writeBytes(value: Array<Byte>) {
+        when (scalar()) {
+            case Some(val output) -> output.byteString(value)
+            case None -> level.tree = Some(CborValue.fromBytes(value))
+        }
+    }
+
+    public override fun writeBoolean(value: Boolean) {
+        when (scalar()) {
+            case Some(val output) -> output.byte(if (value) 0xf5 else 0xf4)
+            case None -> level.tree = Some(CborValue.fromBoolean(value))
+        }
+    }
+
+    public override fun writeLong(value: Long) {
+        when (scalar()) {
+            case Some(val output) -> output.signed(value)
+            case None -> level.tree = Some(CborValue.fromLong(value))
+        }
+    }
+
+    public override fun writeULong(value: ULong) {
+        when (scalar()) {
+            case Some(val output) -> output.head(0, value)
+            case None -> level.tree = Some(CborValue.fromULong(value))
+        }
+    }
+
+    public override fun writeFloat(value: Float) = writeDouble(widenFloat(value))
+    public override fun writeDouble(value: Double) {
+        when (scalar()) {
+            case Some(val output) -> writeFloat(output, value)
+            case None -> level.tree = Some(CborValue.fromDouble(value))
+        }
+    }
+
+    public override fun writeString(value: String) {
+        when (scalar()) {
+            case Some(val output) -> output.text(value)
+            case None -> level.tree = Some(CborValue.fromString(value))
+        }
+    }
+
+    public override fun writeNull() {
+        when (scalar()) {
+            case Some(val output) -> output.byte(0xf6)
+            case None -> level.tree = Some(CborValue.nullValue())
+        }
+    }
+
+    internal inline fun commit(): CborValue? {
+        if (state == EncodingState.Record || state == EncodingState.Sequence)
+            level.finish(state == EncodingState.Record)
+        else if (state != EncodingState.Written) throw EncodingException(path, "incomplete value")
+        state = EncodingState.Closed
+        return level.tree
+    }
+}
+
+// Keep one frame per nesting level. Reuse the child frame and its small-key
+// storage across all siblings. Only encodeToValue needs to accumulate values.
+internal class EncodingLevel(
+    val writer: CborWriter?,
+    private val parent: EncodingLevel? = None,
+    val depth: Int = 0
+) {
+    private var name: String? = None
+    private var child: EncodingLevel? = None
+    private var pending: CborEncoder? = None
+    private var names: FieldNames? = None
+    private var fields: CborMembers? = None
+    private var items: ArrayList<CborValue>? = None
+    private var count: Long = 0L
+    private var offset: Long = 0L
+    private var ended: Boolean = false
+    var tree: CborValue? = None
+
+    val path: String
+        get() = when (parent) {
+            case None -> ""
+            case Some(val owner) -> childPath(owner.path, name, owner.count)
+        }
+
+    fun begin(keyed: Boolean) {
+        count = 0L
+        ended = false
+        offset = writer?.begin() ?: -1L
+        if (offset < 0L) {
+            if (keyed) fields = Some(CborMembers()) else items = Some(ArrayList<CborValue>())
+        } else if (keyed) {
+            when (names) {
+                case Some(val previous) -> previous.clear()
+                case None -> names = Some(FieldNames())
+            }
+        }
+    }
+
+    private inline fun flush() {
+        val encoder = pending ?: return
+        val value = encoder.commit()
+        if (offset < 0L) {
+            when (child!!.name) {
+                case Some(val field) -> fields!!.appendUnique(CborValue.fromString(field), value!!)
+                case None -> items!!.add(value!!)
+            }
+        }
+        count += 1L
+    }
+
+    private fun nextLevel(): EncodingLevel {
+        val level = EncodingLevel(writer, Some(this), depth + 1)
+        child = Some(level)
+        return level
+    }
+
+    inline fun open(key: String?): Encoder {
+        flush()
+        if (depth >= MAX_DEPTH) throw EncodingException(path, "CBOR nesting limit exceeded")
+        when (key) {
+            case Some(val field) -> {
+                val duplicate = if (offset < 0L)
+                    fields!![field] != None
+                else
+                    !names!!.write(field, writer!!)
+                if (duplicate)
+                    throw EncodingException(childPath(path, key, count), "duplicate map key")
+            }
+
+            case None -> Unit
+        }
+        val next = child ?: nextLevel()
+        next.name = key
+        val encoder = CborEncoder(next)
+        pending = Some(encoder)
+        ended = false
+        return encoder
+    }
+
+    // More than one codec may append to the same container before its parent commits it.
+    fun end() {
+        flush()
+        pending = None
+        ended = true
+    }
+
+    fun finish(keyed: Boolean) {
+        if (!ended) throw EncodingException(path, "incomplete container")
+        when (writer) {
+            case Some(val output) -> output.finish(offset, if (keyed) 0xa0 else 0x80, count)
+            case None ->
+                tree = Some(
+                    if (keyed)
+                        CborValue(CborNode.Record(fields!!))
+                    else
+                        CborValue.fromArray(items!!)
+                )
+        }
+    }
+}

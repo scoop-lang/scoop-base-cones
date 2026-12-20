@@ -1,0 +1,81 @@
+package scoop.cbor
+
+/** A view of an existing immutable item. Children share the node and compute paths only on demand. */
+internal class CborDecoder(
+    internal val value: CborValue,
+    private val parent: CborDecoder? = None,
+    private val name: String? = None,
+    private val index: Long = 0L
+) : Decoder, SingleValueDecodingContainer {
+    public override val path: String
+        get() = when (parent) {
+            case None -> ""
+            case Some(val owner) -> childPath(owner.path, name, index)
+        }
+
+    public override fun keyed(): KeyedDecodingContainer = when (value.node) {
+        case CborNode.Record(val fields) -> {
+            if (!fields.textKeys) throw DecodingException(path, "expected text keys for a record")
+            CborFields(this, fields)
+        }
+
+        else -> throw DecodingException(path, "expected a map")
+    }
+
+    public override fun unkeyed(): UnkeyedDecodingContainer = when (value.node) {
+        case CborNode.Sequence(val items) -> CborElements(this, items)
+        else -> throw DecodingException(path, "expected an array")
+    }
+
+    public override fun singleValue(): SingleValueDecodingContainer = this
+    public override fun isNull(): Boolean = value.kind == CborValueKind.Null
+    public override fun readNull() {
+        if (!isNull()) throw DecodingException(path, "expected null")
+    }
+    public override fun readBoolean(): Boolean = boolean(value.node, Some(this))
+    public override fun readLong(): Long = integer(value.node, Some(this))
+    public override fun readULong(): ULong = unsigned(value.node, Some(this))
+    public override fun readFloat(): Float = narrowFloat(readDouble(), Some(this))
+    public override fun readDouble(): Double = floating(value.node, Some(this))
+    public override fun readString(): String = textValue(value.node, Some(this))
+}
+
+private class CborFields(
+    private val owner: CborDecoder,
+    private val members: CborMembers
+) : KeyedDecodingContainer {
+    public override val keys: List<String>
+        get() {
+            return Array<String>(members.size) { i -> members.entries[i]._1.asString() }
+        }
+
+    public override fun optional(name: String): Decoder? = when (members[name]) {
+        case Some(val value) -> Some(CborDecoder(value, Some(owner), Some(name)))
+        case None -> None
+    }
+
+    public override fun required(name: String): Decoder = optional(name) ?:
+        throw DecodingException(childPath(owner.path, Some(name), 0L), "missing required field")
+
+    public override fun end() {}
+}
+
+private class CborElements(
+    private val owner: CborDecoder,
+    private val items: Array<CborValue>
+) : UnkeyedDecodingContainer {
+    private var position: Long = 0L
+    public override val hasNext: Boolean get() = position < items.size
+
+    public override fun element(): Decoder {
+        if (!hasNext)
+            throw DecodingException(childPath(owner.path, None, position), "missing element")
+        val index = position
+        position += 1L
+        return CborDecoder(items[index], Some(owner), None, index)
+    }
+
+    public override fun end() {
+        if (hasNext) throw DecodingException(owner.path, "extra array elements")
+    }
+}

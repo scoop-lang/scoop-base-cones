@@ -1,0 +1,348 @@
+package scoop.cbor
+
+import scoop.collections.HashSet
+
+// Standalone tree parsing can borrow once for all strings. This reader never
+// reaches a user codec, which could keep a reference beyond the borrow.
+internal fun readCbor(input: Array<Byte>): CborValue {
+    @Unsafe {
+        return input.withDataPointer { base, _ -> CborReader(input, Some(base)).read() }
+    }
+}
+
+internal fun numberPath(decoder: Decoder?, index: Long): String = decoder?.path ?:
+    if (index < 0L) "" else "/" + index.toString()
+
+// Only offsets and the immutable input can be retained by a user codec. Each
+// pointer borrow ends before calling any code outside the reader.
+internal class CborReader(val input: Array<Byte>, private val borrowed: Ptr<Byte>? = None) {
+    var position: Long = 0L
+
+    fun read(): CborValue {
+        val result = item(0)
+        checkEnd(position)
+        return result
+    }
+
+    fun checkEnd(end: Long) {
+        position = end
+        if (position != input.size) throw error("trailing input")
+    }
+
+    fun error(message: String): DecodingException = DecodingException(
+        "",
+        f"${message} at byte ${position}"
+    )
+
+    fun byte(): Int {
+        if (position == input.size) throw error("unexpected end of input")
+        val result = input[position].toInt() and 255
+        position += 1L
+        return result
+    }
+
+    fun argument(info: Int): ULong {
+        if (info < 24) return info.toULong()
+        if (info >= 28) throw error("reserved or invalid additional information")
+        val width = 1L shl (info - 24).toLong()
+        if (width > input.size - position) throw error("truncated argument")
+        val start = position
+        position += width
+        if (width == 1L) return octet(start)
+        if (width == 2L) return (octet(start) shl 8L) or octet(start + 1L)
+        val high = word(start)
+        return if (width == 4L) high else (high shl 32L) or word(start + 4L)
+    }
+
+    private inline fun octet(i: Long): ULong = input[i].toULong() and 255UL
+
+    private inline fun word(i: Long): ULong {
+        return (octet(i) shl 24L) or
+            (octet(i + 1L) shl 16L) or
+            (octet(i + 2L) shl 8L) or
+            octet(i + 3L)
+    }
+
+    // Numeric arrays supply an index instead of allocating a decoder per element.
+    fun readSigned(decoder: Decoder?, index: Long = -1L): Long {
+        val initial = byte()
+        if (initial >= 0x40)
+            throw DecodingException(numberPath(decoder, index), "expected an integer")
+        val n = argument(initial and 31)
+        if (n > Long.MAX_VALUE.toULong())
+            throw DecodingException(numberPath(decoder, index), "integer is out of range")
+        return if (initial < 0x20) n.toLong() else -1L - n.toLong()
+    }
+
+    fun readUnsigned(decoder: Decoder?, index: Long = -1L): ULong {
+        val initial = byte()
+        if (initial >= 0x20)
+            throw DecodingException(numberPath(decoder, index), "expected an unsigned integer")
+        return argument(initial)
+    }
+
+    fun readFloating(decoder: Decoder?, index: Long = -1L): Double {
+        val initial = byte()
+        if (initial < 0xf9 || initial > 0xfb)
+            throw DecodingException(numberPath(decoder, index), "expected a floating-point number")
+        return number(initial and 31)
+    }
+
+    // Check in unsigned arithmetic before converting to a machine count or allocating.
+    fun length(info: Int, minimumBytes: Long = 1L): Long {
+        val count = argument(info)
+        if (count > ((input.size - position) / minimumBytes).toULong())
+            throw error("length exceeds remaining input")
+        return count.toLong()
+    }
+
+    fun atBreak(): Boolean {
+        if (position == input.size) throw error("missing break")
+        if (input[position] != 0xff.toByte()) return false
+        position += 1L
+        return true
+    }
+
+    fun item(depth: Int): CborValue {
+        if (depth > MAX_DEPTH) throw error("CBOR nesting limit exceeded")
+        val head = byte()
+        val info = head and 31
+        return when (head shr 5) {
+            case 0 -> CborValue.fromULong(argument(info))
+            case 1 -> CborValue.fromNegativeArgument(argument(info))
+            case 2 -> CborValue.fromBytes(byteString(info))
+            case 3 -> CborValue.fromString(textString(info))
+            case 4 -> array(info, depth + 1)
+            case 5 -> map(info, depth + 1)
+
+            case 6 -> {
+                val tag = argument(info)
+                CborValue.tagged(tag, item(depth + 1))
+            }
+
+            else -> simple(info)
+        }
+    }
+
+    private fun simple(info: Int): CborValue = if (info >= 25 && info <= 27)
+        CborValue.fromDouble(number(info))
+    else
+        CborValue.fromSimple(simpleCode(info))
+
+    fun number(info: Int): Double = when (info) {
+        case 25 -> decodeHalf(argument(info).toInt())
+        case 26 -> widenFloat(Float.fromBits(argument(info).toInt()))
+        else -> Double.fromBits(argument(info).toLong())
+    }
+
+    private fun simpleCode(info: Int): Int {
+        if (info < 24) return info
+        if (info != 24) throw error("unexpected break or reserved simple value")
+        val code = byte()
+        if (code < 32) throw error("invalid two-byte simple value")
+        return code
+    }
+
+    fun byteString(info: Int): Array<Byte> = if (info == 31) byteChunks() else bytes(length(info))
+    fun textString(info: Int): String = if (info == 31) textChunks() else text(length(info))
+
+    // Generated codecs usually ask for fields in wire order. A byte-for-byte
+    // match also proves UTF-8 validity, and lets us keep the codec's string.
+    fun fieldName(expected: String?, owner: WireDecoder): String {
+        val head = byte()
+        if ((head shr 5) != 3)
+            throw DecodingException(owner.path, "expected text keys for a record")
+        if (head == 0x7f) return textChunks()
+        val count = length(head and 31)
+        when (expected) {
+            case Some(val key) -> {
+                if (key.byteLength == count) {
+                    var i = 0L
+                    while (i < count && input[position + i] == key.getUtf8ByteAt(i))
+                        i += 1L
+                    if (i == count) {
+                        position += count
+                        return key
+                    }
+                }
+            }
+
+            case None -> Unit
+        }
+        return text(count)
+    }
+
+    // Skip an unrequested field without decoding its payload. Map keys are the
+    // exception: detecting equivalent compound keys requires their CBOR values.
+    fun skip(depth: Int) {
+        if (depth > MAX_DEPTH) throw error("CBOR nesting limit exceeded")
+        val head = byte()
+        val major = head shr 5
+        val info = head and 31
+        when (major) {
+            case 2 -> skipString(major, info)
+            case 3 -> skipString(major, info)
+
+            case 4 -> {
+                if (info == 31) {
+                    while (!atBreak())
+                        skip(depth + 1)
+                } else {
+                    var remaining = length(info)
+                    while (remaining > 0L) {
+                        skip(depth + 1)
+                        remaining -= 1L
+                    }
+                }
+            }
+
+            case 5 -> {
+                val keys = HashSet<CborValue>()
+                val count = if (info == 31) -1L else length(info, 2L)
+                while (if (count < 0L) !atBreak() else keys.size < count) {
+                    if (!keys.add(item(depth + 1))) throw error("duplicate map key")
+                    skip(depth + 1)
+                }
+            }
+
+            case 6 -> {
+                argument(info)
+                skip(depth + 1)
+            }
+
+            case 7 -> if (info >= 25 && info <= 27) argument(info) else simpleCode(info)
+            else -> argument(info)
+        }
+    }
+
+    private fun skipString(major: Int, info: Int) {
+        if (info == 31) {
+            while (!atBreak())
+                skipChunk(major, chunkLength(major))
+        } else
+            skipChunk(major, length(info))
+    }
+
+    private fun skipChunk(major: Int, count: Long) {
+        if (major == 2) {
+            position += count
+            return
+        }
+        val end = position + count
+        while (position < end) {
+            val first = byte()
+            if (first < 0x80) continue
+            if (first < 0xc2 || first > 0xf4 || position == end) throw error("invalid UTF-8")
+            val second = byte()
+            if (second <
+                0x80 ||
+                second >
+                0xbf ||
+                (first == 0xe0 && second < 0xa0) ||
+                (first == 0xed && second > 0x9f) ||
+                (first == 0xf0 && second < 0x90) ||
+                (first == 0xf4 && second > 0x8f)
+            )
+                throw error("invalid UTF-8")
+            var remaining = if (first < 0xe0) 0 else if (first < 0xf0) 1 else 2
+            while (remaining > 0) {
+                if (position == end || (byte() and 0xc0) != 0x80) throw error("invalid UTF-8")
+                remaining -= 1
+            }
+        }
+    }
+
+    // All callers obtain count from length(), which bounds the range before the borrow is used.
+    private fun bytes(count: Long): Array<Byte> {
+        val start = position
+        position += count
+        when (borrowed) {
+            case Some(val base) -> return copyBytes(base, start, count)
+            case None -> Unit
+        }
+        @Unsafe {
+            return input.withDataPointer { base, _ -> copyBytes(base, start, count) }
+        }
+    }
+
+    private fun text(count: Long): String {
+        val start = position
+        try {
+            when (borrowed) {
+                case Some(val base) -> {
+                    val result = decodeText(base, start, count)
+                    position += count
+                    return result
+                }
+
+                case None -> Unit
+            }
+            @Unsafe {
+                val result = input.withDataPointer { base, _ -> decodeText(base, start, count) }
+                position += count
+                return result
+            }
+        } catch (_error: CharacterCodingException) {
+            throw error("invalid UTF-8")
+        }
+    }
+
+    private fun chunkLength(major: Int): Long {
+        val head = byte()
+        if ((head shr 5) != major || (head and 31) == 31)
+            throw error("expected a definite string chunk of the same type")
+        return length(head and 31)
+    }
+
+    private fun copyBytes(base: Ptr<Byte>, start: Long, count: Long): Array<Byte> {
+        @Unsafe {
+            return copyBytesFromPointer(base + start, count)
+        }
+    }
+
+    private fun decodeText(base: Ptr<Byte>, start: Long, count: Long): String {
+        @Unsafe {
+            return String.fromUtf8((base + start).cast<UInt8>(), count)
+        }
+    }
+
+    private fun byteChunks(): Array<Byte> {
+        val chunks = CborWriter()
+        while (!atBreak()) {
+            val count = chunkLength(2)
+            chunks.append(input, position, count)
+            position += count
+        }
+        return chunks.result()
+    }
+
+    private fun textChunks(): String {
+        val result = StringBuilder()
+        while (!atBreak())
+            result.append(text(chunkLength(3)))
+        return result.toString()
+    }
+
+    private fun array(info: Int, depth: Int): CborValue {
+        if (info != 31) {
+            val count = length(info)
+            val items = Array<CborValue>(count) { _ -> item(depth) }
+            return CborValue(CborNode.Sequence(items))
+        }
+        val items = ArrayList<CborValue>()
+        while (!atBreak())
+            items.add(item(depth))
+        return CborValue.fromArray(items)
+    }
+
+    private fun map(info: Int, depth: Int): CborValue {
+        val count = if (info == 31) -1L else length(info, 2L)
+        val fields = CborMembers(count)
+        while (if (count < 0L) !atBreak() else fields.size < count) {
+            val key = item(depth)
+            val value = item(depth)
+            if (!fields.add(key, value)) throw error("duplicate map key")
+        }
+        return CborValue(CborNode.Record(fields))
+    }
+}

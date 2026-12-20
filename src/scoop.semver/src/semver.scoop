@@ -1,0 +1,169 @@
+package scoop.semver
+
+/**
+ * An immutable SemVer 2.0.0 version. Decimal components have no machine-integer limit.
+ * Ordering ignores build metadata. Equality and hashing identify the complete version.
+ */
+public class SemVer private constructor(
+    private val text: String,
+    public val major: String,
+    public val minor: String,
+    public val patch: String,
+    public val preRelease: String?,
+    public val buildMetadata: String?
+) : Equals<SemVer>, Compare<SemVer>, Hash, ToString {
+    public override fun toString(): String = text
+    public override operator fun equals(other: SemVer): Boolean = text == other.text
+    public override fun hash(): Long = text.hash()
+
+    /** Compares precedence according to SemVer section 11. */
+    public override operator fun compareTo(other: SemVer): Long {
+        if (major != other.major) return compareNumber(major, other.major)
+        if (minor != other.minor) return compareNumber(minor, other.minor)
+        if (patch != other.patch) return compareNumber(patch, other.patch)
+        if (preRelease == other.preRelease) return 0L
+        val left = preRelease ?: return 1L
+        val right = other.preRelease ?: return -1L
+        return comparePreRelease(left, right)
+    }
+
+    /** Increments the major version, resetting minor and patch and dropping both suffixes. */
+    public fun nextMajor(): SemVer = SemVer.parse(increment(major) + ".0.0")
+    /** Increments the minor version, resetting patch and dropping both suffixes. */
+    public fun nextMinor(): SemVer = SemVer.parse(major + "." + increment(minor) + ".0")
+    /** Increments the patch version, dropping both suffixes. */
+    public fun nextPatch(): SemVer = SemVer.parse(major + "." + minor + "." + increment(patch))
+
+    public companion object : ValueEncoder<SemVer>, ValueDecoder<SemVer> {
+        /** Parses one complete version, without trimming whitespace or stripping a tag prefix. */
+        public fun parseOrNone(text: String): SemVer? {
+            val reader = VersionReader(text)
+            val major = reader.number() ?: return None
+            if (!reader.take('.')) return None
+            val minor = reader.number() ?: return None
+            if (!reader.take('.')) return None
+            val patch = reader.number() ?: return None
+            var pre: String? = None
+            var build: String? = None
+            if (reader.take('-')) pre = Some(reader.identifiers(true) ?: return None)
+            if (reader.take('+')) build = Some(reader.identifiers(false) ?: return None)
+            if (reader.index != text.byteLength) return None
+            return Some(SemVer(text, major, minor, patch, pre, build))
+        }
+
+        /** Throws IllegalArgumentException on malformed input. */
+        public fun parse(text: String): SemVer = parseOrNone(text) ?:
+            throw IllegalArgumentException(Some("invalid semantic version"))
+
+        public fun isValid(text: String): Boolean = parseOrNone(text) != None
+
+        public override fun encode(value: SemVer, encoder: Encoder) {
+            encoder.singleValue().writeString(value.text)
+        }
+
+        public override fun decode(decoder: Decoder): SemVer = parseOrNone(
+            decoder.singleValue().readString()
+        ) ?:
+            throw DecodingException(decoder.path, "invalid semantic version")
+    }
+}
+
+// Every accepted byte is ASCII, so the validated ranges are also scalar ranges for slice.
+private class VersionReader(private val text: String) {
+    var index: Long = 0L
+
+    fun take(delimiter: Char): Boolean {
+        if (index == text.byteLength || text.getUtf8ByteAt(index).toInt() != delimiter.code)
+            return false
+        index += 1L
+        return true
+    }
+
+    fun number(): String? {
+        val start = index
+        while (index < text.byteLength && isDigit(text.getUtf8ByteAt(index).toInt()))
+            index += 1L
+        if (start == index || leadingZero(start)) return None
+        return Some(text.slice(start, index))
+    }
+
+    private fun leadingZero(start: Long): Boolean {
+        return index - start > 1L && text.getUtf8ByteAt(start).toInt() == '0'.code
+    }
+
+    fun identifiers(pre: Boolean): String? {
+        val first = index
+        while (true) {
+            val start = index
+            var numeric = true
+            while (index < text.byteLength) {
+                val c = text.getUtf8ByteAt(index).toInt()
+                if (!isDigit(c)) {
+                    if (c != '-'.code && !isLetter(c)) break
+                    numeric = false
+                }
+                index += 1L
+            }
+            if (index == start || (pre && numeric && leadingZero(start))) return None
+            if (!take('.')) break
+        }
+        return Some(text.slice(first, index))
+    }
+}
+
+private fun isDigit(c: Int): Boolean = c >= '0'.code && c <= '9'.code
+
+private fun isLetter(c: Int): Boolean {
+    return (c >= 'a'.code && c <= 'z'.code) || (c >= 'A'.code && c <= 'Z'.code)
+}
+
+private fun compareNumber(a: String, b: String): Long = if (a.byteLength == b.byteLength)
+    a.compareTo(b)
+else
+    a.byteLength.compareTo(b.byteLength)
+
+// Compare without splitting either suffix or allocating substrings during sorting.
+private fun identifier(text: String, start: Long): (Long, Boolean) {
+    var end = start
+    var numeric = true
+    while (end < text.byteLength) {
+        val c = text.getUtf8ByteAt(end).toInt()
+        if (c == '.'.code) break
+        if (!isDigit(c)) numeric = false
+        end += 1L
+    }
+    return (end, numeric)
+}
+
+private fun comparePreRelease(a: String, b: String): Long {
+    var start = 0L
+    while (start < a.byteLength && start < b.byteLength) {
+        val(endA, numberA) = identifier(a, start)
+        val(endB, numberB) = identifier(b, start)
+        if (numberA != numberB) return if (numberA) -1L else 1L
+        if (numberA && endA != endB) return endA.compareTo(endB)
+        while (start < endA && start < endB) {
+            val x = a.getUtf8ByteAt(start)
+            val y = b.getUtf8ByteAt(start)
+            if (x != y) return x.compareTo(y)
+            start += 1L
+        }
+        if (endA != endB) return endA.compareTo(endB)
+        start += 1L
+    }
+    return a.byteLength.compareTo(b.byteLength)
+}
+
+private fun increment(number: String): String {
+    val digits = number.toMutableByteArray()
+    var i = digits.size
+    while (i > 0L) {
+        i -= 1L
+        if (digits[i].toInt() != '9'.code) {
+            digits[i] = (digits[i].toInt() + 1).toByte()
+            return String.fromUtf8(digits)
+        }
+        digits[i] = '0'.code.toByte()
+    }
+    return "1" + String.fromUtf8(digits)
+}

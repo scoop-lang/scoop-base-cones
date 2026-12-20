@@ -1,0 +1,37 @@
+package scoop.cbor
+
+/** Collects an immutable array, sharing its child values. */
+public fun cborArray(configure: CborArrayBuilder.() -> Unit = {}): CborValue {
+    val builder = CborArrayBuilder()
+    builder.configure()
+    return builder.snapshot()
+}
+
+public class CborArrayBuilder internal constructor() {
+    private val items: ArrayList<CborValue> = ArrayList<CborValue>()
+
+    public fun add(value: CborValue) {
+        items.add(value)
+    }
+
+    internal fun snapshot(): CborValue = CborValue.fromArray(items)
+}
+
+/** Builds a map in insertion order. Equivalent keys cause EncodingException. */
+public fun cborMap(configure: CborMapBuilder.() -> Unit = {}): CborValue {
+    val builder = CborMapBuilder()
+    builder.configure()
+    return builder.snapshot()
+}
+
+public class CborMapBuilder internal constructor() {
+    private val entries: ArrayList<(CborValue, CborValue)> = ArrayList<(CborValue, CborValue)>()
+
+    public fun add(key: CborValue, value: CborValue) {
+        entries.add((key, value))
+    }
+
+    public fun add(name: String, value: CborValue) = add(CborValue.fromString(name), value)
+
+    internal fun snapshot(): CborValue = CborValue.fromMap(entries)
+}

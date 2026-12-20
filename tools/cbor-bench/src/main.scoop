@@ -1,0 +1,86 @@
+package scoop.tools.bench
+
+import scoop.cbor.*
+import scoop.platform.fs.Path
+import scoop.platform.fs.writeAllBytes
+import scoop.platform.time.MonotonicTimeSource
+import scoop.platform.time.elapsedNow
+import scoop.text.toLongOrNone
+
+struct Reading(val id: Long, val name: String, val active: Boolean, val samples: Array<Int>) {
+    @GenerateWith("scoop.codec", ["ValueEncoder<Reading>", "ValueDecoder<Reading>"])
+    public companion object : ValueEncoder<Reading>, ValueDecoder<Reading> {}
+}
+
+private fun measure(args: Array<String>, name: String, operation: String, run: () -> Long) {
+    // Fixed counts in separate processes let the driver subtract setup allocations.
+    if (args.size == 5L && args[1L] == "--allocations") {
+        if (name == args[2L] && operation == args[3L]) {
+            val count = args[4L].toLongOrNone()!!
+            var sum = 0L
+            for (_i in 0L until count)
+                sum += run()
+            println(sum)
+        }
+        return
+    }
+    var count = 1L
+    var warm = true
+    var samples = 0
+    while (samples < 9) {
+        val start = MonotonicTimeSource.markNow()
+        var sum = 0L
+        var iteration = 0L
+        while (iteration < count) {
+            sum += run()
+            iteration += 1L
+        }
+        val ns = start.elapsedNow().inWholeNanoseconds
+        if (warm) {
+            if (ns < 20000000L) count *= 2L else warm = false
+        } else {
+            println(f"${name} ${operation} ${count} ${ns} ${sum}")
+            samples += 1
+        }
+    }
+}
+
+private fun <T> bench(name: String, value: T, args: Array<String>, probe: (T) -> Long)
+    where T.Companion : ValueEncoder<T>,
+          T.Companion : ValueDecoder<T> {
+    val bytes = Cbor.encodeToBytes(value)
+    val copy = Cbor.encodeToBytes(Cbor.decodeFromBytes<T>(bytes))
+    val buffer = MutableArray<Byte>(bytes.size) { _ -> 0 }
+    val count = Cbor.encodeInto(value, buffer)
+    if (copy.size != bytes.size || count != bytes.size) throw IllegalStateException()
+    for (i in 0L until bytes.size) {
+        if (bytes[i] != copy[i] || bytes[i] != buffer[i]) throw IllegalStateException()
+    }
+    if (args.size > 1L && args[1L] == "--fixtures") {
+        Path.fromString(name + ".cbor").writeAllBytes(bytes)
+        return
+    }
+    measure(args, name, "encode") {
+        val output = Cbor.encodeToBytes(value)
+        output.size + output[0L].toUByte().toLong()
+    }
+    measure(args, name, "into") {
+        val written = Cbor.encodeInto(value, buffer)
+        written + buffer[0L].toUByte().toLong()
+    }
+    measure(args, name, "decode") { probe(Cbor.decodeFromBytes<T>(bytes)) }
+}
+
+fun main(args: Array<String>) {
+    val integers = Array<Long>(4096L) { i -> i * 100003L - 200000000L }
+    bench("integers", integers, args) { xs -> xs[2048L] }
+
+    val records = Array<Reading>(256L) { i ->
+        Reading(i, f"测点-${i}", i % 2L == 0L, [i.toInt(), -i.toInt(), 1024, 65536])
+    }
+    val tree = Cbor.parse(Cbor.encodeToBytes(records))
+    bench("records", records, args) { xs -> xs[128L].samples[1L].toLong() }
+    bench("tree", tree, args) { v -> v.size }
+    val bytes = CborValue.fromBytes(Array<Byte>(262144L) { i -> i.toByte() })
+    bench("blob", bytes, args) { v -> v.asBytes().size }
+}

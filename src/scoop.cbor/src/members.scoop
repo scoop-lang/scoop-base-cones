@@ -1,0 +1,130 @@
+package scoop.cbor
+
+import scoop.collections.HashMap
+import scoop.collections.HashSet
+
+private const val SMALL_MAP_SIZE: Long = 8L
+
+// Keep small records in wire order without allocating a hash table per record.
+// Once the bounded linear scan would grow, index all keys, including compound keys.
+internal class CborMembers(capacity: Long = SMALL_MAP_SIZE) {
+    val entries: ArrayList<(CborValue, CborValue)> = ArrayList<(CborValue, CborValue)>(
+        if (capacity < 0L || capacity > SMALL_MAP_SIZE) SMALL_MAP_SIZE else capacity
+    )
+    private var index: HashMap<CborValue, CborValue>? = None
+    private var onlyText: Boolean = true
+    val textKeys: Boolean get() = onlyText
+    val size: Long get() = entries.size
+
+    operator fun get(key: CborValue): CborValue? {
+        when (index) {
+            case Some(val table) -> return table[key]
+
+            case None -> {
+                var i = 0L
+                while (i < entries.size) {
+                    val entry = entries[i]
+                    if (key == entry._1) return Some(entry._2)
+                    i += 1L
+                }
+                return None
+            }
+        }
+    }
+
+    operator fun get(name: String): CborValue? {
+        if (entries.size > SMALL_MAP_SIZE) return index!![CborValue.fromString(name)]
+        var i = 0L
+        while (i < entries.size) {
+            val entry = entries[i]
+            when (entry._1.node) {
+                case CborNode.Text(val key) -> {
+                    if (name == key) return Some(entry._2)
+                }
+
+                else -> Unit
+            }
+            i += 1L
+        }
+        return None
+    }
+
+    fun add(key: CborValue, value: CborValue): Boolean {
+        if (this[key] != None) return false
+        appendUnique(key, value)
+        return true
+    }
+
+    // The keyed codec checks each name before opening a child encoder.
+    fun appendUnique(key: CborValue, value: CborValue) {
+        if (entries.size == SMALL_MAP_SIZE) {
+            val table = HashMap<CborValue, CborValue>()
+            for ((k, v) in entries)
+                table.put(k, v)
+            index = Some(table)
+        }
+        index?.put(key, value)
+        if (key.kind != CborValueKind.Text) onlyText = false
+        entries.add((key, value))
+    }
+}
+
+// Retain a bounded prefix of the last record's keys. An identical prefix was
+// already checked for duplicates. The first mismatch discards the old suffix.
+internal class FieldNames {
+    private val small = ArrayList<(String, Array<Byte>?)>(SMALL_MAP_SIZE)
+    private var used = 0L
+    private var large: HashSet<String>? = None
+
+    fun clear() {
+        used = 0L
+        large = None
+    }
+
+    fun write(name: String, writer: CborWriter): Boolean {
+        when (large) {
+            case Some(val names) -> {
+                if (!names.add(name)) return false
+            }
+
+            case None -> {
+                if (used < small.size && small[used]._1 == name) {
+                    val cached = small[used]._2
+                    if (name.byteLength < 24L) {
+                        writer.append(cached ?: encodeKey(name))
+                    } else
+                        writer.text(name)
+                    used += 1L
+                    return true
+                }
+                while (small.size > used)
+                    small.removeAt(small.size - 1L)
+                var i = 0L
+                while (i < used) {
+                    if (small[i]._1 == name) return false
+                    i += 1L
+                }
+                if (used < SMALL_MAP_SIZE) {
+                    small.add((name, None))
+                    used += 1L
+                } else {
+                    val names = HashSet<String>()
+                    for ((key, _) in small)
+                        names.add(key)
+                    names.add(name)
+                    large = Some(names)
+                }
+            }
+        }
+        writer.text(name)
+        return true
+    }
+
+    private fun encodeKey(name: String): Array<Byte> {
+        val bytes = Array<Byte>(name.byteLength + 1L) { i ->
+            if (i == 0L) (0x60L + name.byteLength).toByte() else name.getUtf8ByteAt(i - 1L)
+        }
+        small[used] = (name, Some(bytes))
+        return bytes
+    }
+}

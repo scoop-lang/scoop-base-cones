@@ -4,6 +4,7 @@ schema = 1
 members = [
     "src/scoop.asyncio",
     "src/scoop.audio",
+    "src/scoop.cbor",
     "src/scoop.charset",
     "src/scoop.cli",
     "src/scoop.compression",
@@ -31,6 +32,7 @@ members = [
     "src/scoop.platform",
     "src/scoop.readline",
     "src/scoop.regex",
+    "src/scoop.semver",
     "src/scoop.std",
     "src/scoop.terminal",
     "src/scoop.terminal.asyncio",

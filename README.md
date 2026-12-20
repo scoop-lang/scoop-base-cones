@@ -1,6 +1,6 @@
 # scoop-base-cones
 
-本仓库维护 38 个 Scoop Cone。每个库的源码、原生胶水、测试和示例位于同一 `src/scoop.*` 目录。根 `Cone.toml` 列出工作区成员。
+本仓库维护 40 个 Scoop Cone。每个库的源码、原生胶水、测试和示例位于同一 `src/scoop.*` 目录。根 `Cone.toml` 列出工作区成员。
 
 ## 开发
 
@@ -12,13 +12,19 @@
 
 使用发行版工具链检查 `scoop.markdown` 时，`scoop.regex` 由 registry 提供，随包带有匹配的 PCRE2 头文件和静态库。直接测试本地 `scoop.regex` 源码时，请先准备仓库指定版本的 PCRE2。下方的 Linux ARM64 原生验证会在测试工作区内完成准备并使用本地源码。
 
+Scoop 0.1.3 将编解码、命令行参数和数据库行映射的生成器拆为独立工具。在运行使用 `@GenerateWith` 的测试前安装相应的宿主工具。交叉编译时保留宿主 SDK。
+
 ```sh
+scoop install scoop:scoop-codec-generator:0.1.0
+scoop install scoop:scoop-cli-generator:0.1.0
+scoop install scoop:scoop-db-generator:0.1.0
 scoop pm members
 scoop test src/scoop.json --release
+scoop test --release -p scoop:scoop.cbor -p scoop:scoop.semver
 scoop pm package -p scoop:scoop.json --list
 ```
 
-库目录包含 [TOML 1.1](src/scoop.toml/README.md)、[Handlebars 及 CLI](src/scoop.handlebars/README.md)、[数据库接口](src/scoop.db/README.md)、[SQL 会话](src/scoop.db.sql/README.md)、[SQLite 驱动与示例](src/scoop.db.sqlite/README.md)和[终端模拟器](src/scoop.terminal.emulator/README.md)。Scoop `0.1.0-alpha.2` 随工具链提供数据库行映射生成器。
+库目录包含 [SemVer 2.0.0](src/scoop.semver/README.md)、[CBOR](src/scoop.cbor/README.md)、[TOML 1.1](src/scoop.toml/README.md)、[Handlebars 及 CLI](src/scoop.handlebars/README.md)、[数据库接口](src/scoop.db/README.md)、[SQL 会话](src/scoop.db.sql/README.md)、[SQLite 驱动与示例](src/scoop.db.sqlite/README.md)和[终端模拟器](src/scoop.terminal.emulator/README.md)。[CBOR 性能对比](tools/cbor-bench/README.md)可在本机复现。
 
 ## 第三方输入
 
@@ -46,7 +52,7 @@ python3 scripts/registry/test_linux_arm64.py "$work" "$work/test-base"
 
 ## Wasm GC 验证
 
-CI 在 `wasm32-unknown-wasmgc` 上测试 [23 个 Cone](scripts/registry/test_wasm.py)。复现时准备与上节相同的编译器源码目录，安装对应目标 SDK、Node.js 26、Emscripten 7.0.5、Python 3.13、tomli-w、CMake 和 Ninja。
+CI 在 `wasm32-unknown-wasmgc` 上测试 [25 个 Cone](scripts/registry/test_wasm.py)。复现时准备与上节相同的编译器源码目录，安装对应目标 SDK、Node.js 26、Emscripten 7.0.5、Python 3.13、tomli-w、CMake 和 Ninja。
 
 ```sh
 compiler=../scoop
@@ -62,7 +68,7 @@ python3 scripts/registry/test_wasm.py "$work" "$work/test-base"
 
 ## CI 与 registry 发布
 
-PR 和 `main` 的 CI 在 Linux x86-64、Linux ARM64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行标准库、平台库、JSON、命令行、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
+PR 和 `main` 的 CI 在 Linux x86-64、Linux ARM64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行标准库、平台库、JSON、CBOR、SemVer、命令行、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
 
 在 Windows 上为 OpenSSL 准备原生输入时，MSVC 配方从 `PATH` 中选择自报平台为 `MSWin32` 的 Perl。LLVM-MinGW 配方使用 `MSYS2_ROOT` 指向的 MSYS2 安装中的 Perl、Make 和 shell。未配置时，脚本优先从 `PATH` 中的 `pacman.exe` 定位工具目录，再查找系统盘上的默认安装目录。
 

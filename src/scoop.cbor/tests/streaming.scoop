@@ -1,0 +1,231 @@
+package scoop.cbor
+
+import scoop.test.*
+import scoop.text.hexToByteArray
+import scoop.text.toHexString
+
+private fun <T> checkArray(values: Array<T>)
+    where T.Companion : ValueEncoder<T>,
+          T.Companion : ValueDecoder<T> {
+    val expected = Cbor.encode(Cbor.encodeToValue(values)).toHexString()
+    val bytes = Cbor.encodeToBytes(values)
+    assertEquals(expected, bytes.toHexString())
+    val buffer = MutableArray<Byte>(bytes.size) { _ -> 0 }
+    assertEquals(bytes.size, Cbor.encodeInto(values, buffer))
+    assertEquals(expected, buffer.toHexString())
+    val decoded = Cbor.decodeFromBytes<Array<T>>(bytes)
+    assertEquals(expected, Cbor.encode(Cbor.encodeToValue(decoded)).toHexString())
+}
+
+@Test
+private class StreamingTests {
+    @Test
+    fun `numeric arrays preserve the generic representation and range checks`() {
+        checkArray<Long>([])
+        checkArray([Long.MIN_VALUE, -25L, 0L, 24L, Long.MAX_VALUE])
+        checkArray([Int.MIN_VALUE, -1, 0, Int.MAX_VALUE])
+        checkArray([0UL, 256UL, ULong.MAX_VALUE])
+        checkArray([0.toUInt(), UInt.MAX_VALUE])
+        checkArray([0.0, -0.0, 1.5, 1.1, Double.MIN_VALUE, Double.POSITIVE_INFINITY])
+        checkArray([0.0.toFloat(), 1.5.toFloat(), Float.MAX_VALUE])
+        // Both over- and under-estimates of the wire length are possible.
+        checkArray(Array<Long>(257L) { i -> if (i < 16L) 0L else Long.MAX_VALUE })
+        checkArray(Array<Int>(257L) { i -> if (i < 16L) Int.MIN_VALUE else 0 })
+        val numbers = Cbor.decodeFromBytes<Array<Int>>("9f00181820ff".hexToByteArray())
+        assertEquals(3L, numbers.size)
+        assertEquals(-1, numbers[2L])
+        val range = assertFailsWith<DecodingException> {
+            Cbor.decodeFromBytes<Array<Int>>("82001a80000000".hexToByteArray())
+        }
+        assertEquals("/1", range.path)
+        assertFailsWith<DecodingException> {
+            Cbor.decodeFromBytes<Array<UInt>>("8120".hexToByteArray())
+        }
+        assertFailsWith<DecodingException> {
+            Cbor.decodeFromBytes<Array<ULong>>("811b00".hexToByteArray())
+        }
+        assertFailsWith<DecodingException> {
+            Cbor.decodeFromBytes<Array<Double>>("8100".hexToByteArray())
+        }
+        assertFailsWith<DecodingException> {
+            Cbor.decodeFromBytes<Array<Float>>("81fb7fefffffffffffff".hexToByteArray())
+        }
+        assertFailsWith<DecodingException> {
+            Cbor.decodeFromBytes<Array<Long>>("8000".hexToByteArray())
+        }
+    }
+
+    @Test
+    fun `explicit codecs take precedence over the array companion`() {
+        val codec = ValueEncoderFunction<Array<Long>> { xs, encoder ->
+            encoder.singleValue().writeLong(xs[0L])
+        }
+        val decoder = ValueDecoderFunction<Array<Long>> { input ->
+            [input.singleValue().readLong()]
+        }
+        val bytes = Cbor.encodeToBytes([42L], codec)
+        assertEquals("182a", bytes.toHexString())
+        assertEquals(42L, Cbor.decodeFromBytes(bytes, decoder)[0L])
+    }
+
+    @Test
+    fun `out of order fields and retained children can be read repeatedly`() {
+        val decoder = ValueDecoderFunction<Decoder> { input ->
+            val fields = input.keyed()
+            val b = fields.required("b")
+            val a = fields.required("a")
+            assertEquals(1L, Long.decode(a))
+            assertEquals(1L, Long.decode(fields.required("a")))
+            val array = b.unkeyed()
+            val first = array.element()
+            val second = array.element()
+            assertEquals(3L, Long.decode(second))
+            assertEquals(2L, Long.decode(first))
+            assertFalse(array.hasNext)
+            assertFalse(array.hasNext)
+            array.end()
+            assertEquals("b", fields.keys[1L])
+            assertEquals(3L, fields.keys.size)
+            assertTrue(fields.required("c").singleValue().isNull())
+            fields.end()
+            b
+        }
+        // Indefinite map, chunked key "a", indefinite array with two elements.
+        val bytes = "bf7f6161ff0161629f0203ff6163f6ff".hexToByteArray()
+        val saved = Cbor.decodeFromBytes(bytes, decoder)
+        assertEquals(2L, CborValue.decode(saved).size)
+        assertEquals(3L, Array<Long>.Companion.decode(saved)[1L])
+        assertEquals("/b", saved.path)
+    }
+
+    @Test
+    fun `unknown fields are validated even when the codec stops early`() {
+        val readId = ValueDecoderFunction<Long> { input ->
+            val fields = input.keyed()
+            val id = Long.decode(fields.required("id"))
+            fields.end()
+            id
+        }
+        val prefix = "a2626964016178"
+        for (
+            unknown in [
+                "5f4200ffff",
+                "7f63e6b0b4ff",
+                "64f0908591",
+                "c09f0102ff",
+                "bf61619f0102ffff",
+                "fa7fc00000",
+                "f820",
+                "81a100f6"
+            ]
+        ) {
+            assertEquals(1L, Cbor.decodeFromBytes((prefix + unknown).hexToByteArray(), readId))
+        }
+        for (
+            unknown in [
+                "",
+                "ff",
+                "1c",
+                "4301",
+                "61ff",
+                "62c080",
+                "63eda080",
+                "64f4908080",
+                "63e08080",
+                "64f08f8080",
+                "7f61c361bcff",
+                "62e6b0",
+                "5f60ff",
+                "bf01ff",
+                "81ff",
+                "f817",
+                "f900",
+                "9f01",
+                "a20100180101",
+                "a28101009f01ff01",
+                "dbffffffffffffffff"
+            ]
+        ) {
+            assertFailsWith<DecodingException>(Some(unknown)) {
+                Cbor.decodeFromBytes((prefix + unknown).hexToByteArray(), readId)
+            }
+        }
+        for (hex in ["a26269640162696402", "bf626964017f626964ff02ff", "a26269640100f6"]) {
+            assertFailsWith<DecodingException>(Some(hex)) {
+                Cbor.decodeFromBytes(hex.hexToByteArray(), readId)
+            }
+        }
+        val ignore = ValueDecoderFunction<Int> { _ -> 0 }
+        for (hex in ["", "18", "01ff", "9f", "a101ff", "a201010102"]) {
+            assertFailsWith<DecodingException>(Some(hex)) {
+                Cbor.decodeFromBytes(hex.hexToByteArray(), ignore)
+            }
+        }
+        val deep = Array<Byte>(200L) { _ -> 0xc0.toByte() }
+        assertFailsWith<DecodingException> { Cbor.decodeFromBytes(deep, ignore) }
+    }
+
+    @Test
+    fun `nested records use the right depth and preserve escaped paths`() {
+        val decode = ValueDecoderFunction<Long> { input ->
+            val fields = input.keyed()
+            val result = Long.decode(fields.required("a~/b"))
+            fields.end()
+            result
+        }
+        val bad = "a164617e2f62f5".hexToByteArray()
+        assertEquals(
+            "/a~0~1b",
+            assertFailsWith<DecodingException> { Cbor.decodeFromBytes(bad, decode) }.path
+        )
+        val bytes = Array<Byte>(130L) { i -> if (i == 129L) 0 else 0x81.toByte() }
+        val deep = ValueDecoderFunction<Long> { input ->
+            var decoder = input
+            for (_level in 0 until 129)
+                decoder = decoder.unkeyed().element()
+            Long.decode(decoder)
+        }
+        assertFailsWith<DecodingException> { Cbor.decodeFromBytes(bytes, deep) }
+
+        val large = cborMap {
+            for (i in 0 until 25)
+                add(i.toString(), CborValue.fromLong(i.toLong()))
+        }
+        val read = ValueDecoderFunction<Long> { input ->
+            val fields = input.keyed()
+            val last = fields.required("24")
+            val first = fields.required("0")
+            fields.end()
+            Long.decode(last) + Long.decode(first)
+        }
+        assertEquals(24L, Cbor.decodeFromBytes(Cbor.encode(large), read))
+    }
+
+    @Test
+    fun `reused levels handle changing schemas and protect old encoders`() {
+        val records = ValueEncoderFunction<Unit> { _, encoder ->
+            val items = encoder.unkeyed()
+            for (names in [["a", "b", "c"], ["a", "b"], ["a", "c", "b"], ["x"], ["a", "x"]]) {
+                val fields = items.element().keyed()
+                for (name in names)
+                    String.encode(name, fields.field(name))
+                fields.end()
+            }
+            items.end()
+        }
+        val bytes = Cbor.encodeToBytes(Unit, records)
+        assertEquals(Cbor.encodeToValue(Unit, records), Cbor.parse(bytes))
+        assertEquals("c", Cbor.parse(bytes)[2L]["c"]!!.asString())
+
+        val stale = ValueEncoderFunction<Unit> { _, encoder ->
+            val items = encoder.unkeyed()
+            val first = items.element().singleValue()
+            first.writeLong(1L)
+            val second = items.element().singleValue()
+            assertFailsWith<EncodingException> { first.writeLong(3L) }
+            second.writeLong(2L)
+            items.end()
+        }
+        assertEquals("820102", Cbor.encodeToBytes(Unit, stale).toHexString())
+    }
+}
