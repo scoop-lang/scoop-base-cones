@@ -62,6 +62,11 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: amd64
+      - name: Install host generators for Cone tests
+        run: |
+          for name in cli codec db; do
+            "$DRIVER" install "scoop:scoop-$name-generator:0.1.0"
+          done
       - if: matrix.target == 'aarch64-unknown-linux-gnu'
         uses: actions/checkout@v7
         with:
@@ -135,6 +140,11 @@ jobs:
         with:
           version: ${{ needs.scoop.outputs.version }}
           target: ${{ env.TARGET }}
+      - name: Install host generators for Cone tests
+        run: |
+          for name in cli codec db; do
+            scoop install "scoop:scoop-$name-generator:0.1.0"
+          done
       - uses: ./.github/actions/install-emscripten
       - name: Test portable Cones with their WebAssembly release inputs
         run: |
