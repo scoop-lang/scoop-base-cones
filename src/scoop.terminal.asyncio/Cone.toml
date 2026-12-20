@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.terminal.asyncio"
-version = "0.1.2"
+version = "0.1.3"
 kind = "library"
 description = "在事件循环中异步读写终端会话"
 categories = ["base", "terminal"]

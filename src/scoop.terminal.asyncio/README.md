@@ -13,12 +13,12 @@
 
 ## 依赖与入门
 
-在应用的 `Cone.toml` 中声明直接使用的库：
+ARMv7 Linux 从 0.1.3 开始提供发行包，事件循环需要内核启用 io_uring。在应用的 `Cone.toml` 中声明直接依赖。
 
 ```toml
 [dependencies]
-"scoop:scoop.asyncio" = "0.1.0"
-"scoop:scoop.terminal.asyncio" = "0.1.1"
+"scoop:scoop.asyncio" = "0.1.5"
+"scoop:scoop.terminal.asyncio" = "0.1.3"
 ```
 
 以下片段使用公开 API：

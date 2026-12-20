@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop.tests"
 name = "crypto-certificates"
-version = "0.1.1"
+version = "0.1.2"
 kind = "library"
 description = "为密码学和 TLS 测试提供证书"
 categories = ["tests", "cryptography"]
