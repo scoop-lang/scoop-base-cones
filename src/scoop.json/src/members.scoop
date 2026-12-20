@@ -48,6 +48,16 @@ internal class JsonKeys {
         return true
     }
 
+    internal fun prefix(count: Long): JsonKeys {
+        val copy = JsonKeys()
+        var i = 0L
+        while (i < count) {
+            copy.add(names[i])
+            i += 1L
+        }
+        return copy
+    }
+
     private fun buildIndex(): HashMap<String, Long> {
         val table = HashMap<String, Long>()
         var i = 0L
@@ -62,9 +72,10 @@ internal class JsonKeys {
 
 // Only complete records are exposed through JsonValue. Keeping names and
 // values in parallel lets the text encoder share the same duplicate checks.
-internal class JsonMembers {
-    internal val keys = JsonKeys()
-    internal val values = ArrayList<JsonNode>(3L)
+internal class JsonMembers(
+    internal val keys: JsonKeys = JsonKeys(),
+    internal val values: ArrayList<JsonNode> = ArrayList<JsonNode>(3L)
+) {
     internal val size: Long get() = values.size
 
     internal operator fun get(name: String): JsonNode? {

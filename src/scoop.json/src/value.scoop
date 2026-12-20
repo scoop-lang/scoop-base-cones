@@ -171,6 +171,7 @@ public class JsonValue internal constructor(internal val node: JsonNode) {
          * @throws DecodingException If the input cannot be decoded as the requested value type.
          */
         public override fun decode(decoder: Decoder): JsonValue {
+            if (decoder is JsonInputDecoder) return JsonValue(decoder.capture())
             if (decoder !is JsonDecoder) {
                 throw DecodingException(decoder.path, "JsonValue requires a JSON decoder")
             }

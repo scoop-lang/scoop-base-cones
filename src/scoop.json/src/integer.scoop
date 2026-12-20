@@ -22,6 +22,8 @@ private fun integerRangeError(location: JsonPath?): DecodingException = Decoding
 )
 
 private fun integerMagnitude(text: String, start: Long, end: Long, location: JsonPath?): ULong {
+    val cutoff = ULong.MAX_VALUE / 10UL
+    val lastDigit = (ULong.MAX_VALUE % 10UL).toInt()
     var result = 0UL
     var i = start
     while (i < end) {
@@ -32,7 +34,7 @@ private fun integerMagnitude(text: String, start: Long, end: Long, location: Jso
                 "expected an integer without fraction or exponent"
             )
         }
-        if (result > 1844674407370955161UL || (result == 1844674407370955161UL && digit > 5))
+        if (result > cutoff || (result == cutoff && digit > lastDigit))
             throw integerRangeError(location)
         result = result * 10UL + digit.toULong()
         i += 1L

@@ -1,5 +1,11 @@
 package scoop.json
 
+// Both destinations share the same object/array grammar and error paths.
+private enum JsonChildren {
+    Tree(ArrayList<JsonNode>),
+    Indexed(JsonInput)
+}
+
 // Only instantiated inside withUtf8Bytes. The parser and the borrowed bytes
 // never escape, and every string in the result owns its storage.
 internal class JsonParser private constructor(
@@ -8,12 +14,26 @@ internal class JsonParser private constructor(
 ) {
     private var offset = 0L
     private val path = ArrayList<JsonPathPart>()
+    private var previousKeys: JsonKeys? = None
 
     internal companion object {
         internal fun parse(text: String): JsonNode {
             @Unsafe {
                 return text.withUtf8Bytes { bytes, length -> JsonParser(bytes, length).document() }
             }
+        }
+
+        internal fun input(text: String): JsonInput {
+            val input = JsonInput(text)
+            @Unsafe {
+                text
+                    .withUtf8Bytes { bytes, length ->
+                        val parser = JsonParser(bytes, length)
+                        parser.readToken(input)
+                        parser.endDocument()
+                    }
+            }
+            return input
         }
 
         internal fun validateNumber(text: String) {
@@ -111,12 +131,16 @@ internal class JsonParser private constructor(
 
     private fun document(): JsonNode {
         val result = value()
-        whitespace()
-        if (offset != length) throw error("unexpected input after the root value")
+        endDocument()
         return result
     }
 
-    private fun keyword(word: String, result: JsonNode): JsonNode {
+    private fun endDocument() {
+        whitespace()
+        if (offset != length) throw error("unexpected input after the root value")
+    }
+
+    private fun keyword(word: String) {
         var i = 0L
         while (i < word.byteLength) {
             val expected = word.getUtf8ByteAt(i).toInt()
@@ -124,60 +148,169 @@ internal class JsonParser private constructor(
             offset += 1L
             i += 1L
         }
-        return result
     }
 
-    private fun value(): JsonNode {
+    private fun nextKind(): Char {
         whitespace()
         val byte = peek()
         if (byte == -1) throw error("expected a JSON value")
-        return when (byte.toChar()) {
-            case 'n' -> keyword("null", JsonNode.Null)
-            case 't' -> keyword("true", JsonNode.BooleanValue(true))
-            case 'f' -> keyword("false", JsonNode.BooleanValue(false))
-            case '"' -> JsonNode.Text(readJsonString(this))
-            case '{' -> record()
-            case '[' -> sequence()
+        return byte.toChar()
+    }
+
+    private fun value(): JsonNode = when (nextKind()) {
+        case '{' -> {
+            val values = ArrayList<JsonNode>(3L)
+            val keys = record(JsonChildren.Tree(values))
+            JsonNode.Record(JsonMembers(keys, values))
+        }
+
+        case '[' -> {
+            val elements = ArrayList<JsonNode>()
+            sequence(JsonChildren.Tree(elements))
+            JsonNode.Sequence(elements)
+        }
+
+        case 'n' -> {
+            keyword("null")
+            JsonNode.Null
+        }
+
+        case 't' -> {
+            keyword("true")
+            JsonNode.BooleanValue(true)
+        }
+
+        case 'f' -> {
+            keyword("false")
+            JsonNode.BooleanValue(false)
+        }
+
+        case '"' -> JsonNode.Text(readJsonString(this))
+
+        else -> {
+            val start = offset
+            scanJsonNumber(this)
+            JsonNode.Number(slice(start))
+        }
+    }
+
+    private fun readToken(input: JsonInput) {
+        when (nextKind()) {
+            case '{' -> {
+                val start = input.reserve()
+                val keys = record(JsonChildren.Indexed(input))
+                input.close(start, JsonToken.Record(keys, input.size))
+            }
+
+            case '[' -> {
+                val start = input.reserve()
+                sequence(JsonChildren.Indexed(input))
+                input.close(start, JsonToken.Sequence(input.size))
+            }
+
+            case 'n' -> {
+                keyword("null")
+                input.add(JsonToken.Null)
+            }
+
+            case 't' -> {
+                keyword("true")
+                input.add(JsonToken.BooleanValue(true))
+            }
+
+            case 'f' -> {
+                keyword("false")
+                input.add(JsonToken.BooleanValue(false))
+            }
+
+            case '"' -> {
+                input.add(JsonToken.Text(readJsonString(this)))
+            }
 
             else -> {
                 val start = offset
                 scanJsonNumber(this)
-                JsonNode.Number(slice(start))
+                input.add(JsonToken.Number(start, offset))
             }
         }
     }
 
-    private fun record(): JsonNode {
-        offset += 1L
-        val members = JsonMembers()
-        whitespace()
-        if (accept('}')) return JsonNode.Record(members)
-        while (true) {
-            whitespace()
-            val name = readJsonString(this)
-            path.add(JsonPathPart.Field(name))
-            if (!members.keys.add(name)) throw error("duplicate object key")
-            whitespace()
-            expect(':')
-            members.values.add(value())
-            path.removeAt(path.size - 1L)
-            whitespace()
-            if (accept('}')) return JsonNode.Record(members)
-            expect(',')
+    private inline fun readChild(children: JsonChildren) {
+        when (children) {
+            case JsonChildren.Tree(val nodes) -> {
+                nodes.add(value())
+            }
+
+            case JsonChildren.Indexed(val input) -> readToken(input)
         }
     }
 
-    private fun sequence(): JsonNode {
+    // Consecutive records often use the same keys. Match only complete
+    // unescaped keys. All other spellings go through the normal string reader.
+    private fun matchKey(name: String): Boolean {
+        val start = offset + 1L
+        val count = name.byteLength
+        if (length - start <= count || peek() != '"'.code) return false
+        @Unsafe {
+            if (bytes.load(start + count).toInt() != '"'.code) return false
+            var i = 0L
+            while (i < count) {
+                val byte = bytes.load(start + i).toInt()
+                if (isJsonSpecial(byte) || byte != name.getUtf8ByteAt(i).toUByte().toInt())
+                    return false
+                i += 1L
+            }
+        }
+        offset = start + count + 1L
+        return true
+    }
+
+    private fun record(children: JsonChildren): JsonKeys {
         offset += 1L
-        val elements = ArrayList<JsonNode>()
         whitespace()
-        if (accept(']')) return JsonNode.Sequence(elements)
+        if (accept('}')) return JsonKeys()
+        var keys = previousKeys ?: JsonKeys()
+        var shared = keys.size != 0L
+        var count = 0L
         while (true) {
-            path.add(JsonPathPart.Index(elements.size))
-            elements.add(value())
+            whitespace()
+            if (shared && count < keys.size && matchKey(keys[count])) {
+                path.add(JsonPathPart.Field(keys[count]))
+            } else {
+                if (shared) {
+                    keys = keys.prefix(count)
+                    shared = false
+                }
+                val name = readJsonString(this)
+                path.add(JsonPathPart.Field(name))
+                if (!keys.add(name)) throw error("duplicate object key")
+            }
+            whitespace()
+            expect(':')
+            readChild(children)
+            count += 1L
             path.removeAt(path.size - 1L)
             whitespace()
-            if (accept(']')) return JsonNode.Sequence(elements)
+            if (accept('}')) break
+            expect(',')
+        }
+        if (count < keys.size) keys = keys.prefix(count)
+        if (path.size > 0L) previousKeys = Some(keys)
+        return keys
+    }
+
+    private fun sequence(children: JsonChildren) {
+        offset += 1L
+        whitespace()
+        if (accept(']')) return
+        var index = 0L
+        while (true) {
+            path.add(JsonPathPart.Index(index))
+            readChild(children)
+            index += 1L
+            path.removeAt(path.size - 1L)
+            whitespace()
+            if (accept(']')) return
             expect(',')
         }
     }

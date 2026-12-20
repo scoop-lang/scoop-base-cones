@@ -7,13 +7,25 @@ internal enum JsonEncodingContainer {
     Sequence(JsonUnkeyedEncoder)
 }
 
-internal class JsonEncoder(internal val location: JsonPath? = None) :
+// Both destinations follow the same container and commit rules. Only the
+// text destination shares a builder between the root and its children.
+internal class JsonEncoder(
+    internal val location: JsonPath? = None,
+    internal val text: StringBuilder? = None
+) :
     Encoder,
     SingleValueEncodingContainer {
     public override val path: String get() = location?.render() ?: ""
 
+    internal val buildsTree: Boolean
+        get() = when (text) {
+            case None -> true
+            case Some(_) -> false
+        }
+
     private var container: JsonEncodingContainer = JsonEncodingContainer.Unselected
-    private var output: Option<JsonNode> = None
+    private var node: JsonNode? = None
+    private var complete = false
     private var committed: Boolean = false
 
     internal fun checkWritable() {
@@ -24,25 +36,42 @@ internal class JsonEncoder(internal val location: JsonPath? = None) :
 
     internal fun begin() {
         checkWritable()
-        output = None
+        complete = false
     }
 
-    internal fun finish(value: JsonNode) {
+    internal fun finish(value: JsonNode?) {
+        node = value
+        complete = true
+    }
+
+    // end() completes a container, but a codec can still append to it.
+    // Only its parent (or the root entry point) can write the closing token.
+    internal fun commit() {
         checkWritable()
-        output = Some(value)
+        if (!complete) throw EncodingException(path, "a value is incomplete")
+        when (text) {
+            case Some(val out) -> {
+                when (container) {
+                    case JsonEncodingContainer.Record(_) -> {
+                        out.append("}")
+                    }
+
+                    case JsonEncodingContainer.Sequence(_) -> {
+                        out.append("]")
+                    }
+
+                    else -> {}
+                }
+            }
+
+            case None -> {}
+        }
+        committed = true
     }
 
     internal fun result(): JsonNode {
-        return when (output) {
-            case Some(_) -> {
-                committed = true
-                output!!
-            }
-
-            case None -> {
-                throw EncodingException(path, "a value is incomplete")
-            }
-        }
+        commit()
+        return node!!
     }
 
     public override fun keyed(): KeyedEncodingContainer {
@@ -52,6 +81,7 @@ internal class JsonEncoder(internal val location: JsonPath? = None) :
             case JsonEncodingContainer.Unselected -> {
                 val view = JsonKeyedEncoder(this)
                 container = JsonEncodingContainer.Record(view)
+                text?.append("{")
                 view
             }
 
@@ -68,6 +98,7 @@ internal class JsonEncoder(internal val location: JsonPath? = None) :
             case JsonEncodingContainer.Unselected -> {
                 val view = JsonUnkeyedEncoder(this)
                 container = JsonEncodingContainer.Sequence(view)
+                text?.append("[")
                 view
             }
 
@@ -94,45 +125,73 @@ internal class JsonEncoder(internal val location: JsonPath? = None) :
         return this
     }
 
-    /** Commits one scalar value only after a single-value container has been selected. A second write cannot replace the first. */
-    private fun write(value: JsonNode) {
+    private inline fun <T> write(emit: (StringBuilder) -> T, tree: () -> JsonNode) {
         checkWritable()
         when (container) {
             case JsonEncodingContainer.Single -> {
-                when (output) {
-                    case Some(_) -> {
-                        throw EncodingException(path, "a value was written twice")
-                    }
-
-                    case None -> {
-                        output = Some(value)
-                    }
-                }
+                if (complete) throw EncodingException(path, "a value was written twice")
             }
 
-            else -> {
-                throw EncodingException(path, "a single-value container was not selected")
+            else -> throw EncodingException(path, "a single-value container was not selected")
+        }
+        when (text) {
+            case Some(val out) -> {
+                val _ = emit(out)
+            }
+
+            case None -> {
+                node = Some(tree())
             }
         }
+        complete = true
     }
 
-    internal fun writeNumberToken(text: String): Unit = write(JsonNode.Number(text))
+    internal fun writeNumberToken(token: String) {
+        write(
+            { out -> out.append(token) },
+            { JsonNode.Number(token) }
+        )
+    }
 
-    public override fun writeBoolean(value: Boolean): Unit = write(JsonNode.BooleanValue(value))
-    public override fun writeLong(value: Long): Unit = write(JsonNode.Number(value.toString()))
-    public override fun writeULong(value: ULong): Unit = write(JsonNode.Number(value.toString()))
+    public override fun writeBoolean(value: Boolean) {
+        write(
+            { out -> out.append(value) },
+            { JsonNode.BooleanValue(value) }
+        )
+    }
+
+    public override fun writeLong(value: Long) {
+        write(
+            { out -> out.append(value) },
+            { JsonNode.Number(value.toString()) }
+        )
+    }
+
+    public override fun writeULong(value: ULong) {
+        write(
+            { out -> out.append(value) },
+            { JsonNode.Number(value.toString()) }
+        )
+    }
+
     public override fun writeFloat(value: Float) {
-        if (!value.isFinite()) {
-            throw EncodingException(path, "expected a finite Float")
-        }
-        write(JsonNode.Number(value.toString()))
+        if (!value.isFinite()) throw EncodingException(path, "expected a finite Float")
+        writeNumberToken(value.toString())
     }
+
     public override fun writeDouble(value: Double) {
-        if (!value.isFinite()) {
-            throw EncodingException(path, "expected a finite Double")
-        }
-        write(JsonNode.Number(value.toString()))
+        if (!value.isFinite()) throw EncodingException(path, "expected a finite Double")
+        writeNumberToken(value.toString())
     }
-    public override fun writeString(value: String): Unit = write(JsonNode.Text(value))
-    public override fun writeNull(): Unit = write(JsonNode.Null)
+
+    public override fun writeString(value: String) {
+        write({ out -> writeJsonString(value, out) }, { JsonNode.Text(value) })
+    }
+
+    public override fun writeNull() {
+        write(
+            { out -> out.append("null") },
+            { JsonNode.Null }
+        )
+    }
 }

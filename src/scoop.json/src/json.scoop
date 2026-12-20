@@ -58,18 +58,22 @@ public object Json {
      * Encodes one value as a complete JSON document. The companion overload requires the type
      * companion to implement [ValueEncoder]; the explicit overload uses the supplied codec.
      */
-    public fun <T> encodeToString(value: T, codec: ValueEncoder<T>): String = renderJson(
-        encodeToValue(value, codec).node
-    )
+    public fun <T> encodeToString(value: T, codec: ValueEncoder<T>): String {
+        val output = StringBuilder()
+        val encoder = JsonEncoder(text = Some(output))
+        codec.encode(value, encoder)
+        encoder.commit()
+        return output.toString()
+    }
 
     /**
      * Parses one complete JSON document and decodes it using the selected codec. Invalid syntax,
      * trailing input, and a value incompatible with the codec fail with [DecodingException].
      */
-    public fun <T> decodeFromString(text: String, codec: ValueDecoder<T>): T = decodeFromValue(
-        parse(text),
-        codec
-    )
+    public fun <T> decodeFromString(text: String, codec: ValueDecoder<T>): T {
+        if (codec === JsonValue.Companion) return decodeFromValue(parse(text), codec)
+        return codec.decode(JsonParser.input(text).decoder(0L, None))
+    }
 
     /** Encodes a value tree using the value's companion codec. */
     public fun <T> encodeToValue(value: T): JsonValue

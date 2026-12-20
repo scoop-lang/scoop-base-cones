@@ -1,0 +1,121 @@
+package scoop.json
+
+// A validated document in preorder. Container limits point past the whole
+// subtree. Never retain the borrowed pointer, even when a codec keeps a child.
+internal enum JsonToken {
+    Null,
+    BooleanValue(Boolean),
+    Text(String),
+    Number(Long, Long),
+    Record(JsonKeys, Long),
+    Sequence(Long)
+}
+
+private const val PAGE_SIZE = 64L
+
+internal class JsonInput(internal val text: String) {
+    // Append into fixed-size pages so long arrays never copy or pin a
+    // single large buffer. A short document starts with just four slots.
+    private var page = MutableArray<JsonToken>(
+        if (text.byteLength < 96L) 4L else if (text.byteLength < 512L) 16L else PAGE_SIZE
+    ) { _ -> JsonToken.Null }
+    private var pages: ArrayList<MutableArray<JsonToken>>? = None
+    private var base = 0L
+    private var count = 0L
+    internal val size: Long get() = count
+
+    private fun advance() {
+        val capacity = if (page.size < PAGE_SIZE) page.size * 2L else PAGE_SIZE
+        val fresh = MutableArray<JsonToken>(capacity) { _ -> JsonToken.Null }
+        if (page.size < PAGE_SIZE) {
+            var i = 0L
+            while (i < page.size) {
+                fresh[i] = page[i]
+                i += 1L
+            }
+        } else {
+            val previous = pages ?: ArrayList<MutableArray<JsonToken>>()
+            previous.add(page)
+            pages = Some(previous)
+            base = count
+        }
+        page = fresh
+    }
+
+    internal inline fun add(token: JsonToken) {
+        if (count - base == page.size) advance()
+        page[count - base] = token
+        count += 1L
+    }
+
+    internal inline operator fun get(at: Long): JsonToken {
+        if (at >= base) return page[at - base]
+        return pages!![at / PAGE_SIZE][at % PAGE_SIZE]
+    }
+
+    internal fun close(at: Long, token: JsonToken) {
+        if (at >= base) page[at - base] = token else pages!![at / PAGE_SIZE][at % PAGE_SIZE] = token
+    }
+
+    internal fun reserve(): Long {
+        val start = size
+        add(JsonToken.Null)
+        return start
+    }
+
+    internal fun next(at: Long): Long = when (this[at]) {
+        case JsonToken.Record(_, val after) -> after
+        case JsonToken.Sequence(val after) -> after
+        else -> at + 1L
+    }
+
+    internal fun decoder(at: Long, path: JsonPath?): Decoder = when (this[at]) {
+        case JsonToken.Null -> JsonDecoder(JsonNode.Null, path)
+        case JsonToken.BooleanValue(val value) -> JsonDecoder(JsonNode.BooleanValue(value), path)
+        case JsonToken.Text(val value) -> JsonDecoder(JsonNode.Text(value), path)
+        else -> JsonInputDecoder(this, at, path)
+    }
+
+    // Only a floating-point read or a JsonValue capture needs the spelling.
+    // Number tokens are ASCII, so byte offsets are sufficient even for text
+    // following Unicode keys. Do not borrow the entire document per number.
+    internal fun spelling(start: Long, end: Long): String {
+        if (start == 0L && end == text.byteLength) return text
+        val result = StringBuilder(end - start)
+        var i = start
+        while (i < end) {
+            result.append(text.getUtf8ByteAt(i).toInt().toChar())
+            i += 1L
+        }
+        return result.toString()
+    }
+
+    // A codec can ask for an opaque subtree. Materialize only that subtree,
+    // sharing its validated names and strings, without running the parser again.
+    internal fun capture(at: Long): JsonNode = when (this[at]) {
+        case JsonToken.Null -> JsonNode.Null
+        case JsonToken.BooleanValue(val value) -> JsonNode.BooleanValue(value)
+        case JsonToken.Text(val value) -> JsonNode.Text(value)
+        case JsonToken.Number(val start, val end) -> JsonNode.Number(spelling(start, end))
+
+        case JsonToken.Record(val keys, val after) -> {
+            val members = JsonMembers(keys)
+            var i = at + 1L
+            while (i < after) {
+                members.values.add(capture(i))
+                i = next(i)
+            }
+            JsonNode.Record(members)
+        }
+
+        case JsonToken.Sequence(val after) -> {
+            val items = ArrayList<JsonNode>()
+            var i = at + 1L
+            while (i < after) {
+                items.add(capture(i))
+                i = next(i)
+            }
+            JsonNode.Sequence(items)
+        }
+    }
+}

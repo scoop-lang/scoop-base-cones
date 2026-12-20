@@ -11,7 +11,7 @@ private inline fun hasJsonSpecial(word: ULong): Boolean {
     return ((control or quote or slash) and 0x8080808080808080uL) != 0uL
 }
 
-private inline fun isJsonSpecial(byte: Int): Boolean {
+internal inline fun isJsonSpecial(byte: Int): Boolean {
     return byte < 32 || byte == '"'.code || byte == '\\'.code
 }
 
