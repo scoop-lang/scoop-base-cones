@@ -140,8 +140,9 @@ jobs:
         with:
           version: ${{ needs.scoop.outputs.version }}
           target: ${{ env.TARGET }}
-      - name: Install host generators for Cone tests
+      - name: Install the host SDK and generators for cross-compilation
         run: |
+          scoop-install target add x86_64-unknown-linux-gnu --skip-docs
           for name in cli codec db; do
             scoop install "scoop:scoop-$name-generator:0.1.0"
           done
