@@ -1,57 +1,108 @@
 package scoop.json
 
-internal fun writeJsonString(text: String, output: StringBuilder) {
-    val hex = "0123456789abcdef"
-    output.append('"')
-    for (character in text) {
-        when (character) {
-            case '"' -> { output.append("\\\"") }
-            case '\\' -> { output.append("\\\\") }
-            case '\u{8}' -> { output.append("\\b") }
-            case '\u{c}' -> { output.append("\\f") }
-            case '\n' -> { output.append("\\n") }
-            case '\r' -> { output.append("\\r") }
-            case '\t' -> { output.append("\\t") }
-            else -> {
-                val code = character.code
-                if (code < 32) {
-                    output.append("\\u00")
-                    output.append(hex.getCharAt((code / 16).toLong()))
-                    output.append(hex.getCharAt((code % 16).toLong()))
-                } else { output.append(character) }
-            }
+private inline fun writeEscape(byte: Int, output: StringBuilder) {
+    val escape = when (byte.toChar()) {
+        case '"' -> "\\\""
+        case '\\' -> "\\\\"
+        case '\u{8}' -> "\\b"
+        case '\u{c}' -> "\\f"
+        case '\n' -> "\\n"
+        case '\r' -> "\\r"
+        case '\t' -> "\\t"
+
+        else -> {
+            val hex = "0123456789abcdef"
+            output.append("\\u00")
+            output.append(hex.getUtf8ByteAt((byte / 16).toLong()).toInt().toChar())
+            output.append(hex.getUtf8ByteAt((byte % 16).toLong()).toInt().toChar())
+            return
         }
     }
-    output.append('"')
+    output.append(escape)
+}
+
+@Unsafe
+private fun writeJsonContents(
+    text: String,
+    bytes: Ptr<UInt8>,
+    length: Long,
+    output: StringBuilder
+) {
+    var end = jsonStringEnd(bytes, 0L, length)
+    if (end == length) {
+        output.append(text)
+        return
+    }
+
+    var start = 0L
+    while (true) {
+        appendJsonRun(output, bytes, start, end)
+        if (end == length) return
+        writeEscape(bytes.load(end).toInt(), output)
+        start = end + 1L
+        end = jsonStringEndAfterEscape(bytes, start, length)
+    }
+}
+
+// Static delimiters use the String overload to copy their UTF-8 bytes
+// directly instead of encoding a Char for each occurrence.
+internal fun writeJsonString(text: String, output: StringBuilder) {
+    output.append("\"")
+    if (isPlainShortJsonString(text)) {
+        output.append(text)
+    } else {
+        @Unsafe {
+            text
+                .withUtf8Bytes { bytes, length ->
+                    @Unsafe {
+                        writeJsonContents(text, bytes, length, output)
+                    }
+                }
+        }
+    }
+    output.append("\"")
 }
 
 internal fun writeJson(value: JsonNode, output: StringBuilder) {
     when (value) {
-        case JsonNode.Null -> { output.append("null") }
-        case JsonNode.BooleanValue(val result) -> { output.append(result) }
-        case JsonNode.Number(val text) -> { output.append(text) }
-        case JsonNode.Text(val text) -> { writeJsonString(text, output) }
-        case JsonNode.Record(val members) -> {
-            output.append('{')
-            var first: Boolean = true
-            for (member in members) {
-                if (!first) { output.append(',') }
-                first = false
-                writeJsonString(member.key, output)
-                output.append(':')
-                writeJson(member.value, output)
-            }
-            output.append('}')
+        case JsonNode.Null -> {
+            output.append("null")
         }
-        case JsonNode.Sequence(val elements) -> {
-            output.append('[')
-            var first: Boolean = true
-            for (element in elements) {
-                if (!first) { output.append(',') }
-                first = false
-                writeJson(element, output)
+
+        case JsonNode.BooleanValue(val result) -> {
+            output.append(result)
+        }
+
+        case JsonNode.Number(val text) -> {
+            output.append(text)
+        }
+
+        case JsonNode.Text(val text) -> {
+            writeJsonString(text, output)
+        }
+
+        case JsonNode.Record(val members) -> {
+            output.append("{")
+            var i = 0L
+            while (i < members.size) {
+                if (i != 0L) output.append(",")
+                writeJsonString(members.keys[i], output)
+                output.append(":")
+                writeJson(members.values[i], output)
+                i += 1L
             }
-            output.append(']')
+            output.append("}")
+        }
+
+        case JsonNode.Sequence(val elements) -> {
+            output.append("[")
+            var index = 0L
+            while (index < elements.size) {
+                if (index != 0L) output.append(",")
+                writeJson(elements[index], output)
+                index += 1L
+            }
+            output.append("]")
         }
     }
 }

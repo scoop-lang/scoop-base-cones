@@ -21,10 +21,24 @@ public object Json {
      * println(value["name"]!!.asString())
      * ```
      */
-    public fun parse(text: String): JsonValue = JsonValue(JsonParser(text).parse())
+    public fun parse(text: String): JsonValue = JsonValue(JsonParser.parse(text))
 
     /** Renders an existing value tree directly, preserving number tokens and member order. */
     public fun stringify(value: JsonValue): String = renderJson(value.node)
+
+    /**
+     * Renders a value tree with one member or element per line. [indent] is the number of spaces
+     * added per nesting level. [initialIndent] prefixes every line, including the first.
+     * Empty containers stay on one line. The result has no trailing newline.
+     *
+     * @throws IllegalArgumentException If either indentation is negative.
+     */
+    public fun stringifyPretty(value: JsonValue, indent: Int = 4, initialIndent: Int = 0): String {
+        if (indent < 0 || initialIndent < 0) {
+            throw IllegalArgumentException(Some("JSON indentation must be nonnegative"))
+        }
+        return PrettyJsonWriter(indent.toLong(), initialIndent.toLong()).render(value.node)
+    }
 
     /**
      * Encodes one value as a complete JSON document. The companion overload requires the type
@@ -44,18 +58,22 @@ public object Json {
      * Encodes one value as a complete JSON document. The companion overload requires the type
      * companion to implement [ValueEncoder]; the explicit overload uses the supplied codec.
      */
-    public fun <T> encodeToString(value: T, codec: ValueEncoder<T>): String = renderJson(
-        encodeToValue(value, codec).node
-    )
+    public fun <T> encodeToString(value: T, codec: ValueEncoder<T>): String {
+        val output = StringBuilder()
+        val encoder = JsonEncoder(text = Some(output))
+        codec.encode(value, encoder)
+        encoder.commit()
+        return output.toString()
+    }
 
     /**
      * Parses one complete JSON document and decodes it using the selected codec. Invalid syntax,
      * trailing input, and a value incompatible with the codec fail with [DecodingException].
      */
-    public fun <T> decodeFromString(text: String, codec: ValueDecoder<T>): T = decodeFromValue(
-        parse(text),
-        codec
-    )
+    public fun <T> decodeFromString(text: String, codec: ValueDecoder<T>): T {
+        if (codec === JsonValue.Companion) return decodeFromValue(parse(text), codec)
+        return codec.decode(JsonParser.input(text).decoder(0L, None))
+    }
 
     /** Encodes a value tree using the value's companion codec. */
     public fun <T> encodeToValue(value: T): JsonValue
@@ -70,7 +88,7 @@ public object Json {
      * converting through text.
      */
     public fun <T> encodeToValue(value: T, codec: ValueEncoder<T>): JsonValue {
-        val encoder = JsonEncoder("")
+        val encoder = JsonEncoder()
         codec.encode(value, encoder)
         return JsonValue(encoder.result())
     }
@@ -80,7 +98,7 @@ public object Json {
      * decoding errors.
      */
     public fun <T> decodeFromValue(value: JsonValue, codec: ValueDecoder<T>): T = codec
-        .decode(JsonDecoder(value.node, ""))
+        .decode(JsonDecoder(value.node))
 
     /** Encodes String-key maps as JSON objects in map iteration order, using an explicit value codec. */
     public fun <V> objectEncoder(codec: ValueEncoder<V>): ValueEncoder<Map<String, V>> =
@@ -104,26 +122,6 @@ internal enum JsonNode {
     BooleanValue(Boolean),
     Number(String),
     Text(String),
-    Record(Map<String, JsonNode>),
+    Record(JsonMembers),
     Sequence(ArrayList<JsonNode>)
-}
-
-internal fun childPath(path: String, name: String): String {
-    val result = StringBuilder().append(path).append("/")
-    for (character in name) {
-        when (character) {
-            case '~' -> {
-                result.append("~0")
-            }
-
-            case '/' -> {
-                result.append("~1")
-            }
-
-            else -> {
-                result.append(character)
-            }
-        }
-    }
-    return result.toString()
 }

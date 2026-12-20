@@ -1,0 +1,121 @@
+package scoop.json.tests.values
+
+import scoop.json.*
+import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
+import scoop.text.replace
+
+@Test
+private class JsonTypedTests {
+    @Test
+    fun repeatedRecordsCanChangeOrderLengthAndKeySpelling() {
+        val wide = "{\"a\":0,\"b\":1,\"c\":2,\"d\":3,\"e\":4,\"f\":5,\"g\":6,\"h\":7,\"i\":8}"
+        val text = "[" +
+            wide +
+            "," +
+            wide +
+            ",{\"a\":0,\"b\":1},{\"a\":2,\"c\":3,\"b\":4}," +
+            "{\"a\":5},{\"\\u0061\":6,\"雪\":true},{\"a\":null,\"雪\":[]},{},{}]"
+        val read = ValueDecoderFunction<JsonValue> { d -> JsonValue.Companion.decode(d) }
+        val expected = text.replace("\\u0061", "a")
+        assertEquals(expected, Json.stringify(Json.parse(text)))
+        val value = Json.decodeFromString(text, read)
+        assertEquals(expected, Json.encodeToString(value))
+        assertEquals(8L, value[1L]["i"]!!.asLong())
+        assertEquals(false, value[2L].containsKey("i"))
+        assertEquals(4L, value[3L]["b"]!!.asLong())
+    }
+
+    @Test
+    fun invalidInputFailsBeforeRunningTheCodec() {
+        val read = ValueDecoderFunction<Unit> { _ ->
+            throw IllegalArgumentException(Some("unexpected codec invocation"))
+        }
+        for (
+            (text, path) in [
+                ("[{\"x\":0,\"a\":1},{\"x\":2,\"\\u0078\"?}]", "/1/x"),
+                ("[{\"a\\nb\":0},{\"a\nb\":1}]", "/1"),
+                ("[{\"a\\\\b\":0},{\"a\\b\":1,\"a\\u0008\":2}]", "/1/a\b"),
+                ("[{\"雪\":1},{\"雪", "/1"),
+                ("{\"read\":1,\"unused\":{\"雪/~\":[0,1e+]}}", "/unused/雪~1~0/1"),
+                ("{} trailing", "")
+            ]
+        ) {
+            val tree = assertFailsWith<DecodingException> { Json.parse(text) }
+            val typed = assertFailsWith<DecodingException> { Json.decodeFromString(text, read) }
+            assertEquals(path, tree.path)
+            assertEquals(path, typed.path)
+            assertEquals(tree.message, typed.message)
+        }
+    }
+
+    @Test
+    fun retainedDecodersReadNestedValuesAcrossPagesInAnyOrder() {
+        val data = StringBuilder().append("{\"雪/~\":[")
+        for (i in 0..<201) {
+            if (i > 0) data.append(",")
+            data.append("{\"i\":").append(i).append(",\"a\":[null,-0.00e+4]}")
+        }
+        val text = data
+            .append("],\"min\":-9223372036854775808,\"max\":18446744073709551615}")
+            .toString()
+        val held = Json.decodeFromString(text, ValueDecoderFunction<Decoder> { d -> d })
+        exerciseHeap()
+        val fields = held.keyed()
+        assertEquals(18446744073709551615UL, fields.required("max").singleValue().readULong())
+        assertEquals(Long.MIN_VALUE, fields.required("min").singleValue().readLong())
+        assertTrue(
+            when (fields.optional("absent")) {
+                case None -> true
+                else -> false
+            }
+        )
+        val rows = fields.required("雪/~")
+        val first = rows.unkeyed()
+        val other = rows.unkeyed()
+        for (i in 0..<201) {
+            val row = first.element().keyed()
+            val a = row.required("a")
+            val items = a.unkeyed()
+            assertTrue(items.element().singleValue().isNull())
+            val number = items.element().singleValue()
+            assertEquals(0.0, number.readDouble())
+            val error = assertFailsWith<DecodingException> { number.readLong() }
+            assertEquals("/雪~1~0/" + i.toString() + "/a/1", error.path)
+            items.end()
+            assertEquals(i.toLong(), row.required("i").singleValue().readLong())
+            assertEquals("[null,-0.00e+4]", Json.stringify(JsonValue.Companion.decode(a)))
+            row.end()
+        }
+        first.end()
+        assertEquals(0L, other.element().keyed().required("i").singleValue().readLong())
+        fields.end()
+        assertEquals(text, Json.stringify(JsonValue.Companion.decode(held)))
+        assertEquals(text, Json.encodeToString(JsonValue.Companion.decode(held)))
+    }
+
+    @Test
+    fun textOutputMatchesTreeWhenContainersReopenAndDuplicatesAreCaught() {
+        val raw = Json.parse("[null,-0.00e+4,1e400,{\"雪\":\"\\n\"}]")
+        val writer = ValueEncoderFunction<Unit> { _, encoder ->
+            val fields = encoder.keyed()
+            for (i in 0..<10)
+                fields.field(i.toString()).singleValue().writeLong(i.toLong())
+            val error = assertFailsWith<EncodingException> { fields.field("8") }
+            assertEquals("/8", error.path)
+            fields.end()
+            fields.end()
+            val list = fields.field("a\"b").unkeyed()
+            list.end()
+            list.element().singleValue().writeLong(Long.MIN_VALUE)
+            list.end()
+            list.element().singleValue().writeULong(18446744073709551615UL)
+            JsonValue.Companion.encode(raw, list.element())
+            list.end()
+            fields.end()
+        }
+        val expected = Json.stringify(Json.encodeToValue(Unit, writer))
+        assertEquals(expected, Json.encodeToString(Unit, writer))
+        assertEquals(expected, Json.stringify(Json.parse(expected)))
+    }
+}

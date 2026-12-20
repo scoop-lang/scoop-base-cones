@@ -1,64 +1,37 @@
 package scoop.json
 
-import scoop.collections.LinkedHashMap
-
 internal class JsonKeyedEncoder(private val owner: JsonEncoder) : KeyedEncodingContainer {
-    private val members: LinkedHashMap<String, JsonNode> = LinkedHashMap<String, JsonNode>()
-    private var pending: Option<(String, JsonEncoder)> = None
+    private val members: JsonMembers? = if (owner.buildsTree) Some(JsonMembers()) else None
+    private val keys = members?.keys ?: JsonKeys()
+    private var pending: JsonEncoder? = None
 
     private fun flush() {
-        when (pending) {
-            case Some((val name, val child)) -> {
-                members.put(name, child.result())
-                pending = None
+        val child = pending ?: return
+        when (members) {
+            case Some(val record) -> {
+                record.values.add(child.result())
             }
 
-            case None -> {
-                return
-            }
+            case None -> child.commit()
         }
+        pending = None
     }
 
     public override fun field(name: String): Encoder {
         owner.begin()
         flush()
-        val path = childPath(owner.path, name)
-        if (members.containsKey(name)) {
-            throw EncodingException(path, "duplicate object key")
-        }
-        val child = JsonEncoder(path)
-        pending = Some((name, child))
-        return child
-    }
-
-    public override fun end() {
-        owner.checkWritable()
-        flush()
-        owner.finish(JsonNode.Record(members))
-    }
-}
-
-internal class JsonUnkeyedEncoder(private val owner: JsonEncoder) : UnkeyedEncodingContainer {
-    private val elements: ArrayList<JsonNode> = ArrayList<JsonNode>()
-    private var pending: Option<JsonEncoder> = None
-
-    private fun flush() {
-        when (pending) {
-            case Some(val child) -> {
-                elements.add(child.result())
-                pending = None
+        val path = JsonPath(owner.location, JsonPathPart.Field(name))
+        if (!keys.add(name)) throw EncodingException(path.render(), "duplicate object key")
+        when (owner.text) {
+            case Some(val out) -> {
+                if (keys.size > 1L) out.append(",")
+                writeJsonString(name, out)
+                out.append(":")
             }
 
-            case None -> {
-                return
-            }
+            case None -> {}
         }
-    }
-
-    public override fun element(): Encoder {
-        owner.begin()
-        flush()
-        val child = JsonEncoder(childPath(owner.path, elements.size.toString()))
+        val child = JsonEncoder(Some(path), owner.text)
         pending = Some(child)
         return child
     }
@@ -66,6 +39,52 @@ internal class JsonUnkeyedEncoder(private val owner: JsonEncoder) : UnkeyedEncod
     public override fun end() {
         owner.checkWritable()
         flush()
-        owner.finish(JsonNode.Sequence(elements))
+        when (members) {
+            case Some(val record) -> owner.finish(Some(JsonNode.Record(record)))
+            case None -> owner.finish(None)
+        }
+    }
+}
+
+internal class JsonUnkeyedEncoder(private val owner: JsonEncoder) : UnkeyedEncodingContainer {
+    private val elements: ArrayList<JsonNode>? = if (owner.buildsTree)
+        Some(ArrayList<JsonNode>())
+    else
+        None
+    private var pending: JsonEncoder? = None
+    private var count = 0L
+
+    private fun flush() {
+        val child = pending ?: return
+        when (elements) {
+            case Some(val items) -> {
+                items.add(child.result())
+            }
+
+            case None -> child.commit()
+        }
+        pending = None
+        count += 1L
+    }
+
+    public override fun element(): Encoder {
+        owner.begin()
+        flush()
+        if (count != 0L) owner.text?.append(",")
+        val child = JsonEncoder(
+            Some(JsonPath(owner.location, JsonPathPart.Index(count))),
+            owner.text
+        )
+        pending = Some(child)
+        return child
+    }
+
+    public override fun end() {
+        owner.checkWritable()
+        flush()
+        when (elements) {
+            case Some(val items) -> owner.finish(Some(JsonNode.Sequence(items)))
+            case None -> owner.finish(None)
+        }
     }
 }

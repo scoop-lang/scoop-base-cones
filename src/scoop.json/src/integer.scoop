@@ -1,0 +1,43 @@
+package scoop.json
+
+// JSON number tokens are nonempty ASCII. A range may refer to the original
+// document or to the standalone spelling stored by an immutable value.
+internal fun jsonLong(text: String, start: Long, end: Long, location: JsonPath?): Long {
+    val negative = text.getUtf8ByteAt(start).toInt() == '-'.code
+    val magnitude = integerMagnitude(text, if (negative) start + 1L else start, end, location)
+    val limit = if (negative) 9223372036854775808UL else 9223372036854775807UL
+    if (magnitude > limit) throw integerRangeError(location)
+    return if (negative) -magnitude.toLong() else magnitude.toLong()
+}
+
+internal fun jsonULong(text: String, start: Long, end: Long, location: JsonPath?): ULong {
+    if (text.getUtf8ByteAt(start).toInt() == '-'.code)
+        throw DecodingException(location?.render() ?: "", "expected an unsigned integer")
+    return integerMagnitude(text, start, end, location)
+}
+
+private fun integerRangeError(location: JsonPath?): DecodingException = DecodingException(
+    location?.render() ?: "",
+    "integer is out of range"
+)
+
+private fun integerMagnitude(text: String, start: Long, end: Long, location: JsonPath?): ULong {
+    val cutoff = ULong.MAX_VALUE / 10UL
+    val lastDigit = (ULong.MAX_VALUE % 10UL).toInt()
+    var result = 0UL
+    var i = start
+    while (i < end) {
+        val digit = text.getUtf8ByteAt(i).toInt() - '0'.code
+        if (digit < 0 || digit > 9) {
+            throw DecodingException(
+                location?.render() ?: "",
+                "expected an integer without fraction or exponent"
+            )
+        }
+        if (result > cutoff || (result == cutoff && digit > lastDigit))
+            throw integerRangeError(location)
+        result = result * 10UL + digit.toULong()
+        i += 1L
+    }
+    return result
+}

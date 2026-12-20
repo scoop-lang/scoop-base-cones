@@ -6,7 +6,7 @@
 
 | 需求 | 入口 |
 | --- | --- |
-| 文本和值树 | `Json.parse`、`Json.stringify`、`JsonValue` |
+| 文本和值树 | `Json.parse`、`Json.stringify`、`Json.stringifyPretty`、`JsonValue` |
 | 类型编解码 | `encodeToString`／`decodeFromString`、`encodeToValue`／`decodeFromValue` |
 | 结构构建 | `jsonObject`、`jsonArray` |
 | 对象 map 表示 | `Json.objectEncoder`、`Json.objectDecoder` |
@@ -18,7 +18,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.json" = "0.1.0"
+"scoop:scoop.json" = "0.1.4"
 ```
 
 以下片段使用公开 API：
@@ -37,6 +37,26 @@ fun main() {
     println(Json.decodeFromString<User>(text).name)
 }
 ```
+
+## 格式化输出
+
+`Json.stringify(value)` 保持紧凑输出。`Json.stringifyPretty(value)` 每层默认增加 4 个空格，首行默认顶格。可以分别设置每层增加的空格数 `indent` 和每行开头的基础空格数 `initialIndent`。
+
+```scoop
+val value = Json.parse("{\"items\":[1,2]}")
+println(Json.stringifyPretty(value, indent = 2, initialIndent = 1))
+```
+
+```json
+ {
+   "items": [
+     1,
+     2
+   ]
+ }
+```
+
+两个参数都必须非负。`indent = 0` 时依然换行。空对象和空数组保持单行，返回的字符串末尾没有换行。格式化保留字段顺序和数字原文。对于已有编码器的类型，可用 `Json.stringifyPretty(Json.encodeToValue(value))`。
 
 ## 使用约定
 

@@ -1,0 +1,48 @@
+package scoop.json
+
+internal enum JsonPathPart {
+    Field(String),
+    Index(Long)
+}
+
+internal fun appendPathPart(output: StringBuilder, part: JsonPathPart) {
+    output.append('/')
+    when (part) {
+        case JsonPathPart.Index(val index) -> {
+            output.append(index)
+        }
+
+        case JsonPathPart.Field(val name) -> {
+            for (character in name) {
+                when (character) {
+                    case '~' -> {
+                        output.append("~0")
+                    }
+
+                    case '/' -> {
+                        output.append("~1")
+                    }
+
+                    else -> {
+                        output.append(character)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Codecs can retain a child after its parent advances. Keep only the immutable
+// path components, without retaining the container or its other values.
+internal class JsonPath(private val parent: JsonPath?, private val part: JsonPathPart) {
+    private fun appendTo(output: StringBuilder) {
+        parent?.appendTo(output)
+        appendPathPart(output, part)
+    }
+
+    internal fun render(): String {
+        val output = StringBuilder()
+        appendTo(output)
+        return output.toString()
+    }
+}

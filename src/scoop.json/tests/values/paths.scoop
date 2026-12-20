@@ -1,0 +1,65 @@
+package scoop.json.tests.values
+
+import scoop.json.*
+import scoop.test.*
+
+@Test
+private class JsonPathTests {
+    @Test
+    fun errorsUseTheCurrentContainerAndDecodedKeys() {
+        for (
+            (text, path) in [
+                ("{\"a\":[{\"b\":1}, {\"c\":true}, {\"d\":0.}]}", "/a/2/d"),
+                ("{\"first\":1,\"second\":[{}, {\"x\":0} ?]}", "/second"),
+                ("[1,{\"some\":2} ?]", ""),
+                ("{\"a\":1,\"b\" ?}", "/b"),
+                ("{\"~a/b\":{\"\":true,\"\":false}}", "/~0a~1b/"),
+                ("{\"k\":[{\"~/\":0,\"\\u007e\\/\":1}]}", "/k/0/~0~1"),
+                ("{\"a\":[{\"b\":1},]}", "/a/1"),
+                ("{\"key\":[\"雪😀\"]} ?", "")
+            ]
+        ) {
+            assertEquals(path, assertFailsWith<DecodingException> { Json.parse(text) }.path)
+        }
+    }
+
+    @Test
+    fun retainedDecodersKeepTheirPathsAfterOtherReads() {
+        val read = ValueDecoderFunction<Unit> { decoder ->
+            val fields = decoder.keyed()
+            val rows = fields.required("雪/~").unkeyed()
+            val first = rows.element().keyed().required("")
+            val next = rows.element()
+            rows.end()
+            fields.end()
+            assertEquals("", decoder.path)
+            assertEquals("/雪~1~0/1", next.path)
+            assertEquals("/雪~1~0/0/", first.path)
+            val invalid = assertFailsWith<DecodingException> { first.singleValue().readLong() }
+            assertEquals("/雪~1~0/0/", invalid.path)
+            assertEquals("/雪~1~0/2", assertFailsWith<DecodingException> { rows.element() }.path)
+            assertEquals("/雪~1~0/0/", first.path)
+        }
+        Json.decodeFromString("{\"雪/~\":[{\"\":1.5},true]}", read)
+    }
+
+    @Test
+    fun committedEncodersKeepTheirOriginalIndexAndField() {
+        val write = ValueEncoderFunction<Unit> { _, encoder ->
+            val fields = encoder.keyed()
+            val rows = fields.field("雪/~").unkeyed()
+            val first = rows.element()
+            first.singleValue().writeLong(10L)
+            val next = rows.element()
+            next.singleValue().writeBoolean(true)
+            rows.end()
+            fields.end()
+            assertEquals("", encoder.path)
+            assertEquals("/雪~1~0/1", next.path)
+            assertEquals("/雪~1~0/0", first.path)
+            val error = assertFailsWith<EncodingException> { first.singleValue().writeLong(2L) }
+            assertEquals("/雪~1~0/0", error.path)
+        }
+        assertEquals("{\"雪/~\":[10,true]}", Json.encodeToString(Unit, write))
+    }
+}

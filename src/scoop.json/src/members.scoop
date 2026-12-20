@@ -1,0 +1,96 @@
+package scoop.json
+
+import scoop.collections.HashMap
+
+// Tiny records need only their ordered names. Bound the linear scan, then
+// build the index once and keep the same order for lookups and rendering.
+internal class JsonKeys {
+    private val names = ArrayList<String>(3L)
+    private var index: HashMap<String, Long>? = None
+
+    internal val size: Long get() = names.size
+    internal operator fun get(position: Long): String = names[position]
+    internal fun snapshot(): Array<String> = names.toArray()
+
+    internal fun position(name: String): Long {
+        when (index) {
+            case Some(val table) -> return table[name] ?: -1L
+
+            case None -> {
+                var i = 0L
+                while (i < names.size) {
+                    if (names[i] == name) return i
+                    i += 1L
+                }
+                return -1L
+            }
+        }
+    }
+
+    // Reserve a name before parsing its colon or accepting its child encoder.
+    // A duplicate must leave the original position available for further use.
+    internal fun add(name: String): Boolean {
+        val count = names.size
+        if (count < 8L) {
+            if (position(name) >= 0L) return false
+        } else {
+            val table = index ?: buildIndex()
+            when (table.put(name, count)) {
+                case Some(val previous) -> {
+                    table.put(name, previous)
+                    return false
+                }
+
+                case None -> {}
+            }
+        }
+        names.add(name)
+        return true
+    }
+
+    internal fun prefix(count: Long): JsonKeys {
+        val copy = JsonKeys()
+        var i = 0L
+        while (i < count) {
+            copy.add(names[i])
+            i += 1L
+        }
+        return copy
+    }
+
+    private fun buildIndex(): HashMap<String, Long> {
+        val table = HashMap<String, Long>()
+        var i = 0L
+        while (i < names.size) {
+            table.put(names[i], i)
+            i += 1L
+        }
+        index = Some(table)
+        return table
+    }
+}
+
+// Only complete records are exposed through JsonValue. Keeping names and
+// values in parallel lets the text encoder share the same duplicate checks.
+internal class JsonMembers(
+    internal val keys: JsonKeys = JsonKeys(),
+    internal val values: ArrayList<JsonNode> = ArrayList<JsonNode>(3L)
+) {
+    internal val size: Long get() = values.size
+
+    internal operator fun get(name: String): JsonNode? {
+        val i = keys.position(name)
+        return if (i < 0L) None else Some(values[i])
+    }
+
+    internal fun snapshot(): JsonMembers {
+        val copy = JsonMembers()
+        var i = 0L
+        while (i < size) {
+            copy.keys.add(keys[i])
+            copy.values.add(values[i])
+            i += 1L
+        }
+        return copy
+    }
+}

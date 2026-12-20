@@ -1,0 +1,75 @@
+package scoop.json
+
+// Test all eight bytes for controls (< 0x20), quotes and backslashes. A
+// borrow can flag adjacent bytes too; the caller locates the exact byte.
+private inline fun hasJsonSpecial(word: ULong): Boolean {
+    val quotes = word xor 0x2222222222222222uL
+    val slashes = word xor 0x5c5c5c5c5c5c5c5cuL
+    val control = (word - 0x2020202020202020uL) and word.inv()
+    val quote = (quotes - 0x0101010101010101uL) and quotes.inv()
+    val slash = (slashes - 0x0101010101010101uL) and slashes.inv()
+    return ((control or quote or slash) and 0x8080808080808080uL) != 0uL
+}
+
+internal inline fun isJsonSpecial(byte: Int): Boolean {
+    return byte < 32 || byte == '"'.code || byte == '\\'.code
+}
+
+// For short keys (up to two words), direct byte access is cheaper than
+// borrowing a pointer and invoking a callback.
+internal fun isPlainShortJsonString(text: String): Boolean {
+    val length = text.byteLength
+    if (length > 16L) return false
+    var index = 0L
+    while (index < length) {
+        if (isJsonSpecial(text.getUtf8ByteAt(index).toUByte().toInt())) return false
+        index += 1L
+    }
+    return true
+}
+
+// All delimiters are ASCII so a run ends at a scalar boundary in the
+// borrowed UTF-8 string. Only load full words at aligned addresses.
+@Unsafe
+internal fun jsonStringEnd(bytes: Ptr<UInt8>, start: Long, length: Long): Long {
+    var index = start
+    if (length - index >= 8L) {
+        while (index < length && ((bytes + index).toULong() and 7uL) != 0uL) {
+            if (isJsonSpecial(bytes.load(index).toInt())) return index
+            index += 1L
+        }
+        while (length - index >= 8L) {
+            if (hasJsonSpecial((bytes + index).cast<ULong>().load())) break
+            index += 8L
+        }
+    }
+    while (index < length && !isJsonSpecial(bytes.load(index).toInt()))
+        index += 1L
+    return index
+}
+
+// The first bytes after an escape are often another escape or the end.
+@Unsafe
+internal inline fun jsonStringEndAfterEscape(bytes: Ptr<UInt8>, start: Long, length: Long): Long {
+    if (start >= length || isJsonSpecial(bytes.load(start).toInt())) return start
+    val next = start + 1L
+    if (next >= length || isJsonSpecial(bytes.load(next).toInt())) return next
+    return jsonStringEnd(bytes, next + 1L, length)
+}
+
+// Both ends are scalar boundaries. Avoid temporary strings between adjacent
+// escapes and for single ASCII bytes.
+@Unsafe
+internal inline fun appendJsonRun(
+    output: StringBuilder,
+    bytes: Ptr<UInt8>,
+    start: Long,
+    end: Long
+) {
+    if (end == start) return
+    if (end - start == 1L) {
+        output.append(bytes.load(start).toInt().toChar())
+    } else {
+        output.append(String.fromUtf8(bytes + start, end - start))
+    }
+}

@@ -1,0 +1,61 @@
+package scoop.json.tests.values
+
+import scoop.json.*
+import scoop.test.*
+
+@Test
+private class JsonMemberTests {
+    @Test
+    fun insertionOrderAndLookupsSurviveIndexCreation() {
+        for (count in [0, 1, 3, 7, 8, 9, 16, 129]) {
+            val built = jsonObject {
+                for (i in 0..<count)
+                    add("雪/" + i.toString(), JsonValue.fromLong(i.toLong()))
+            }
+            val text = Json.stringify(built)
+            val parsed = Json.parse(text)
+            val copied = JsonValue.fromObject(parsed.members())
+            for (value in [built, parsed, copied, Json.encodeToValue(parsed)]) {
+                assertEquals(count.toLong(), value.size)
+                assertEquals(text, Json.stringify(value))
+                assertEquals(false, value.containsKey("missing"))
+                val keys = value.keys()
+                for (i in 0..<count) {
+                    val name = "雪/" + i.toString()
+                    assertEquals(name, keys[i.toLong()])
+                    assertEquals(i.toLong(), value[name]!!.asLong())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun duplicateDetectionPreservesTheFirstFieldAndPrecedesValueParsing() {
+        val built = jsonObject {
+            for (i in 0..<17)
+                add(i.toString(), JsonValue.fromLong(i.toLong()))
+            for (key in ["0", "8", "16"]) {
+                val error = assertFailsWith<EncodingException> { add(key, JsonValue.nullValue()) }
+                assertEquals("/" + key, error.path)
+            }
+            add("after", JsonValue.nullValue())
+        }
+        assertEquals(18L, built.size)
+        assertEquals(0L, built["0"]!!.asLong())
+        assertEquals(8L, built["8"]!!.asLong())
+        assertEquals(16L, built["16"]!!.asLong())
+        assertEquals(true, built.containsKey("after"))
+        for (count in [0, 7, 8, 32]) {
+            val prefix = StringBuilder().append("{\"~/\":0,")
+            for (i in 0..<count)
+                prefix.append("\"").append(i).append("\":null,")
+            val text = prefix.append("\"\\u007e/\"").toString()
+            val error = assertFailsWith<DecodingException> { Json.parse(text + "???") }
+            assertEquals("/~0~1", error.path)
+            assertEquals(
+                Some("duplicate object key at character " + text.charLength.toString()),
+                error.message
+            )
+        }
+    }
+}

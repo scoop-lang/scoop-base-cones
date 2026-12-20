@@ -1,0 +1,125 @@
+package scoop.json
+
+// Non-numeric scalars already own their data and use JsonDecoder directly.
+internal class JsonInputDecoder(
+    private val input: JsonInput,
+    private val at: Long,
+    private val location: JsonPath?
+) : Decoder, SingleValueDecodingContainer {
+    public override val path: String get() = location?.render() ?: ""
+
+    internal fun capture(): JsonNode = input.capture(at)
+
+    public override fun keyed(): KeyedDecodingContainer = when (input[at]) {
+        case JsonToken.Record(val keys, val end) ->
+            JsonInputFields(input, location, keys, at + 1L, end)
+        else -> throw DecodingException(path, "expected an object")
+    }
+
+    public override fun unkeyed(): UnkeyedDecodingContainer = when (input[at]) {
+        case JsonToken.Sequence(val end) -> JsonInputElements(input, location, at + 1L, end)
+        else -> throw DecodingException(path, "expected an array")
+    }
+
+    public override fun singleValue(): SingleValueDecodingContainer = this
+    public override fun isNull(): Boolean = false
+    public override fun readNull(): Unit = throw DecodingException(path, "expected null")
+    public override fun readBoolean(): Boolean = throw DecodingException(path, "expected a Boolean")
+    public override fun readString(): String = throw DecodingException(path, "expected a String")
+
+    public override fun readLong(): Long = when (input[at]) {
+        case JsonToken.Number(val start, val end) -> jsonLong(input.text, start, end, location)
+        else -> throw DecodingException(path, "expected an integer")
+    }
+
+    public override fun readULong(): ULong = when (input[at]) {
+        case JsonToken.Number(val start, val end) -> jsonULong(input.text, start, end, location)
+        else -> throw DecodingException(path, "expected an integer")
+    }
+
+    private fun number(): JsonDecoder = when (input[at]) {
+        case JsonToken.Number(_, _) -> JsonDecoder(capture(), location)
+        else -> throw DecodingException(path, "expected a number")
+    }
+
+    public override fun readFloat(): Float = number().readFloat()
+    public override fun readDouble(): Double = number().readDouble()
+}
+
+private class JsonInputFields(
+    private val input: JsonInput,
+    private val location: JsonPath?,
+    private val names: JsonKeys,
+    private val start: Long,
+    private val end: Long
+) : KeyedDecodingContainer {
+    public override val keys: List<String> get() = names.snapshot()
+
+    // Flat records need no additional storage. A record with nested values
+    // can be accessed in arbitrary order without rescanning its subtrees.
+    private val offsets: MutableArray<Long>? = if (start + names.size == end)
+        None
+    else
+        Some(positions())
+
+    private fun positions(): MutableArray<Long> {
+        var next = start
+        val indices = MutableArray<Long>(names.size) { _ -> 0L }
+        var i = 0L
+        while (i < names.size) {
+            indices[i] = next
+            next = input.next(next)
+            i += 1L
+        }
+        return indices
+    }
+
+    private fun child(name: String, i: Long): Decoder {
+        val at = when (offsets) {
+            case Some(val indices) -> indices[i]
+            case None -> start + i
+        }
+        return input.decoder(at, Some(JsonPath(location, JsonPathPart.Field(name))))
+    }
+
+    public override fun optional(name: String): Decoder? {
+        val i = names.position(name)
+        return if (i < 0L) None else Some(child(name, i))
+    }
+
+    public override fun required(name: String): Decoder {
+        val i = names.position(name)
+        if (i < 0L) {
+            throw DecodingException(
+                JsonPath(location, JsonPathPart.Field(name)).render(),
+                "missing required field"
+            )
+        }
+        return child(name, i)
+    }
+
+    public override fun end(): Unit = Unit
+}
+
+private class JsonInputElements(
+    private val input: JsonInput,
+    private val location: JsonPath?,
+    private var cursor: Long,
+    private val limit: Long
+) : UnkeyedDecodingContainer {
+    private var index = 0L
+    public override val hasNext: Boolean get() = cursor < limit
+
+    public override fun element(): Decoder {
+        val path = JsonPath(location, JsonPathPart.Index(index))
+        if (!hasNext) throw DecodingException(path.render(), "missing array element")
+        val child = input.decoder(cursor, Some(path))
+        cursor = input.next(cursor)
+        index += 1L
+        return child
+    }
+
+    public override fun end() {
+        if (hasNext) throw DecodingException(location?.render() ?: "", "extra array elements")
+    }
+}
