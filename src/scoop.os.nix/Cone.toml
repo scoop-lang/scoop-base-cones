@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.os.nix"
-version = "0.1.3"
+version = "0.1.4"
 kind = "library"
 description = "读取 Unix 文件标识和所有者，操作命名管道"
 categories = ["base", "platform"]

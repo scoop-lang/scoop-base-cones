@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.idna"
-version = "0.1.4"
+version = "0.1.5"
 kind = "library"
 description = "转换国际化域名，编解码 Punycode"
 categories = ["base", "text"]
@@ -19,8 +19,8 @@ readme = "README.md"
 "scoop:scoop.std" = "0.1.0"
 "scoop:scoop.text.backend" = "0.1.5"
 [test-dependencies]
-"scoop.tests:runtime" = { path = "../test-runtime", version = "0.1.0" }
-"scoop:scoop.platform" = { version = "0.1.0", when = { arch = ["aarch64", "x86_64"] } }
+"scoop.tests:runtime" = { path = "../test-runtime", version = "0.1.1" }
+"scoop:scoop.platform" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "windows"] } }
 "scoop:scoop.test" = "0.1.0"
 
 [[test.sources]]
@@ -28,4 +28,4 @@ path = "tests"
 
 [[test.sources]]
 path = "test-native"
-when = { arch = ["aarch64", "x86_64"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }

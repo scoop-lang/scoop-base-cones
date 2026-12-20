@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.os.linux"
-version = "0.1.2"
+version = "0.1.3"
 kind = "library"
 description = "用 Linux eventfd 在线程和事件循环之间发送通知"
 categories = ["base", "platform"]

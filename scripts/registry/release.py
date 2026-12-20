@@ -97,7 +97,7 @@ def plan(project, compiler, tag):
         if needed:
             runner = (
                 "ubuntu-26.04"
-                if wasm and target == wasm["canonical"]
+                if f["os"] == "wasi" or (wasm and target == wasm["canonical"])
                 else {
                     "darwin": "xcode-27",
                     "ios": "xcode-27",

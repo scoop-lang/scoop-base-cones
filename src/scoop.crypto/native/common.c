@@ -48,7 +48,7 @@ void scoop_crypto_error_free(uint64_t value) {
 }
 
 ScoopCryptoBytes *scoop_crypto_bytes_new(size_t size) {
-  if (size > INT64_MAX || size > SIZE_MAX - sizeof(ScoopCryptoBytes))
+  if (size > PTRDIFF_MAX - sizeof(ScoopCryptoBytes))
     return NULL;
   ScoopCryptoBytes *bytes = OPENSSL_malloc(sizeof(*bytes) + size);
   if (bytes)

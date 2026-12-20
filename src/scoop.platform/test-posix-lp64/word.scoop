@@ -1,0 +1,6 @@
+package scoop.platform.concurrent
+
+// pthread_t and size_t use the target's word width on these POSIX targets.
+internal typealias PthreadWord = ULong
+
+internal fun ULong.pthreadWord(): PthreadWord = this

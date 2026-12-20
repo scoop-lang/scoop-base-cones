@@ -1,15 +1,19 @@
 """Registry target selection must be independent of previous releases."""
 
-from pathlib import Path
 import sys
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/registry"))
 from release import read_manifest, recipes, supported_targets  # noqa: E402
 
 ARM = "aarch64-unknown-linux-gnu"
+ARMV7 = "armv7-unknown-linux-gnueabihf"
+WASI = "wasm32-wasip1"
 FACTS = {
+    ARMV7: {"arch": "armv7", "os": "linux", "env": "gnu"},
+    WASI: {"arch": "wasm32", "os": "wasi", "env": "p1"},
     ARM: {"arch": "aarch64", "os": "linux", "env": "gnu"},
     "x86_64-unknown-linux-gnu": {"arch": "x86_64", "os": "linux", "env": "gnu"},
     "aarch64-apple-darwin": {"arch": "aarch64", "os": "darwin", "env": "none"},
@@ -45,6 +49,12 @@ class TargetTests(unittest.TestCase):
                 targets = supported_targets(doc, FACTS)
                 if doc.get("native"):
                     self.assertEqual(ARM in targets, name not in excluded)
+                    self.assertEqual(ARMV7 in targets, name not in excluded)
+                    self.assertEqual(
+                        WASI in targets,
+                        name
+                        in {"scoop.math", "scoop.platform", "scoop.regex", "scoop.compression"},
+                    )
                 else:
                     self.assertEqual(targets, doc["cone"].get("supported-targets"))
                     self.assertFalse(recipes(doc, FACTS[ARM]))
@@ -83,3 +93,6 @@ class TargetTests(unittest.TestCase):
         }.items():
             doc = read_manifest(ROOT / "src" / f"scoop.{name}")
             self.assertIn(recipe, recipes(doc, FACTS[ARM]))
+            self.assertIn(recipe, recipes(doc, FACTS[ARMV7]))
+            if WASI in supported_targets(doc, FACTS):
+                self.assertIn(recipe, recipes(doc, FACTS[WASI]))

@@ -92,7 +92,7 @@ jobs:
           python scripts/registry/build_native.py .compiler "$work" "$TARGET"
           mkdir "$work/$TARGET"
           tar xf "$work/$TARGET.tar" -C "$work/$TARGET"
-          python scripts/registry/test_linux_arm64.py "$work" "$work/test-base"
+          python scripts/registry/test_target.py "$TARGET" "$work" "$work/test-base"
           echo "TEST_WORKSPACE=$work/test-base" >> "$GITHUB_ENV"
       - name: Check the workspace sources for this target
         run: |
@@ -143,7 +143,7 @@ jobs:
           target: ${{ env.TARGET }}
       - name: Install the host SDK and generators for cross-compilation
         run: |
-          scoop-install target add x86_64-unknown-linux-gnu --skip-docs
+          scoopup target add x86_64-unknown-linux-gnu --skip-docs
           for name in cli codec db; do
             scoop install "scoop:scoop-$name-generator:0.1.0"
           done
@@ -159,7 +159,58 @@ jobs:
           python scripts/registry/build_native.py .compiler "$work" "$TARGET"
           mkdir "$work/$TARGET"
           tar xf "$work/$TARGET.tar" -C "$work/$TARGET"
-          python scripts/registry/test_wasm.py "$work" "$work/test-base"
+          python scripts/registry/test_target.py "$TARGET" "$work" "$work/test-base"
+
+  cross:
+    needs: scoop
+    if: ${{ !inputs.skip-tests }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: armv7-unknown-linux-gnueabihf
+            sdk: libc6-dev-armhf-cross
+            recipes: '["compression","pcre2","openssl"]'
+          - target: wasm32-wasip1
+            sdk: wasi-libc
+            recipes: '["compression","pcre2"]'
+    name: ${{ matrix.target }} archives
+    runs-on: ubuntu-26.04
+    env:
+      TARGET: ${{ matrix.target }}
+      CONE_RECIPES: ${{ matrix.recipes }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: scoop-lang/scoop
+          ref: v${{ needs.scoop.outputs.version }}
+          path: .compiler
+          sparse-checkout: |
+            scripts
+            compiler/target-data
+            sysroot/libraries
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: ./.github/actions/install-scoop
+        with:
+          version: ${{ needs.scoop.outputs.version }}
+      - name: Cross-compile native dependencies and package the target archives
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build ${{ matrix.sdk }}
+          python -m pip install 'tomli-w>=1.2,<2'
+          work="$RUNNER_TEMP/base-cross"
+          mkdir -p .compiler/sysroot/libraries/base
+          ln -s "$GITHUB_WORKSPACE/vendor" .compiler/sysroot/libraries/base/vendor
+          python scripts/registry/build_native.py .compiler "$work" "$TARGET"
+          mkdir "$work/$TARGET"
+          tar xf "$work/$TARGET.tar" -C "$work/$TARGET"
+          python scripts/registry/test_target.py "$TARGET" "$work" "$work/test-base" --package-only
 
   package:
     needs: scoop

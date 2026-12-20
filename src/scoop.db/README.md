@@ -2,7 +2,7 @@
 
 数据库公共资源、异步结果流，以及可选的 `scoop.db.row` 数据与 record 映射。公共 Connection 不假定 SQL、事务、socket 或物理连接；SQL 能力位于 [scoop.db.sql](../scoop.db.sql/README.md)，首个驱动为 [scoop.db.sqlite](../scoop.db.sqlite/README.md)。
 
-Wasm GC 提供 `scoop.db.row` 的行数据和 record 映射。异步连接和结果流需要原生目标上的 `scoop.asyncio`。
+Wasm GC 和 WASI 提供 `scoop.db.row` 的行数据和 record 映射。异步连接和结果流需要支持 `scoop.asyncio` 的系统。
 
 `ResultStream<T>.next()` 按需交付稳定值，外层 None 表示 EOF。同一流不允许并发 next；close 停止接纳并等待本地在途工作收尾。通过现有 `useAsync` 管理资源，关闭早于所属 EventLoop/executor 退出。`DbCallOptions.timeout` 作用于单次调用，包含排队；取消和超时不证明写入已回滚。
 

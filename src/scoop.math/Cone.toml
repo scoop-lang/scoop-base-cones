@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.math"
-version = "0.1.4"
+version = "0.1.5"
 kind = "library"
 description = "整数溢出检查、浮点运算、大整数与十进制计算"
 categories = ["base", "math"]
@@ -21,7 +21,9 @@ supported-targets = [
     "aarch64-unknown-linux-gnu",
     "aarch64-unknown-linux-musl",
     "aarch64-unknown-linux-ohos",
+    "armv7-unknown-linux-gnueabihf",
     "wasm32-unknown-wasmgc",
+    "wasm32-wasip1",
     "x86_64-apple-darwin",
     "x86_64-pc-windows-msvc-ucrt",
     "x86_64-unknown-linux-gnu",
@@ -35,7 +37,7 @@ path = "tests"
 
 [[test.sources]]
 path = "test-platform/fused"
-when = {env = ["none", "simulator", "gnu", "musl", "ohos", "wasmgc", "msvc-ucrt", "llvm-mingw-ucrt"]}
+when = {env = ["none", "simulator", "gnu", "musl", "ohos", "wasmgc", "p1", "msvc-ucrt", "llvm-mingw-ucrt"]}
 
 [[test.sources]]
 path = "test-platform/msvcrt"
@@ -56,7 +58,7 @@ path = "native/hypot.c"
 
 [[native.libraries]]
 name = "m"
-when = {os = ["darwin", "ios", "linux", "hmos", "none"]}
+when = {os = ["darwin", "ios", "linux", "hmos", "none", "wasi"]}
 
 [[test-cones]]
 name = "consumer"

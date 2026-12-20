@@ -15,6 +15,8 @@
 
 #ifndef _WIN32
 static int prepare_posix(struct ScoopThreadAttributes *settings, int64_t size, int32_t priority) {
+    if ((uint64_t)size > SIZE_MAX)
+        return EINVAL;
     int error = pthread_attr_init(&settings->posix);
     if (error != 0)
         return error;

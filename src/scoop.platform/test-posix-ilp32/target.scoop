@@ -1,0 +1,14 @@
+package scoop.platform.system
+
+import scoop.platform.concurrent.*
+import scoop.test.*
+
+@Test private class Armv7Tests {
+    @Test fun threadStackSizeDoesNotWrap() {
+        assertTrue(architecture == Architecture.Armv7)
+        assertTrue(operatingSystem == OperatingSystem.Linux)
+        assertFailsWith<PlatformException> {
+            Thread.start(ThreadAttributes(stackSize = 4297064448L)) {}.join()
+        }
+    }
+}

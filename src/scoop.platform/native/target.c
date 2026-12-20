@@ -11,8 +11,10 @@ int scoop_platform_operating_system(void) {
 }
 
 int scoop_platform_architecture(void) {
-#ifdef __aarch64__
+#if defined(__aarch64__) || defined(_M_ARM64)
     return 0;
+#elif defined(__arm__)
+    return 2;
 #else
     return 1;
 #endif

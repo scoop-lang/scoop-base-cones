@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.terminal.emulator"
-version = "0.1.3"
+version = "0.1.4"
 kind = "library"
 description = "解析 VT 控制序列，维护终端屏幕和光标状态"
 categories = ["base", "terminal"]
@@ -21,9 +21,9 @@ path = "src"
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
-"scoop:scoop.charset" = "0.1.5"
+"scoop:scoop.charset" = "0.1.6"
 "scoop:scoop.compression" = "0.1.0"
-"scoop:scoop.platform" = "0.1.5"
+"scoop:scoop.platform" = "0.1.6"
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
@@ -33,4 +33,4 @@ path = "tests"
 
 [[test.sources]]
 path = "test-native"
-when = { arch = ["aarch64", "x86_64"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }

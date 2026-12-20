@@ -1,0 +1,11 @@
+package scoop.platform.system
+
+import scoop.platform.time.SystemClock
+import scoop.test.*
+
+@Test private class WasiTests {
+    @Test fun targetAndClock() {
+        assertTrue(operatingSystem == OperatingSystem.Wasi)
+        assertTrue(SystemClock.now().toEpochMilliseconds() > 0L)
+    }
+}
