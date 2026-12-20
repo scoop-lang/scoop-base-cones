@@ -1,8 +1,5 @@
 package scoop.json
 
-import scoop.collections.Map
-import scoop.collections.LinkedHashMap
-
 /**
  * An immutable JSON value tree. Accessors check the JSON kind without coercion, collection
  * snapshots preserve order, and the codec preserves exact JSON number tokens.
@@ -55,7 +52,7 @@ public class JsonValue internal constructor(internal val node: JsonNode) {
         else -> throw DecodingException("", "expected a number")
     }
 
-    private fun objectMembers(): Map<String, JsonNode> = when (node) {
+    private fun objectMembers(): JsonMembers = when (node) {
         case JsonNode.Record(val members) -> members
         else -> throw DecodingException("", "expected an object")
     }
@@ -76,7 +73,7 @@ public class JsonValue internal constructor(internal val node: JsonNode) {
      *
      * @throws DecodingException Other kinds throw DecodingException.
      */
-    public fun containsKey(name: String): Boolean = objectMembers().containsKey(name)
+    public fun containsKey(name: String): Boolean = objectMembers().keys.position(name) >= 0L
 
     /**
      * Reads an array element in constant time; invalid indices throw IndexOutOfBoundsException.
@@ -87,21 +84,14 @@ public class JsonValue internal constructor(internal val node: JsonNode) {
     public operator fun get(index: Long): JsonValue = JsonValue(arrayElements()[index])
 
     /** Returns an independent array of object keys in stored order, in linear time. */
-    public fun keys(): Array<String> {
-        val result = ArrayList<String>()
-        for (member in objectMembers()) {
-            result.add(member.key)
-        }
-        return result.toArray()
-    }
+    public fun keys(): Array<String> = objectMembers().keys.snapshot()
 
     /** Returns an independent member array in stored order, sharing immutable child nodes. */
     public fun members(): Array<(String, JsonValue)> {
-        val result = ArrayList<(String, JsonValue)>()
-        for (member in objectMembers()) {
-            result.add((member.key, JsonValue(member.value)))
+        val members = objectMembers()
+        return Array<(String, JsonValue)>(members.size) { i ->
+            (members.keys[i], JsonValue(members.values[i]))
         }
-        return result.toArray()
     }
 
     /** Returns an independent element array in index order, sharing immutable child nodes. */
@@ -154,7 +144,7 @@ public class JsonValue internal constructor(internal val node: JsonNode) {
          *   EncodingException.
          */
         public fun fromObject(members: List<(String, JsonValue)>): JsonValue {
-            val objectMembers = LinkedHashMap<String, JsonNode>()
+            val objectMembers = JsonMembers()
             for ((name, value) in members) {
                 addJsonMember(objectMembers, name, value)
             }
@@ -202,8 +192,10 @@ internal fun encodeJsonNode(node: JsonNode, encoder: JsonEncoder) {
 
         case JsonNode.Record(val members) -> {
             val fields = encoder.keyed()
-            for (member in members) {
-                encodeJsonNode(member.value, fields.field(member.key) as JsonEncoder)
+            var i = 0L
+            while (i < members.size) {
+                encodeJsonNode(members.values[i], fields.field(members.keys[i]) as JsonEncoder)
+                i += 1L
             }
             fields.end()
         }

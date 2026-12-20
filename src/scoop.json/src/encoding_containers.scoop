@@ -1,15 +1,13 @@
 package scoop.json
 
-import scoop.collections.LinkedHashMap
-
 internal class JsonKeyedEncoder(private val owner: JsonEncoder) : KeyedEncodingContainer {
-    private val members: LinkedHashMap<String, JsonNode> = LinkedHashMap<String, JsonNode>()
-    private var pending: Option<(String, JsonEncoder)> = None
+    private val members = JsonMembers()
+    private var pending: Option<JsonEncoder> = None
 
     private fun flush() {
         when (pending) {
-            case Some((val name, val child)) -> {
-                members.put(name, child.result())
+            case Some(val child) -> {
+                members.values.add(child.result())
                 pending = None
             }
 
@@ -23,11 +21,11 @@ internal class JsonKeyedEncoder(private val owner: JsonEncoder) : KeyedEncodingC
         owner.begin()
         flush()
         val path = JsonPath(owner.location, JsonPathPart.Field(name))
-        if (members.containsKey(name)) {
+        if (!members.keys.add(name)) {
             throw EncodingException(path.render(), "duplicate object key")
         }
         val child = JsonEncoder(Some(path))
-        pending = Some((name, child))
+        pending = Some(child)
         return child
     }
 

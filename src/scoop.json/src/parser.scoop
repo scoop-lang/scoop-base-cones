@@ -1,7 +1,5 @@
 package scoop.json
 
-import scoop.collections.LinkedHashMap
-
 // Only instantiated inside withUtf8Bytes. The parser and the borrowed bytes
 // never escape, and every string in the result owns its storage.
 internal class JsonParser private constructor(
@@ -151,17 +149,17 @@ internal class JsonParser private constructor(
 
     private fun record(): JsonNode {
         offset += 1L
-        val members = LinkedHashMap<String, JsonNode>()
+        val members = JsonMembers()
         whitespace()
         if (accept('}')) return JsonNode.Record(members)
         while (true) {
             whitespace()
             val name = readJsonString(this)
             path.add(JsonPathPart.Field(name))
-            if (members.containsKey(name)) throw error("duplicate object key")
+            if (!members.keys.add(name)) throw error("duplicate object key")
             whitespace()
             expect(':')
-            members.put(name, value())
+            members.values.add(value())
             path.removeAt(path.size - 1L)
             whitespace()
             if (accept('}')) return JsonNode.Record(members)

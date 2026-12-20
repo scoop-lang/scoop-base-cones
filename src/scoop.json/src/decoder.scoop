@@ -81,26 +81,12 @@ internal class JsonDecoder(internal val value: JsonNode, internal val location: 
 
     public override fun readLong(): Long {
         val text = number("expected an integer")
-        val negative = text.getCharAt(0L) == '-'
-        val magnitude = integerMagnitude(text, negative)
-        if (negative) {
-            if (magnitude > 9223372036854775808UL) {
-                throw DecodingException(path, "integer is out of range")
-            }
-            return -magnitude.toLong()
-        }
-        if (magnitude > 9223372036854775807UL) {
-            throw DecodingException(path, "integer is out of range")
-        }
-        return magnitude.toLong()
+        return jsonLong(text, 0L, text.byteLength, location)
     }
 
     public override fun readULong(): ULong {
         val text = number("expected an integer")
-        if (text.getCharAt(0L) == '-') {
-            throw DecodingException(path, "expected an unsigned integer")
-        }
-        return integerMagnitude(text, false)
+        return jsonULong(text, 0L, text.byteLength, location)
     }
 
     public override fun readFloat(): Float {
@@ -122,25 +108,4 @@ internal class JsonDecoder(internal val value: JsonNode, internal val location: 
             }
         }
     }
-}
-
-private fun JsonDecoder.integerMagnitude(text: String, negative: Boolean): ULong {
-    var result: ULong = 0UL
-    var first: Boolean = true
-    for (character in text) {
-        if (first && negative) {
-            first = false
-            continue
-        }
-        first = false
-        if (character < '0' || character > '9') {
-            throw DecodingException(path, "expected an integer without fraction or exponent")
-        }
-        val digit = (character.code - 48).toULong()
-        if (result > (18446744073709551615UL - digit) / 10UL) {
-            throw DecodingException(path, "integer is out of range")
-        }
-        result = result * 10UL + digit
-    }
-    return result
 }

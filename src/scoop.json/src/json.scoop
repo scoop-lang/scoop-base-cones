@@ -118,6 +118,6 @@ internal enum JsonNode {
     BooleanValue(Boolean),
     Number(String),
     Text(String),
-    Record(Map<String, JsonNode>),
+    Record(JsonMembers),
     Sequence(ArrayList<JsonNode>)
 }

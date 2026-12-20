@@ -83,15 +83,13 @@ internal fun writeJson(value: JsonNode, output: StringBuilder) {
 
         case JsonNode.Record(val members) -> {
             output.append("{")
-            var first: Boolean = true
-            for (member in members) {
-                if (!first) {
-                    output.append(",")
-                }
-                first = false
-                writeJsonString(member.key, output)
+            var i = 0L
+            while (i < members.size) {
+                if (i != 0L) output.append(",")
+                writeJsonString(members.keys[i], output)
                 output.append(":")
-                writeJson(member.value, output)
+                writeJson(members.values[i], output)
+                i += 1L
             }
             output.append("}")
         }

@@ -1,8 +1,5 @@
 package scoop.json
 
-import scoop.collections.LinkedHashMap
-import scoop.collections.toMap
-
 /** Runs configure once and publishes an array snapshot sharing immutable child values. */
 public fun jsonArray(configure: JsonArrayBuilder.() -> Unit = {}): JsonValue {
     val builder = JsonArrayBuilder()
@@ -47,7 +44,7 @@ public class JsonArrayBuilder internal constructor() {
 
 /** Collects object members for jsonObject, rejecting duplicates without replacing values. */
 public class JsonObjectBuilder internal constructor() {
-    private val members: LinkedHashMap<String, JsonNode> = LinkedHashMap<String, JsonNode>()
+    private val members = JsonMembers()
 
     /**
      * Adds one member; duplicate names throw EncodingException and preserve existing members.
@@ -60,19 +57,19 @@ public class JsonObjectBuilder internal constructor() {
     }
 
     /** Copies the member structure in linear time, sharing immutable child nodes. */
-    internal fun snapshot(): JsonValue = JsonValue(JsonNode.Record(members.toMap()))
+    internal fun snapshot(): JsonValue = JsonValue(JsonNode.Record(members.snapshot()))
 }
 
 internal fun addJsonMember(
-    members: LinkedHashMap<String, JsonNode>,
+    members: JsonMembers,
     name: String,
     value: JsonValue
 ) {
-    if (members.containsKey(name)) {
+    if (!members.keys.add(name)) {
         throw EncodingException(
             JsonPath(None, JsonPathPart.Field(name)).render(),
             "duplicate object key"
         )
     }
-    members.put(name, value.node)
+    members.values.add(value.node)
 }

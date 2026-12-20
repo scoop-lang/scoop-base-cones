@@ -1,13 +1,10 @@
 package scoop.json
 
-import scoop.collections.Map
-import scoop.collections.toList
-
 internal class JsonKeyedDecoder(
     private val owner: JsonDecoder,
-    private val members: Map<String, JsonNode>
+    private val members: JsonMembers
 ) : KeyedDecodingContainer {
-    public override val keys: List<String> get() = members.keys.toList()
+    public override val keys: List<String> get() = members.keys.snapshot()
 
     public override fun optional(name: String): Option<Decoder> = when (members[name]) {
         case Some(val value) -> {

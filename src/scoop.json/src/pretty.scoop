@@ -26,16 +26,16 @@ internal class PrettyJsonWriter(private val indent: Long, private val initialInd
         when (value) {
             case JsonNode.Record(val members) -> {
                 output.append('{')
-                var first = true
-                for (member in members) {
-                    if (!first) output.append(',')
+                var i = 0L
+                while (i < members.size) {
+                    if (i != 0L) output.append(',')
                     newline(depth + 1L)
-                    first = false
-                    writeJsonString(member.key, output)
+                    writeJsonString(members.keys[i], output)
                     output.append(": ")
-                    write(member.value, depth + 1L)
+                    write(members.values[i], depth + 1L)
+                    i += 1L
                 }
-                if (!first) newline(depth)
+                if (members.size != 0L) newline(depth)
                 output.append('}')
             }
 
