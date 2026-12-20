@@ -23,7 +23,32 @@ FACTS = {
 ROOT = Path(__file__).resolve().parents[2]
 
 # Keep portable coverage explicit. Browser audio requires Web Audio.
-PORTABLE = ["cbor", "charset", "cli", "compression", "concurrent", "db", "db.sql", "handlebars", "idna", "json", "log", "log.console", "markdown", "math", "platform", "readline", "regex", "semver", "std", "terminal", "terminal.emulator", "text.backend", "toml", "url"]
+PORTABLE = [
+    "cbor",
+    "charset",
+    "cli",
+    "compression",
+    "concurrent",
+    "db",
+    "db.sql",
+    "handlebars",
+    "idna",
+    "json",
+    "log",
+    "log.console",
+    "markdown",
+    "math",
+    "platform",
+    "readline",
+    "regex",
+    "semver",
+    "std",
+    "terminal",
+    "terminal.emulator",
+    "text.backend",
+    "toml",
+    "url",
+]
 
 
 def stage(root, archives, target):

@@ -267,7 +267,7 @@ path = "test-posix/fs"
 when = {os = "hmos"}
 
 [native]
-c_flags = ["-Wextra", "-Werror"]
+c_flags = ["-Wextra", "-Werror", "-D_FILE_OFFSET_BITS=64"]
 
 [[native.sources]]
 path = "native/wasi.c"

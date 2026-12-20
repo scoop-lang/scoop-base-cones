@@ -26,6 +26,9 @@ when = { os = ["darwin", "ios", "linux", "hmos"] }
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
 
+[native]
+c_flags = ["-D_FILE_OFFSET_BITS=64"]
+
 [[native.sources]]
 path = "native/files.c"
 when = { os = ["darwin", "ios", "linux", "hmos"] }
