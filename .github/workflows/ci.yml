@@ -103,6 +103,7 @@ jobs:
           cd "${TEST_WORKSPACE:-$GITHUB_WORKSPACE}"
           "$DRIVER" test --release -p scoop:scoop.std -p scoop:scoop.platform
           "$DRIVER" test src/scoop.json --release
+          "$DRIVER" test --release -p scoop:scoop.cbor -p scoop:scoop.semver
           "$DRIVER" test src/scoop.cli --release
           "$DRIVER" test src/scoop.concurrent --release
           "$DRIVER" test --release -p scoop:scoop.db -p scoop:scoop.db.sql -p scoop:scoop.db.sqlite

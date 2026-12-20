@@ -1,0 +1,214 @@
+package scoop.cbor
+
+/** CBOR data model kinds, independent of argument width or chunking. */
+public enum CborValueKind {
+    Unsigned, Negative, Bytes, Text, Array, Map, Tag, Float, Boolean, Null, Undefined, Simple
+}
+
+internal enum CborNode {
+    Unsigned(ULong),
+    Negative(ULong),
+    Bytes(Array<Byte>),
+    Text(String),
+    Sequence(Array<CborValue>),
+    Record(CborMembers),
+    Tagged(ULong, CborValue),
+    Floating(Double),
+    Simple(Int)
+}
+
+/**
+ * An immutable CBOR item. Accessors reject incompatible kinds with DecodingException.
+ * Maps retain insertion order but compare by their associations (RFC 8949 section 5.6.1).
+ */
+public class CborValue internal constructor(internal val node: CborNode) :
+    Equals<CborValue>,
+    Hash {
+    public val kind: CborValueKind
+        get() = when (node) {
+            case CborNode.Unsigned(_) -> CborValueKind.Unsigned
+            case CborNode.Negative(_) -> CborValueKind.Negative
+            case CborNode.Bytes(_) -> CborValueKind.Bytes
+            case CborNode.Text(_) -> CborValueKind.Text
+            case CborNode.Sequence(_) -> CborValueKind.Array
+            case CborNode.Record(_) -> CborValueKind.Map
+            case CborNode.Tagged(_, _) -> CborValueKind.Tag
+            case CborNode.Floating(_) -> CborValueKind.Float
+            case CborNode.Simple(val code) ->
+                when (code) {
+                    case 20 -> CborValueKind.Boolean
+                    case 21 -> CborValueKind.Boolean
+                    case 22 -> CborValueKind.Null
+                    case 23 -> CborValueKind.Undefined
+                    else -> CborValueKind.Simple
+                }
+        }
+
+    public override operator fun equals(other: CborValue): Boolean = this ===
+        other ||
+        equalItems(node, other.node)
+
+    public override fun hash(): Long = hashItem(node)
+
+    /** Number of elements or key/value pairs. */
+    public val size: Long
+        get() = when (node) {
+            case CborNode.Sequence(val items) -> items.size
+            case CborNode.Record(val fields) -> fields.size
+            else -> throw DecodingException("", "expected an array or map")
+        }
+
+    public fun asLong(): Long = integer(node, None)
+    public fun asULong(): ULong = unsigned(node, None)
+    /** For a negative integer n, returns the full-width argument -1 - n, including ULong.MAX_VALUE. */
+    public fun negativeArgument(): ULong = when (node) {
+        case CborNode.Negative(val n) -> n
+        else -> throw DecodingException("", "expected a negative integer")
+    }
+
+    public fun asDouble(): Double = floating(node, None)
+    public fun asFloat(): Float = narrowFloat(asDouble(), None)
+    public fun asBoolean(): Boolean = boolean(node, None)
+    public fun asString(): String = textValue(node, None)
+    public fun asBytes(): Array<Byte> = when (node) {
+        case CborNode.Bytes(val data) -> data
+        else -> throw DecodingException("", "expected a byte string")
+    }
+
+    /** Includes the assigned codes 20 through 23 for false, true, null and undefined. */
+    public fun asSimple(): Int = when (node) {
+        case CborNode.Simple(val code) -> code
+        else -> throw DecodingException("", "expected a simple value")
+    }
+
+    public val tagNumber: ULong
+        get() = when (node) {
+            case CborNode.Tagged(val tag, _) -> tag
+            else -> throw DecodingException("", "expected a tag")
+        }
+
+    public val taggedValue: CborValue
+        get() = when (node) {
+            case CborNode.Tagged(_, val item) -> item
+            else -> throw DecodingException("", "expected a tag")
+        }
+
+    public fun elements(): Array<CborValue> = when (node) {
+        case CborNode.Sequence(val items) -> items
+        else -> throw DecodingException("", "expected an array")
+    }
+
+    private fun fields(): CborMembers = when (node) {
+        case CborNode.Record(val members) -> members
+        else -> throw DecodingException("", "expected a map")
+    }
+
+    /** Returns entries in wire or construction order. */
+    public fun entries(): Array<(CborValue, CborValue)> = fields().entries.toArray()
+
+    /** Retrieves an array element. For integer map keys, use a CborValue key. */
+    public operator fun get(index: Long): CborValue = elements()[index]
+    public operator fun get(key: CborValue): CborValue? = fields()[key]
+    public operator fun get(name: String): CborValue? = fields()[name]
+
+    public companion object : ValueEncoder<CborValue>, ValueDecoder<CborValue> {
+        /** Embeds a CBOR item, including tags and byte strings, within another codec. */
+        public override fun encode(value: CborValue, encoder: Encoder) {
+            if (encoder !is CborEncoder)
+                throw EncodingException(encoder.path, "expected a CBOR encoder")
+            encoder.singleValue()
+            encoder.emit(value.node)
+        }
+
+        public override fun decode(decoder: Decoder): CborValue {
+            if (decoder is WireDecoder) return decoder.readValue()
+            if (decoder !is CborDecoder)
+                throw DecodingException(decoder.path, "expected a CBOR decoder")
+            return decoder.value
+        }
+
+        public fun fromLong(value: Long): CborValue = CborValue(signedNode(value))
+        public fun fromULong(value: ULong): CborValue = CborValue(CborNode.Unsigned(value))
+        /** Constructs -1 - argument, covering all major type 1 integers. */
+        public fun fromNegativeArgument(argument: ULong): CborValue = CborValue(
+            CborNode.Negative(argument)
+        )
+        public fun fromBytes(bytes: Array<Byte>): CborValue = CborValue(CborNode.Bytes(bytes))
+        public fun fromString(text: String): CborValue = CborValue(CborNode.Text(text))
+        public fun fromBoolean(value: Boolean): CborValue = fromSimple(if (value) 21 else 20)
+        public fun nullValue(): CborValue = fromSimple(22)
+        public fun undefined(): CborValue = fromSimple(23)
+
+        /** Accepts codes 0..23 and 32..255. */
+        public fun fromSimple(code: Int): CborValue {
+            if (code < 0 || (code >= 24 && code <= 31) || code > 255)
+                throw EncodingException("", "invalid simple value")
+            return CborValue(CborNode.Simple(code))
+        }
+
+        public fun fromFloat(value: Float): CborValue = fromDouble(widenFloat(value))
+        public fun fromDouble(value: Double): CborValue = CborValue(CborNode.Floating(value))
+        public fun tagged(number: ULong, item: CborValue): CborValue = CborValue(
+            CborNode.Tagged(number, item)
+        )
+        public fun fromArray(items: List<CborValue>): CborValue = CborValue(
+            CborNode.Sequence(if (items is Array<CborValue>) items else items.toArray())
+        )
+
+        /** Takes a snapshot and rejects duplicate keys, including equivalent compound keys. */
+        public fun fromMap(entries: List<(CborValue, CborValue)>): CborValue {
+            val members = CborMembers(entries.size)
+            for ((key, value) in entries) {
+                if (!members.add(key, value)) throw EncodingException("", "duplicate map key")
+            }
+            return CborValue(CborNode.Record(members))
+        }
+    }
+}
+
+internal fun signedNode(value: Long): CborNode = if (value < 0L)
+    CborNode.Negative((-1L - value).toULong())
+else
+    CborNode.Unsigned(value.toULong())
+
+internal fun integer(node: CborNode, decoder: CborDecoder?): Long {
+    val n = when (node) {
+        case CborNode.Unsigned(val argument) -> argument
+        case CborNode.Negative(val argument) -> argument
+        else -> throw DecodingException(decoder?.path ?: "", "expected an integer")
+    }
+    if (n > Long.MAX_VALUE.toULong())
+        throw DecodingException(decoder?.path ?: "", "integer is out of range")
+    return when (node) {
+        case CborNode.Negative(_) -> -1L - n.toLong()
+        else -> n.toLong()
+    }
+}
+
+internal fun unsigned(node: CborNode, decoder: CborDecoder?): ULong = when (node) {
+    case CborNode.Unsigned(val n) -> n
+    else -> throw DecodingException(decoder?.path ?: "", "expected an unsigned integer")
+}
+
+internal fun boolean(node: CborNode, decoder: CborDecoder?): Boolean = when (node) {
+    case CborNode.Simple(20) -> false
+    case CborNode.Simple(21) -> true
+    else -> throw DecodingException(decoder?.path ?: "", "expected a Boolean")
+}
+
+internal fun textValue(node: CborNode, decoder: CborDecoder?): String = when (node) {
+    case CborNode.Text(val text) -> text
+    else -> throw DecodingException(decoder?.path ?: "", "expected text")
+}
+
+internal fun floating(node: CborNode, decoder: CborDecoder?): Double = when (node) {
+    case CborNode.Floating(val value) -> value
+    else -> throw DecodingException(decoder?.path ?: "", "expected a floating-point number")
+}
+
+internal fun narrowFloat(value: Double, decoder: Decoder?, index: Long = -1L): Float {
+    val result = value.toFloat()
+    if (value.isFinite() && !result.isFinite())
+        throw DecodingException(numberPath(decoder, index), "Float is out of range")
+    return result
+}

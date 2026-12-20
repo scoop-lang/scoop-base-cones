@@ -1,0 +1,204 @@
+package scoop.cbor
+
+import scoop.collections.sortWith
+import scoop.comparisons.comparatorOf
+
+internal const val MAX_DEPTH: Int = 128
+
+/** One growing buffer for an entire document, including nested codec containers. */
+internal class CborWriter(
+    private val deterministic: Boolean = false,
+    destination: MutableArray<Byte>? = None
+) {
+    private val growable: Boolean = when (destination) {
+        case Some(_) -> false
+        case None -> true
+    }
+    private var data: MutableArray<Byte> = destination ?: MutableArray<Byte>(64L) { _ -> 0 }
+    private var size: Long = 0L
+
+    val written: Long get() = size
+    fun result(): Array<Byte> = data.copyOfPrefix(size)
+
+    // Estimate the size of a numeric array from its encoded prefix, without
+    // rescanning the input or rejecting a smaller, fixed destination.
+    fun suggestCapacity(bytesPerItem: Long, remaining: Long) {
+        if (growable && bytesPerItem > 0L && remaining <= (Long.MAX_VALUE - size) / bytesPerItem)
+            reserve(remaining * bytesPerItem)
+    }
+
+    private fun reserve(extra: Long) {
+        if (extra <= data.size - size) return
+        if (!growable) throw EncodingException("", "CBOR output buffer is too small")
+        if (extra > Long.MAX_VALUE - size) throw EncodingException("", "CBOR output is too large")
+        val required = size + extra
+        val capacity = if (data.size > Long.MAX_VALUE / 2L || required > data.size * 2L)
+            required
+        else
+            data.size * 2L
+        val next = MutableArray<Byte>(capacity) { _ -> 0 }
+        data.copyInto(next, 0L, 0L, size)
+        data = next
+    }
+
+    fun byte(value: Int) {
+        reserve(1L)
+        data[size] = value.toByte()
+        size += 1L
+    }
+
+    fun append(bytes: Array<Byte>, offset: Long = 0L, count: Long = bytes.size) {
+        reserve(count)
+        bytes.copyInto(data, offset, size, count)
+        size += count
+    }
+
+    fun byteString(bytes: Array<Byte>) {
+        head(0x40, bytes.size.toULong())
+        append(bytes)
+    }
+
+    fun text(value: String) {
+        val length = value.byteLength
+        head(0x60, length.toULong())
+        if (length > 64L) {
+            append(value.toByteArray())
+            return
+        }
+        // Most record keys fit here. Do not allocate a byte array per field.
+        reserve(length)
+        var index = 0L
+        while (index < length) {
+            data[size + index] = value.getUtf8ByteAt(index)
+            index += 1L
+        }
+        size += length
+    }
+
+    /** Big-endian argument of known width following one initial byte. */
+    fun fixed(initial: Int, argument: ULong, width: Long) {
+        reserve(width + 1L)
+        data[size] = initial.toByte()
+        if (width == 8L) {
+            data[size + 1L] = (argument shr 56L).toByte()
+            data[size + 2L] = (argument shr 48L).toByte()
+            data[size + 3L] = (argument shr 40L).toByte()
+            data[size + 4L] = (argument shr 32L).toByte()
+        }
+        val last = size + width
+        if (width >= 4L) {
+            data[last - 3L] = (argument shr 24L).toByte()
+            data[last - 2L] = (argument shr 16L).toByte()
+        }
+        if (width >= 2L) data[last - 1L] = (argument shr 8L).toByte()
+        data[last] = argument.toByte()
+        size = last + 1L
+    }
+
+    fun signed(value: Long) {
+        if (value < 0L) head(0x20, (-1L - value).toULong()) else head(0, value.toULong())
+    }
+
+    fun head(prefix: Int, n: ULong) {
+        if (n < 24UL)
+            byte(prefix + n.toInt())
+        else if (n <= 255UL)
+            fixed(prefix + 24, n, 1L)
+        else if (n <= 65535UL)
+            fixed(prefix + 25, n, 2L)
+        else if (n <= 0xffffffffUL) fixed(prefix + 26, n, 4L) else fixed(prefix + 27, n, 8L)
+    }
+
+    // Core codecs provide the count only at end(). Reserve the usual one-byte header.
+    fun begin(): Long {
+        val offset = size
+        byte(0)
+        return offset
+    }
+
+    fun finish(offset: Long, prefix: Int, count: Long) {
+        if (count < 24L) {
+            data[offset] = (prefix + count.toInt()).toByte()
+            return
+        }
+        val extra = if (count <= 255L)
+            1L
+        else if (count <= 65535L) 2L else if (count <= 0xffffffffL) 4L else 8L
+        reserve(extra)
+        val end = size + extra
+        data.copyInto(data, offset + 1L, offset + 1L + extra, size - offset - 1L)
+        size = offset
+        head(prefix, count.toULong())
+        size = end
+    }
+
+    fun write(node: CborNode, depth: Int) {
+        if (depth > MAX_DEPTH) throw EncodingException("", "CBOR nesting limit exceeded")
+        when (node) {
+            case CborNode.Unsigned(val n) -> head(0, n)
+            case CborNode.Negative(val n) -> head(0x20, n)
+            case CborNode.Simple(val code) -> head(0xe0, code.toULong())
+            case CborNode.Floating(val value) -> writeFloat(this, value)
+
+            case CborNode.Bytes(val bytes) -> byteString(bytes)
+
+            case CborNode.Text(val value) -> text(value)
+
+            case CborNode.Tagged(val number, val item) -> {
+                head(0xc0, number)
+                write(item.node, depth + 1)
+            }
+
+            case CborNode.Sequence(val items) -> {
+                head(0x80, items.size.toULong())
+                var i = 0L
+                while (i < items.size) {
+                    write(items[i].node, depth + 1)
+                    i += 1L
+                }
+            }
+
+            case CborNode.Record(val members) -> {
+                head(0xa0, members.size.toULong())
+                if (deterministic && members.size > 1L)
+                    writeSorted(members, depth + 1)
+                else {
+                    var i = 0L
+                    while (i < members.size) {
+                        val(mapKey, item) = members.entries[i]
+                        write(mapKey.node, depth + 1)
+                        write(item.node, depth + 1)
+                        i += 1L
+                    }
+                }
+            }
+        }
+    }
+
+    // RFC 8949 §4.2.1 uses unsigned bytewise order, not length-first order.
+    // Encode each key just once, including any maps inside the key.
+    private fun writeSorted(members: CborMembers, depth: Int) {
+        val entries = ArrayList<EncodedEntry>(members.size)
+        for ((mapKey, item) in members.entries) {
+            val key = CborWriter(true)
+            key.write(mapKey.node, depth)
+            entries.add(EncodedEntry(key.result(), item))
+        }
+        entries.sortWith(comparatorOf<EncodedEntry> { a, b -> compareBytes(a.key, b.key) })
+        for (entry in entries) {
+            append(entry.key)
+            write(entry.value.node, depth)
+        }
+    }
+}
+
+private struct EncodedEntry(val key: Array<Byte>, val value: CborValue)
+
+private fun compareBytes(a: Array<Byte>, b: Array<Byte>): Long {
+    var i = 0L
+    while (i < a.size && i < b.size) {
+        if (a[i] != b[i]) return (a[i].toInt() and 255).toLong() - (b[i].toInt() and 255).toLong()
+        i += 1L
+    }
+    return a.size.compareTo(b.size)
+}

@@ -1,0 +1,263 @@
+package scoop.cbor
+
+import scoop.collections.HashMap
+
+internal interface WireParent {
+    val childDepth: Int
+    fun pathFor(index: Long): String
+}
+
+/**
+ * Views share a reader but never depend on its position across calls to a codec.
+ * Store the end offset once a value is consumed. The parent can then move directly
+ * to its next child, even if the codec kept a previous decoder for later use.
+ */
+internal class WireDecoder(
+    val reader: CborReader,
+    private val start: Long = 0L,
+    private val parent: WireParent? = None,
+    private val index: Long = 0L
+) : Decoder, SingleValueDecodingContainer {
+    private var end: Long = -1L
+
+    val depth: Int get() = parent?.childDepth ?: 0
+    public override val path: String get() = parent?.pathFor(index) ?: ""
+
+    fun complete(offset: Long) {
+        end = offset
+    }
+
+    fun finish(): Long {
+        if (end < 0L) {
+            reader.position = start
+            reader.skip(depth)
+            end = reader.position
+        }
+        return end
+    }
+
+    private fun head(): Int {
+        reader.position = start
+        return reader.byte()
+    }
+
+    public override fun keyed(): KeyedDecodingContainer {
+        val initial = head()
+        if (initial shr 5 != 5) throw DecodingException(path, "expected a map")
+        val count = if (initial == 0xbf) -1L else reader.length(initial and 31, 2L)
+        return WireFields(this, reader.position, count)
+    }
+
+    public override fun unkeyed(): UnkeyedDecodingContainer {
+        val initial = head()
+        if (initial shr 5 != 4) throw DecodingException(path, "expected an array")
+        val count = if (initial == 0x9f) -1L else reader.length(initial and 31)
+        return WireElements(this, reader.position, count)
+    }
+
+    public override fun singleValue(): SingleValueDecodingContainer = this
+
+    public override fun isNull(): Boolean {
+        if (head() != 0xf6) return false
+        end = reader.position
+        return true
+    }
+
+    public override fun readNull() {
+        if (!isNull()) throw DecodingException(path, "expected null")
+    }
+
+    public override fun readBoolean(): Boolean {
+        val initial = head()
+        if (initial != 0xf4 && initial != 0xf5) throw DecodingException(path, "expected a Boolean")
+        end = reader.position
+        return initial == 0xf5
+    }
+
+    public override fun readLong(): Long {
+        reader.position = start
+        val n = reader.readSigned(Some(this))
+        end = reader.position
+        return n
+    }
+
+    public override fun readULong(): ULong {
+        reader.position = start
+        val n = reader.readUnsigned(Some(this))
+        end = reader.position
+        return n
+    }
+
+    public override fun readFloat(): Float = narrowFloat(readDouble(), Some(this))
+
+    public override fun readDouble(): Double {
+        reader.position = start
+        val n = reader.readFloating(Some(this))
+        end = reader.position
+        return n
+    }
+
+    public override fun readString(): String {
+        val initial = head()
+        if (initial shr 5 != 3) throw DecodingException(path, "expected text")
+        val result = reader.textString(initial and 31)
+        end = reader.position
+        return result
+    }
+
+    fun readBytes(): Array<Byte> {
+        val initial = head()
+        if (initial shr 5 != 2) throw DecodingException(path, "expected a byte string")
+        val result = reader.byteString(initial and 31)
+        end = reader.position
+        return result
+    }
+
+    fun readValue(): CborValue {
+        reader.position = start
+        val value = reader.item(depth)
+        end = reader.position
+        return value
+    }
+}
+
+private class WireElements(
+    private val owner: WireDecoder,
+    private var position: Long,
+    private var count: Long
+) : UnkeyedDecodingContainer, WireParent {
+    public override val childDepth: Int = owner.depth + 1
+    public override fun pathFor(index: Long): String = childPath(owner.path, None, index)
+    private var index: Long = 0L
+    private var pending: WireDecoder? = None
+
+    private fun advance() {
+        val child = pending ?: return
+        position = child.finish()
+        pending = None
+    }
+
+    public override val hasNext: Boolean
+        get() {
+            if (count >= 0L) return index < count
+            advance()
+            val reader = owner.reader
+            reader.position = position
+            if (!reader.atBreak()) return true
+            position = reader.position
+            count = index
+            return false
+        }
+
+    public override fun element(): Decoder {
+        if (!hasNext) throw DecodingException(childPath(owner.path, None, index), "missing element")
+        advance()
+        if (childDepth > MAX_DEPTH) throw owner.reader.error("CBOR nesting limit exceeded")
+        val result = WireDecoder(owner.reader, position, Some(this), index)
+        pending = Some(result)
+        index += 1L
+        return result
+    }
+
+    public override fun end() {
+        if (hasNext) throw DecodingException(owner.path, "extra array elements")
+        advance()
+        owner.complete(position)
+    }
+}
+
+// Index only field names and offsets. In wire order the requested value is
+// consumed by the codec itself. Skip over unknown or out-of-order fields once.
+private class WireFields(
+    private val owner: WireDecoder,
+    private var position: Long,
+    private var remaining: Long
+) : KeyedDecodingContainer, WireParent {
+    public override val childDepth: Int = owner.depth + 1
+    public override fun pathFor(index: Long): String = childPath(
+        owner.path,
+        Some(entries[index]._1),
+        index
+    )
+    private val entries = ArrayList<(String, Long)>(
+        if (remaining < 0L || remaining > 8L) 8L else remaining
+    )
+    private var index: HashMap<String, Long>? = None
+    private var pending: WireDecoder? = None
+
+    public override val keys: List<String>
+        get() {
+            scan(None)
+            return Array<String>(entries.size) { i -> entries[i]._1 }
+        }
+
+    private fun find(name: String): Long {
+        when (index) {
+            case Some(val table) -> return table[name] ?: -1L
+
+            case None -> {
+                var i = 0L
+                while (i < entries.size) {
+                    val entry = entries[i]
+                    if (entry._1 == name) return i
+                    i += 1L
+                }
+                return -1L
+            }
+        }
+    }
+
+    private fun remember(name: String, offset: Long) {
+        if (entries.size == 8L) {
+            val table = HashMap<String, Long>()
+            for (i in 0L until entries.size)
+                table.put(entries[i]._1, i)
+            index = Some(table)
+        }
+        index?.put(name, entries.size)
+        entries.add((name, offset))
+    }
+
+    private fun scan(requested: String?): Long {
+        val reader = owner.reader
+        position = pending?.finish() ?: position
+        pending = None
+        reader.position = position
+        while (remaining != 0L) {
+            if (remaining < 0L && reader.atBreak()) {
+                remaining = 0L
+                break
+            }
+            if (childDepth > MAX_DEPTH) throw reader.error("CBOR nesting limit exceeded")
+            val name = reader.fieldName(requested, owner)
+            val offset = reader.position
+            // optional() has already looked for the requested key. All other
+            // fields still need an independent duplicate check.
+            val match = requested == Some(name)
+            if (!match && find(name) >= 0L) throw reader.error("duplicate map key")
+            remember(name, offset)
+            if (remaining > 0L) remaining -= 1L
+            if (match) return entries.size - 1L
+            reader.skip(childDepth)
+        }
+        position = reader.position
+        owner.complete(position)
+        return -1L
+    }
+
+    public override fun optional(name: String): Decoder? {
+        val previous = find(name)
+        val slot = if (previous >= 0L) previous else scan(Some(name))
+        if (slot < 0L) return None
+        val decoder = WireDecoder(owner.reader, entries[slot]._2, Some(this), slot)
+        if (previous < 0L) pending = Some(decoder)
+        return Some(decoder)
+    }
+
+    public override fun required(name: String): Decoder = optional(name) ?:
+        throw DecodingException(childPath(owner.path, Some(name), 0L), "missing required field")
+
+    public override fun end() {
+        scan(None)
+    }
+}

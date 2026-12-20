@@ -1,0 +1,105 @@
+package scoop.cbor
+
+import scoop.test.*
+import scoop.text.hexToByteArray
+
+@Test
+private class InvalidCborTests {
+    @Test
+    fun `truncation reserved info invalid lengths and breaks`() {
+        for (
+            hex in [
+                "",
+                "0001",
+                "18",
+                "1901",
+                "1a000000",
+                "1b00000000",
+                "f900",
+                "fa000000",
+                "1c",
+                "3d",
+                "5e",
+                "7c",
+                "9d",
+                "be",
+                "dc",
+                "fc",
+                "fd",
+                "fe",
+                "ff",
+                "1f",
+                "3f",
+                "df",
+                "f800",
+                "f817",
+                "f818",
+                "f81f",
+                "4300",
+                "6300",
+                "8200",
+                "a100",
+                "c0",
+                "d901",
+                "81ff",
+                "a100ff",
+                "c0ff",
+                "5bffffffffffffffff",
+                "7b8000000000000000",
+                "9bffffffffffffffff",
+                "bb8000000000000001",
+                "9f00",
+                "bf01ff",
+                "bf0102",
+                "5f6161ff",
+                "7f4101ff",
+                "5f5fffff",
+                "7f7fffff",
+                "7f60"
+            ]
+        ) {
+            assertFailsWith<DecodingException>(Some(hex)) { Cbor.parse(hex.hexToByteArray()) }
+        }
+    }
+
+    @Test
+    fun `validate every text chunk separately`() {
+        for (hex in ["6180", "62c080", "63eda080", "64f4908080", "7f61c361bcff"]) {
+            assertFailsWith<DecodingException>(Some(hex)) { Cbor.parse(hex.hexToByteArray()) }
+        }
+    }
+
+    @Test
+    fun `duplicate keys use generic data model equivalence`() {
+        for (
+            hex in [
+                "a20100180101",
+                "bf6161017f6161ff02ff",
+                "a24101005f4101ff01",
+                "a28101009f01ff01",
+                "a2c00100c0180101",
+                "a2a20102030400a20304010201",
+                "a2f9000000fa8000000001",
+                "a2f97e0000faffc0000001"
+            ]
+        ) {
+            assertFailsWith<DecodingException>(Some(hex)) { Cbor.parse(hex.hexToByteArray()) }
+        }
+        assertEquals(2L, Cbor.parse("a20000f9000001".hexToByteArray()).size)
+        assertEquals(2L, Cbor.parse("a2f97e0000f97e0101".hexToByteArray()).size)
+    }
+
+    @Test
+    fun `depth guard includes tags as well as containers`() {
+        for (header in [0x81, 0x9f, 0xc0]) {
+            val bytes = Array<Byte>(10000L) { _ -> header.toByte() }
+            assertFailsWith<DecodingException> { Cbor.parse(bytes) }
+        }
+        var value = CborValue.nullValue()
+        for (_index in 0 until 128)
+            value = CborValue.tagged(0UL, value)
+        assertEquals(129L, Cbor.encode(value).size)
+        val deep = CborValue.tagged(0UL, value)
+        assertFailsWith<EncodingException> { Cbor.encode(deep) }
+    }
+}

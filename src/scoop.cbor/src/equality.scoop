@@ -1,0 +1,115 @@
+package scoop.cbor
+
+// Generic map-key equivalence distinguishes integers from floats. Ignore the sign of
+// zero and compare NaNs by their right-zero-extended significands (RFC 8949 §5.6.1).
+private fun floatKey(value: Double): Long {
+    if (value == 0.0) return 0L
+    val bits = value.toBits()
+    return if (value.isNaN()) bits and Long.MAX_VALUE else bits
+}
+
+internal fun equalItems(a: CborNode, b: CborNode): Boolean {
+    return when (a) {
+        case CborNode.Unsigned(val n) ->
+            when (b) {
+                case CborNode.Unsigned(val m) -> n == m
+                else -> false
+            }
+        case CborNode.Negative(val n) ->
+            when (b) {
+                case CborNode.Negative(val m) -> n == m
+                else -> false
+            }
+        case CborNode.Floating(val n) ->
+            when (b) {
+                case CborNode.Floating(val m) -> floatKey(n) == floatKey(m)
+                else -> false
+            }
+        case CborNode.Simple(val n) ->
+            when (b) {
+                case CborNode.Simple(val m) -> n == m
+                else -> false
+            }
+        case CborNode.Text(val text) ->
+            when (b) {
+                case CborNode.Text(val other) -> text == other
+                else -> false
+            }
+        case CborNode.Tagged(val tag, val item) ->
+            when (b) {
+                case CborNode.Tagged(val number, val other) -> tag == number && item == other
+                else -> false
+            }
+        case CborNode.Bytes(val bytes) ->
+            when (b) {
+                case CborNode.Bytes(val other) -> {
+                    if (bytes.size != other.size) return false
+                    var i = 0L
+                    while (i < bytes.size) {
+                        if (bytes[i] != other[i]) return false
+                        i += 1L
+                    }
+                    true
+                }
+
+                else -> false
+            }
+        case CborNode.Sequence(val items) ->
+            when (b) {
+                case CborNode.Sequence(val other) -> {
+                    if (items.size != other.size) return false
+                    var i = 0L
+                    while (i < items.size) {
+                        if (items[i] != other[i]) return false
+                        i += 1L
+                    }
+                    true
+                }
+
+                else -> false
+            }
+        case CborNode.Record(val fields) ->
+            when (b) {
+                case CborNode.Record(val other) -> {
+                    if (fields.size != other.size) return false
+                    for ((key, item) in fields.entries) {
+                        val value = other[key] ?: return false
+                        if (value != item) return false
+                    }
+                    true
+                }
+
+                else -> false
+            }
+    }
+}
+
+internal fun hashItem(node: CborNode): Long = when (node) {
+    case CborNode.Unsigned(val n) -> n.hash()
+    case CborNode.Negative(val n) -> -1L - n.hash()
+    case CborNode.Text(val text) -> text.hash()
+    case CborNode.Floating(val number) -> floatKey(number).hash()
+    case CborNode.Simple(val code) -> 31L + code.toLong()
+    case CborNode.Tagged(val tag, val item) -> tag.hash() * 31L + item.hash()
+
+    case CborNode.Bytes(val bytes) -> {
+        var hash = 2L
+        for (byte in bytes)
+            hash = hash * 31L + byte.toLong()
+        hash
+    }
+
+    case CborNode.Sequence(val items) -> {
+        var hash = 4L
+        for (item in items)
+            hash = hash * 31L + item.hash()
+        hash
+    }
+
+    case CborNode.Record(val members) -> {
+        var hash = 5L
+        for ((key, value) in members.entries)
+            hash += key.hash() * 31L + value.hash()
+        hash
+    }
+}

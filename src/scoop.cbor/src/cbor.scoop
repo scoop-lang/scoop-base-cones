@@ -1,0 +1,161 @@
+package scoop.cbor
+
+import scoop.collections.LinkedHashMap
+import scoop.collections.Map
+
+/** RFC 8949 binary items and Scoop's format-independent value codecs. */
+public object Cbor {
+    /** Reads exactly one item. Malformed input, invalid UTF-8 and duplicate keys fail. */
+    public fun parse(bytes: Array<Byte>): CborValue = readCbor(bytes)
+
+    /**
+     * Writes definite lengths and preferred argument widths. Set deterministic to sort
+     * map keys recursively by their encoded bytes according to RFC 8949 section 4.2.1.
+     */
+    public fun encode(value: CborValue, deterministic: Boolean = false): Array<Byte> {
+        val writer = CborWriter(deterministic)
+        writer.write(value.node, 0)
+        return writer.result()
+    }
+
+    /** Writes a value directly to one binary buffer, using its companion codec. */
+    public fun <T> encodeToBytes(value: T): Array<Byte>
+        where T.Companion : ValueEncoder<T> = encodeToBytes(value, T.Companion)
+
+    public fun <T> encodeToBytes(value: T, codec: ValueEncoder<T>): Array<Byte> {
+        val writer = CborWriter()
+        write(value, codec, writer)
+        return writer.result()
+    }
+
+    /**
+     * Writes into a reusable destination from offset zero. Returns the byte count without
+     * copying the result. EncodingException on insufficient capacity can leave a partial prefix.
+     */
+    public fun <T> encodeInto(value: T, destination: MutableArray<Byte>): Long
+        where T.Companion : ValueEncoder<T> = encodeInto(value, destination, T.Companion)
+
+    public fun <T> encodeInto(
+        value: T,
+        destination: MutableArray<Byte>,
+        codec: ValueEncoder<T>
+    ): Long {
+        val writer = CborWriter(destination = Some(destination))
+        write(value, codec, writer)
+        return writer.written
+    }
+
+    private fun <T> write(value: T, codec: ValueEncoder<T>, writer: CborWriter) {
+        val strategy: Any = codec
+        if (strategy === CborValue.Companion) {
+            val item: Any = value
+            writer.write((item as CborValue).node, 0)
+            return
+        }
+        if (strategy === CborByteString) {
+            val item: Any = value
+            writer.byteString(item as Array<Byte>)
+            return
+        }
+        if (writeNumberArray(codec, value, writer)) return
+        val encoder = CborEncoder(EncodingLevel(Some(writer)))
+        codec.encode(value, encoder)
+        encoder.commit()
+    }
+
+    /** Decodes one complete item. Even unconsumed fields must be well-formed. */
+    public fun <T> decodeFromBytes(bytes: Array<Byte>): T
+        where T.Companion : ValueDecoder<T> = decodeFromBytes(bytes, T.Companion)
+
+    public fun <T> decodeFromBytes(bytes: Array<Byte>, codec: ValueDecoder<T>): T {
+        val strategy: Any = codec
+        if (strategy === CborValue.Companion) return (parse(bytes) as Any) as T
+        val reader = CborReader(bytes)
+        when (readNumberArray(codec, reader)) {
+            case Some(val array) -> {
+                reader.checkEnd(reader.position)
+                return array as T
+            }
+
+            case None -> Unit
+        }
+        val decoder = WireDecoder(reader)
+        val value = codec.decode(decoder)
+        reader.checkEnd(decoder.finish())
+        return value
+    }
+
+    /** Builds an immutable value without an intermediate byte buffer. */
+    public fun <T> encodeToValue(value: T): CborValue
+        where T.Companion : ValueEncoder<T> = encodeToValue(value, T.Companion)
+
+    public fun <T> encodeToValue(value: T, codec: ValueEncoder<T>): CborValue {
+        val encoder = CborEncoder(EncodingLevel(None))
+        codec.encode(value, encoder)
+        return encoder.commit()!!
+    }
+
+    public fun <T> decodeFromValue(value: CborValue): T
+        where T.Companion : ValueDecoder<T> = decodeFromValue(value, T.Companion)
+
+    public fun <T> decodeFromValue(value: CborValue, codec: ValueDecoder<T>): T = codec
+        .decode(CborDecoder(value))
+
+    /** Encodes a String-keyed map using major type 5 in iteration order. */
+    public fun <V> mapEncoder(): ValueEncoder<Map<String, V>>
+        where V.Companion : ValueEncoder<V> = mapEncoder(V.Companion)
+
+    public fun <V> mapEncoder(codec: ValueEncoder<V>): ValueEncoder<Map<String, V>> =
+        ValueEncoderFunction<Map<String, V>> { map, encoder ->
+            val fields = encoder.keyed()
+            for (entry in map)
+                codec.encode(entry.value, fields.field(entry.key))
+            fields.end()
+        }
+
+    /** Decodes a map with text keys, retaining wire order. */
+    public fun <V> mapDecoder(): ValueDecoder<LinkedHashMap<String, V>>
+        where V.Companion : ValueDecoder<V> = mapDecoder(V.Companion)
+
+    public fun <V> mapDecoder(codec: ValueDecoder<V>): ValueDecoder<LinkedHashMap<String, V>> =
+        ValueDecoderFunction<LinkedHashMap<String, V>> { decoder ->
+            val fields = decoder.keyed()
+            val result = LinkedHashMap<String, V>()
+            for (name in fields.keys)
+                result.put(name, codec.decode(fields.required(name)))
+            fields.end()
+            result
+        }
+}
+
+/** Explicit codec for major type 2. The generic Array companion encodes an array of numbers. */
+public object CborByteString : ValueEncoder<Array<Byte>>, ValueDecoder<Array<Byte>> {
+    public override fun encode(value: Array<Byte>, encoder: Encoder) {
+        if (encoder !is CborEncoder)
+            throw EncodingException(encoder.path, "expected a CBOR encoder")
+        encoder.singleValue()
+        encoder.writeBytes(value)
+    }
+
+    public override fun decode(decoder: Decoder): Array<Byte> {
+        if (decoder is WireDecoder) return decoder.readBytes()
+        val value = CborValue.decode(decoder)
+        if (value.kind != CborValueKind.Bytes)
+            throw DecodingException(decoder.path, "expected a byte string")
+        return value.asBytes()
+    }
+}
+
+// Only build paths on demand, including during diagnostics from generated codecs.
+internal fun childPath(parent: String, name: String?, index: Long): String {
+    val field = name ?: return parent + "/" + index.toString()
+    val result = StringBuilder().append(parent).append("/")
+    for (c in field) {
+        when (c) {
+            case '~' -> result.append("~0")
+            case '/' -> result.append("~1")
+            else -> result.append(c)
+        }
+    }
+    return result.toString()
+}

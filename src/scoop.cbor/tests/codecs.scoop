@@ -1,0 +1,152 @@
+package scoop.cbor
+
+import scoop.test.*
+import scoop.text.hexToByteArray
+import scoop.text.toHexString
+
+struct Reading(val id: ULong, val samples: Array<Int>, val note: String? = None) {
+    @GenerateWith("scoop.codec", ["ValueEncoder<Reading>", "ValueDecoder<Reading>"])
+    public companion object : ValueEncoder<Reading>, ValueDecoder<Reading> {}
+}
+
+struct Envelope(val payload: CborValue) {
+    @GenerateWith("scoop.codec", ["ValueEncoder<Envelope>", "ValueDecoder<Envelope>"])
+    public companion object : ValueEncoder<Envelope>, ValueDecoder<Envelope> {}
+}
+
+@Test
+private class CodecTests {
+    @Test
+    fun `generated codecs write a map directly and use defaults on decode`() {
+        val reading = Reading(42UL, [1, -2, 1000])
+        val hex = "a2626964182a6773616d706c65738301211903e8"
+        assertEquals(hex, Cbor.encodeToBytes(reading).toHexString())
+        val tree = Cbor.encodeToValue(reading)
+        assertEquals(hex, Cbor.encode(tree).toHexString())
+        assertEquals(tree, Cbor.parse(hex.hexToByteArray()))
+        val decoded = Cbor.decodeFromBytes<Reading>(hex.hexToByteArray())
+        assertEquals(42UL, decoded.id)
+        assertEquals(3L, decoded.samples.size)
+        assertEquals(-2, decoded.samples[1L])
+        assertTrue(decoded.note == None)
+        val named = Reading(ULong.MAX_VALUE, [], Some("µ"))
+        val other = Cbor.decodeFromValue<Reading>(Cbor.encodeToValue(named))
+        assertEquals(ULong.MAX_VALUE, other.id)
+        assertEquals(Some("µ"), other.note)
+    }
+
+    @Test
+    fun `embedded values and explicit binary codec preserve byte strings`() {
+        val bytes = "0001feff".hexToByteArray()
+        val encoded = Cbor.encodeToBytes(bytes, CborByteString)
+        assertEquals("440001feff", encoded.toHexString())
+        assertEquals("0001feff", Cbor.decodeFromBytes(encoded, CborByteString).toHexString())
+        val tagged = CborValue.tagged(24UL, CborValue.fromBytes(bytes))
+        val record = Envelope(tagged)
+        val wire = Cbor.encodeToBytes(record)
+        assertEquals("a1677061796c6f6164d818440001feff", wire.toHexString())
+        assertEquals(tagged, Cbor.decodeFromBytes<Envelope>(wire).payload)
+        assertEquals(tagged, Cbor.encodeToValue(record)["payload"]!!)
+        assertFailsWith<DecodingException> {
+            Cbor.decodeFromBytes("80".hexToByteArray(), CborByteString)
+        }
+    }
+
+    @Test
+    fun `multi byte lengths are patched after nested containers finish`() {
+        for (count in [0L, 23L, 24L, 255L, 256L, 65536L]) {
+            val values = Array<Int>(count) { index -> (index % 10L).toInt() }
+            val wire = Cbor.encodeToBytes(Reading(0UL, values, Some("after")))
+            val record = Cbor.decodeFromBytes<Reading>(wire)
+            assertEquals(count, record.samples.size)
+            if (count > 0L) assertEquals(values[count - 1L], record.samples[count - 1L])
+            assertEquals(Some("after"), record.note)
+        }
+    }
+
+    @Test
+    fun `reusing output storage checks capacity and preserves the unused tail`() {
+        val values = Array<Int>(256L) { i -> i.toInt() }
+        val expected = Cbor.encodeToBytes(values)
+        val output = MutableArray<Byte>(expected.size) { _ -> 0 }
+        assertEquals(expected.size, Cbor.encodeInto(values, output))
+        assertEquals(expected.toHexString(), output.toHexString())
+        assertEquals(2L, Cbor.encodeInto([1.toByte()], output, CborByteString))
+        assertEquals("4101", output.copyOfPrefix(2L).toHexString())
+        assertEquals(expected[2L], output[2L])
+        val tooSmall = MutableArray<Byte>(expected.size - 1L) { _ -> 0 }
+        assertFailsWith<EncodingException> { Cbor.encodeInto(values, tooSmall) }
+        assertFailsWith<EncodingException> { Cbor.encodeInto(0, MutableArray<Byte>(0L) { _ -> 0 }) }
+    }
+
+    @Test
+    fun `diagnostics retain field paths and array indices`() {
+        val bad = "a2626964016773616d706c65738200f5".hexToByteArray()
+        val error = assertFailsWith<DecodingException> { Cbor.decodeFromBytes<Reading>(bad) }
+        assertEquals("/samples/1", error.path)
+        val missing = assertFailsWith<DecodingException> {
+            Cbor.decodeFromBytes<Reading>("a0".hexToByteArray())
+        }
+        assertEquals("/id", missing.path)
+        assertFailsWith<DecodingException> {
+            Cbor.decodeFromBytes<Reading>("a10001".hexToByteArray())
+        }
+        assertFailsWith<DecodingException> {
+            Cbor.decodeFromBytes<Int>("1a80000000".hexToByteArray())
+        }
+        assertFailsWith<DecodingException> { Cbor.decodeFromBytes<Long>("f93c00".hexToByteArray()) }
+        val duplicate = ValueEncoderFunction<Unit> { _, encoder ->
+            val fields = encoder.keyed()
+            Long.encode(1L, fields.field("a/~"))
+            Long.encode(2L, fields.field("a/~"))
+        }
+        val failure = assertFailsWith<EncodingException> { Cbor.encodeToBytes(Unit, duplicate) }
+        assertEquals("/a~1~0", failure.path)
+        assertFailsWith<EncodingException> { Cbor.encodeToValue(Unit, duplicate) }
+    }
+
+    @Test
+    fun `composed codecs can append fields until their parent commits`() {
+        val codec = ValueEncoderFunction<Unit> { _, encoder ->
+            val fields = encoder.keyed()
+            Long.encode(1L, fields.field("one"))
+            fields.end()
+            Boolean.encode(true, encoder.keyed().field("two"))
+            fields.end()
+        }
+        val bytes = Cbor.encodeToBytes(Unit, codec)
+        assertEquals("a2636f6e65016374776ff5", bytes.toHexString())
+        assertEquals(Cbor.parse(bytes), Cbor.encodeToValue(Unit, codec))
+        val decoder = ValueDecoderFunction<Long> { decoder ->
+            val fields = decoder.keyed()
+            assertEquals("two", fields.keys[1L])
+            assertTrue(Boolean.decode(fields.required("two")))
+            Long.decode(fields.required("one"))
+        }
+        assertEquals(1L, Cbor.decodeFromBytes(bytes, decoder))
+    }
+
+    @Test
+    fun `encoder rejects incomplete or conflicting writes`() {
+        val empty = ValueEncoderFunction<Unit> { _, _ -> Unit }
+        assertFailsWith<EncodingException> { Cbor.encodeToBytes(Unit, empty) }
+        val unfinished = ValueEncoderFunction<Unit> { _, encoder ->
+            val _ = encoder.unkeyed().element()
+            encoder.unkeyed().end()
+        }
+        assertEquals(
+            "/0",
+            assertFailsWith<EncodingException> { Cbor.encodeToBytes(Unit, unfinished) }.path
+        )
+        val mixed = ValueEncoderFunction<Unit> { _, encoder ->
+            encoder.keyed().end()
+            encoder.unkeyed().end()
+        }
+        assertFailsWith<EncodingException> { Cbor.encodeToBytes(Unit, mixed) }
+        val twice = ValueEncoderFunction<Unit> { _, encoder ->
+            encoder.singleValue().writeNull()
+            encoder.singleValue().writeLong(1L)
+        }
+        assertFailsWith<EncodingException> { Cbor.encodeToBytes(Unit, twice) }
+    }
+}

@@ -15,8 +15,8 @@ TARGET = "wasm32-unknown-wasmgc"
 FACTS = {TARGET: {"os": "none", "arch": "wasm32", "env": "wasmgc"}}
 # Keep the expected set explicit so dropping an implementation fails CI.
 PACKAGES = """
-audio charset cli compression concurrent db db.sql handlebars idna json log log.console
-markdown math platform readline regex std terminal terminal.emulator text.backend toml url
+audio cbor charset cli compression concurrent db db.sql handlebars idna json log log.console
+markdown math platform readline regex semver std terminal terminal.emulator text.backend toml url
 """.split()
 
 
