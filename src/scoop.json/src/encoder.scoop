@@ -7,9 +7,11 @@ internal enum JsonEncodingContainer {
     Sequence(JsonUnkeyedEncoder)
 }
 
-internal class JsonEncoder(public override val path: String) :
+internal class JsonEncoder(internal val location: JsonPath? = None) :
     Encoder,
     SingleValueEncodingContainer {
+    public override val path: String get() = location?.render() ?: ""
+
     private var container: JsonEncodingContainer = JsonEncodingContainer.Unselected
     private var output: Option<JsonNode> = None
     private var committed: Boolean = false

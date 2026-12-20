@@ -1,0 +1,58 @@
+package scoop.json
+
+import scoop.text.repeat
+
+// Keep all indentation state out of compact rendering. Reuse its scalar
+// rendering and string escaping, including the original number tokens.
+internal class PrettyJsonWriter(private val indent: Long, private val initialIndent: Long) {
+    private val output = StringBuilder()
+    private val lines = ArrayList<String>()
+
+    internal fun render(value: JsonNode): String {
+        output.append(" ".repeat(initialIndent))
+        write(value, 0L)
+        return output.toString()
+    }
+
+    // Cache each line prefix once, including for containers with many siblings.
+    private fun newline(depth: Long) {
+        while (lines.size <= depth) {
+            lines.add("\n" + " ".repeat(initialIndent + lines.size * indent))
+        }
+        output.append(lines[depth])
+    }
+
+    private fun write(value: JsonNode, depth: Long) {
+        when (value) {
+            case JsonNode.Record(val members) -> {
+                output.append('{')
+                var first = true
+                for (member in members) {
+                    if (!first) output.append(',')
+                    newline(depth + 1L)
+                    first = false
+                    writeJsonString(member.key, output)
+                    output.append(": ")
+                    write(member.value, depth + 1L)
+                }
+                if (!first) newline(depth)
+                output.append('}')
+            }
+
+            case JsonNode.Sequence(val elements) -> {
+                output.append('[')
+                var first = true
+                for (element in elements) {
+                    if (!first) output.append(',')
+                    newline(depth + 1L)
+                    first = false
+                    write(element, depth + 1L)
+                }
+                if (!first) newline(depth)
+                output.append(']')
+            }
+
+            else -> writeJson(value, output)
+        }
+    }
+}

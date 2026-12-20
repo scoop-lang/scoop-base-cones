@@ -1,103 +1,65 @@
 package scoop.json
 
-internal fun hexDigit(character: Char, parser: JsonParser, path: String): Int {
-    if (character >= '0' && character <= '9') {
-        return character.code - 48
-    }
-    if (character >= 'a' && character <= 'f') {
-        return character.code - 87
-    }
-    if (character >= 'A' && character <= 'F') {
-        return character.code - 55
-    }
-    throw parser.error(path, "expected a hexadecimal digit")
-}
-
-internal fun readHexQuad(parser: JsonParser, path: String): Int {
-    var result: Int = 0
-    var count: Int = 0
+private fun readHexQuad(parser: JsonParser): Int {
+    var result = 0
+    var count = 0
     while (count < 4) {
-        result = result * 16 + hexDigit(parser.take(path), parser, path)
-        count = count + 1
+        val byte = parser.takeSyntaxByte()
+        val digit = if (byte >= '0'.code && byte <= '9'.code)
+            byte - '0'.code
+        else if (byte >= 'a'.code && byte <= 'f'.code)
+            byte - 'a'.code + 10
+        else if (byte >= 'A'.code && byte <= 'F'.code)
+            byte - 'A'.code + 10
+        else
+            throw parser.error("expected a hexadecimal digit")
+        result = result * 16 + digit
+        count += 1
     }
     return result
 }
 
 /** Combines a high and low surrogate escape into one scalar; isolated surrogates are rejected. */
-internal fun readUnicodeEscape(parser: JsonParser, path: String): Char {
-    val first = readHexQuad(parser, path)
+private fun readUnicodeEscape(parser: JsonParser): Char {
+    val first = readHexQuad(parser)
     if (first >= 55296 && first <= 56319) {
-        parser.expect('\\', path)
-        parser.expect('u', path)
-        val second = readHexQuad(parser, path)
+        parser.expect('\\')
+        parser.expect('u')
+        val second = readHexQuad(parser)
         if (second < 56320 || second > 57343) {
-            throw parser.error(path, "expected a low surrogate")
+            throw parser.error("expected a low surrogate")
         }
         return (65536 + (first - 55296) * 1024 + second - 56320).toChar()
     }
-    if (first >= 56320 && first <= 57343) {
-        throw parser.error(path, "isolated low surrogate")
-    }
+    if (first >= 56320 && first <= 57343) throw parser.error("isolated low surrogate")
     return first.toChar()
 }
 
-internal fun readJsonString(parser: JsonParser, path: String): String {
-    parser.expect('"', path)
-    val result = StringBuilder()
-    while (parser.peek() != None) {
-        val character = parser.take(path)
-        if (character == '"') {
-            return result.toString()
-        }
-        if (character.code < 32) {
-            throw parser.error(path, "unescaped control character")
-        }
-        if (character == '\\') {
-            val escaped = parser.take(path)
-            when (escaped) {
-                case '"' -> {
-                    result.append('"')
-                }
+private fun readEscape(parser: JsonParser): Char = when (parser.takeSyntaxByte().toChar()) {
+    case '"' -> '"'
+    case '\\' -> '\\'
+    case '/' -> '/'
+    case 'b' -> '\u{8}'
+    case 'f' -> '\u{c}'
+    case 'n' -> '\n'
+    case 'r' -> '\r'
+    case 't' -> '\t'
+    case 'u' -> readUnicodeEscape(parser)
+    else -> throw parser.error("invalid string escape")
+}
 
-                case '\\' -> {
-                    result.append('\\')
-                }
+internal fun readJsonString(parser: JsonParser): String {
+    parser.expect('"')
+    val first = parser.stringRun()
+    if (parser.accept('"')) return first
 
-                case '/' -> {
-                    result.append('/')
-                }
-
-                case 'b' -> {
-                    result.append('\u{8}')
-                }
-
-                case 'f' -> {
-                    result.append('\u{c}')
-                }
-
-                case 'n' -> {
-                    result.append('\n')
-                }
-
-                case 'r' -> {
-                    result.append('\r')
-                }
-
-                case 't' -> {
-                    result.append('\t')
-                }
-
-                case 'u' -> {
-                    result.append(readUnicodeEscape(parser, path))
-                }
-
-                else -> {
-                    throw parser.error(path, "invalid string escape")
-                }
-            }
-        } else {
-            result.append(character)
-        }
+    val result = StringBuilder().append(first)
+    while (parser.accept('\\')) {
+        result.append(readEscape(parser))
+        parser.appendStringRun(result)
+        if (parser.accept('"')) return result.toString()
     }
-    throw parser.error(path, "unterminated string")
+    if (parser.peek() == -1) throw parser.error("unterminated string")
+    parser.takeSyntaxByte()
+    throw parser.error("unescaped control character")
 }

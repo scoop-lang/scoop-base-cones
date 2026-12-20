@@ -2,126 +2,195 @@ package scoop.json
 
 import scoop.collections.LinkedHashMap
 
-internal class JsonParser(text: String) {
-    private val characters: Iterator<Char> = text.iterator()
-    private var current: Option<Char> = characters.next()
-    private var position: Long = 0L
+// Only instantiated inside withUtf8Bytes. The parser and the borrowed bytes
+// never escape, and every string in the result owns its storage.
+internal class JsonParser private constructor(
+    private val bytes: Ptr<UInt8>,
+    private val length: Long
+) {
+    private var offset = 0L
+    private val path = ArrayList<JsonPathPart>()
 
-    internal fun peek(): Option<Char> = current
-
-    internal fun take(path: String): Char {
-        if (current == None) {
-            throw error(path, "unexpected end of JSON")
+    internal companion object {
+        internal fun parse(text: String): JsonNode {
+            @Unsafe {
+                return text.withUtf8Bytes { bytes, length -> JsonParser(bytes, length).document() }
+            }
         }
-        val result = current!!
-        current = characters.next()
-        position = position + 1L
-        return result
+
+        internal fun validateNumber(text: String) {
+            @Unsafe {
+                text
+                    .withUtf8Bytes { bytes, length ->
+                        val parser = JsonParser(bytes, length)
+                        scanJsonNumber(parser)
+                        if (parser.peek() != -1)
+                            throw parser.error("unexpected input after the number")
+                        Unit
+                    }
+            }
+        }
     }
 
-    internal fun error(path: String, message: String): DecodingException {
-        return DecodingException(path, message + " at character " + position.toString())
+    // -1 is distinct from every input byte, including a literal NUL.
+    internal inline fun peek(): Int {
+        if (offset >= length) return -1
+        @Unsafe {
+            return bytes.load(offset).toInt()
+        }
     }
 
-    internal fun accept(character: Char): Boolean {
-        if (current == Some(character)) {
-            take("")
-            return true
-        }
-        return false
+    internal inline fun accept(character: Char): Boolean {
+        if (peek() != character.code) return false
+        offset += 1L
+        return true
     }
 
-    internal fun expect(character: Char, path: String) {
-        if (!accept(character)) {
-            throw error(path, "expected " + character.toString())
+    internal fun expect(character: Char) {
+        if (!accept(character)) throw error("expected " + character.toString())
+    }
+
+    // Consume one ASCII syntax byte. A non-ASCII byte always fails the
+    // caller's syntax check, so it can only advance the error position.
+    internal fun takeSyntaxByte(): Int {
+        val byte = peek()
+        if (byte == -1) throw error("unexpected end of JSON")
+        offset += 1L
+        return byte
+    }
+
+    internal fun stringRun(): String {
+        val start = offset
+        @Unsafe {
+            offset = jsonStringEnd(bytes, start, length)
         }
+        return slice(start)
+    }
+
+    internal fun appendStringRun(output: StringBuilder) {
+        val start = offset
+        @Unsafe {
+            offset = jsonStringEndAfterEscape(bytes, start, length)
+            appendJsonRun(output, bytes, start, offset)
+        }
+    }
+
+    private fun slice(start: Long): String {
+        if (start == offset) return ""
+        @Unsafe {
+            return String.fromUtf8(bytes + start, offset - start)
+        }
+    }
+
+    internal fun error(message: String): DecodingException {
+        val pointer = StringBuilder()
+        for (part in path)
+            appendPathPart(pointer, part)
+        // Diagnostic positions count Unicode scalars, including a rejected
+        // non-ASCII escape whose leading byte was already consumed.
+        var position = 0L
+        var index = 0L
+        @Unsafe {
+            while (index < offset) {
+                if ((bytes.load(index).toInt() and 192) != 128) position += 1L
+                index += 1L
+            }
+        }
+        return DecodingException(
+            pointer.toString(),
+            message + " at character " + position.toString()
+        )
     }
 
     private fun whitespace() {
-        while (current != None) {
-            val character = current!!
-            if (character != ' ' && character != '\t' && character != '\n' && character != '\r') {
+        while (true) {
+            val byte = peek()
+            if (byte != ' '.code && byte != '\t'.code && byte != '\n'.code && byte != '\r'.code)
                 return
+            offset += 1L
+        }
+    }
+
+    private fun document(): JsonNode {
+        val result = value()
+        whitespace()
+        if (offset != length) throw error("unexpected input after the root value")
+        return result
+    }
+
+    private fun keyword(word: String, result: JsonNode): JsonNode {
+        var i = 0L
+        while (i < word.byteLength) {
+            val expected = word.getUtf8ByteAt(i).toInt()
+            if (peek() != expected) throw error("expected " + expected.toChar().toString())
+            offset += 1L
+            i += 1L
+        }
+        return result
+    }
+
+    private fun value(): JsonNode {
+        whitespace()
+        val byte = peek()
+        if (byte == -1) throw error("expected a JSON value")
+        return when (byte.toChar()) {
+            case 'n' -> keyword("null", JsonNode.Null)
+            case 't' -> keyword("true", JsonNode.BooleanValue(true))
+            case 'f' -> keyword("false", JsonNode.BooleanValue(false))
+            case '"' -> JsonNode.Text(readJsonString(this))
+            case '{' -> record()
+            case '[' -> sequence()
+
+            else -> {
+                val start = offset
+                scanJsonNumber(this)
+                JsonNode.Number(slice(start))
             }
-            take("")
         }
     }
 
-    internal fun parse(): JsonNode {
-        val result = value("")
-        whitespace()
-        if (current != None) {
-            throw error("", "unexpected input after the root value")
-        }
-        return result
-    }
-
-    private fun keyword(word: String, result: JsonNode, path: String): JsonNode {
-        for (character in word) {
-            expect(character, path)
-        }
-        return result
-    }
-
-    private fun value(path: String): JsonNode {
-        whitespace()
-        if (current == None) {
-            throw error(path, "expected a JSON value")
-        }
-        return when (current!!) {
-            case 'n' -> keyword("null", JsonNode.Null, path)
-            case 't' -> keyword("true", JsonNode.BooleanValue(true), path)
-            case 'f' -> keyword("false", JsonNode.BooleanValue(false), path)
-            case '"' -> JsonNode.Text(readJsonString(this, path))
-            case '{' -> record(path)
-            case '[' -> sequence(path)
-            else -> JsonNode.Number(readJsonNumber(this, path))
-        }
-    }
-
-    private fun record(path: String): JsonNode {
-        expect('{', path)
+    private fun record(): JsonNode {
+        offset += 1L
         val members = LinkedHashMap<String, JsonNode>()
         whitespace()
-        if (accept('}')) {
-            return JsonNode.Record(members)
+        if (accept('}')) return JsonNode.Record(members)
+        while (true) {
+            whitespace()
+            val name = readJsonString(this)
+            path.add(JsonPathPart.Field(name))
+            if (members.containsKey(name)) throw error("duplicate object key")
+            whitespace()
+            expect(':')
+            members.put(name, value())
+            path.removeAt(path.size - 1L)
+            whitespace()
+            if (accept('}')) return JsonNode.Record(members)
+            expect(',')
         }
-        var finished: Boolean = false
-        while (!finished) {
-            whitespace()
-            val name = readJsonString(this, path)
-            val child = childPath(path, name)
-            if (members.containsKey(name)) {
-                throw error(child, "duplicate object key")
-            }
-            whitespace()
-            expect(':', child)
-            members.put(name, value(child))
-            whitespace()
-            finished = accept('}')
-            if (!finished) {
-                expect(',', path)
-            }
-        }
-        return JsonNode.Record(members)
     }
 
-    private fun sequence(path: String): JsonNode {
-        expect('[', path)
+    private fun sequence(): JsonNode {
+        offset += 1L
         val elements = ArrayList<JsonNode>()
         whitespace()
-        if (accept(']')) {
-            return JsonNode.Sequence(elements)
-        }
-        var finished: Boolean = false
-        while (!finished) {
-            elements.add(value(childPath(path, elements.size.toString())))
+        if (accept(']')) return JsonNode.Sequence(elements)
+        while (true) {
+            path.add(JsonPathPart.Index(elements.size))
+            elements.add(value())
+            path.removeAt(path.size - 1L)
             whitespace()
-            finished = accept(']')
-            if (!finished) {
-                expect(',', path)
-            }
+            if (accept(']')) return JsonNode.Sequence(elements)
+            expect(',')
         }
-        return JsonNode.Sequence(elements)
+    }
+
+    internal fun digits() {
+        val start = offset
+        while (offset < length) {
+            val byte = peek()
+            if (byte < '0'.code || byte > '9'.code) break
+            offset += 1L
+        }
+        if (offset == start) throw error("expected a digit")
     }
 }

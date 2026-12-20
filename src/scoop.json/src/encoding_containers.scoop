@@ -22,11 +22,11 @@ internal class JsonKeyedEncoder(private val owner: JsonEncoder) : KeyedEncodingC
     public override fun field(name: String): Encoder {
         owner.begin()
         flush()
-        val path = childPath(owner.path, name)
+        val path = JsonPath(owner.location, JsonPathPart.Field(name))
         if (members.containsKey(name)) {
-            throw EncodingException(path, "duplicate object key")
+            throw EncodingException(path.render(), "duplicate object key")
         }
-        val child = JsonEncoder(path)
+        val child = JsonEncoder(Some(path))
         pending = Some((name, child))
         return child
     }
@@ -58,7 +58,7 @@ internal class JsonUnkeyedEncoder(private val owner: JsonEncoder) : UnkeyedEncod
     public override fun element(): Encoder {
         owner.begin()
         flush()
-        val child = JsonEncoder(childPath(owner.path, elements.size.toString()))
+        val child = JsonEncoder(Some(JsonPath(owner.location, JsonPathPart.Index(elements.size))))
         pending = Some(child)
         return child
     }

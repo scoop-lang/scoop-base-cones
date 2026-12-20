@@ -1,0 +1,76 @@
+package scoop.json.tests.values
+
+import scoop.json.*
+import scoop.test.*
+
+@Test
+private class JsonStringTests {
+    @Test
+    fun plainAndEscapedRunsAtEveryWordBoundary() {
+        val suffix = "片段😀0123456789abcdef"
+        val escapes = [
+            ("\\\"", "\""),
+            ("\\\\", "\\"),
+            ("\\b", "\u{8}"),
+            ("\\f", "\u{c}"),
+            ("\\n", "\n"),
+            ("\\t", "\t"),
+            ("\\r", "\r"),
+            ("\\u0000", "\u{0}"),
+            ("\\u001f", "\u{1f}")
+        ]
+        var prefix = ""
+        for (_ in 0..<24) {
+            val plain = prefix + suffix
+            assertEquals(plain, Json.parse("\"" + plain + "\"").asString())
+            assertEquals("\"" + plain + "\"", Json.stringify(JsonValue.fromString(plain)))
+            for ((escape, decoded) in escapes) {
+                assertEquals(
+                    "\"" + prefix + escape + "\"",
+                    Json.stringify(JsonValue.fromString(prefix + decoded))
+                )
+                val quoted = "\"" + prefix + escape + suffix + "\""
+                val text = prefix + decoded + suffix
+                assertEquals(text, Json.parse(quoted).asString())
+                assertEquals(quoted, Json.stringify(JsonValue.fromString(text)))
+            }
+            val control = "\"" + prefix + "\u{1f}" + suffix + "\""
+            assertFailsWith<DecodingException> { Json.parse(control) }
+            prefix += "a"
+        }
+    }
+
+    @Test
+    fun consecutiveEscapesSurrogatesAndEmptyRuns() {
+        val text = Json.parse("[\"\",\"\\n\\t\\uD83D\\uDE00\\/雪\\u0041\\\"\\\\\",\"x\\nY\\tZ\"]")
+        assertEquals("", text[0L].asString())
+        assertEquals("\n\t😀/雪A\"\\", text[1L].asString())
+        assertEquals("[\"\",\"\\n\\t😀/雪A\\\"\\\\\",\"x\\nY\\tZ\"]", Json.stringify(text))
+        for (code in 0..<32) {
+            val value = "1234567" + code.toChar().toString() + "0123456789"
+            assertFailsWith<DecodingException> { Json.parse("\"" + value + "\"") }
+            assertEquals(value, Json.parse(Json.stringify(JsonValue.fromString(value))).asString())
+        }
+    }
+
+    @Test
+    fun malformedStringsReportScalarPositionsAndEscapedPaths() {
+        val start = "{\"前/~\":[0,{\"雪\":\"😀"
+        for (
+            (tail, message) in [
+                ("", "unterminated string at character 17"),
+                ("\\", "unexpected end of JSON at character 18"),
+                ("\t", "unescaped control character at character 18"),
+                ("\\🎹", "invalid string escape at character 19"),
+                ("\\u12界4", "expected a hexadecimal digit at character 22"),
+                ("\\u123", "unexpected end of JSON at character 22"),
+                ("\\uDC00", "isolated low surrogate at character 23"),
+                ("\\uD800\\u0041", "expected a low surrogate at character 29")
+            ]
+        ) {
+            val error = assertFailsWith<DecodingException> { Json.parse(start + tail) }
+            assertEquals("/前~1~0/1/雪", error.path)
+            assertEquals(Some(message), error.message)
+        }
+    }
+}

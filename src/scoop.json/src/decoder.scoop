@@ -3,9 +3,11 @@ package scoop.json
 import scoop.text.toFloatOrNone
 import scoop.text.toDoubleOrNone
 
-internal class JsonDecoder(internal val value: JsonNode, public override val path: String) :
+internal class JsonDecoder(internal val value: JsonNode, internal val location: JsonPath? = None) :
     Decoder,
     SingleValueDecodingContainer {
+    public override val path: String get() = location?.render() ?: ""
+
     public override fun keyed(): KeyedDecodingContainer {
         return when (value) {
             case JsonNode.Record(val members) -> JsonKeyedDecoder(this, members)
@@ -80,7 +82,7 @@ internal class JsonDecoder(internal val value: JsonNode, public override val pat
     public override fun readLong(): Long {
         val text = number("expected an integer")
         val negative = text.getCharAt(0L) == '-'
-        val magnitude = integerMagnitude(text, negative, path)
+        val magnitude = integerMagnitude(text, negative)
         if (negative) {
             if (magnitude > 9223372036854775808UL) {
                 throw DecodingException(path, "integer is out of range")
@@ -98,7 +100,7 @@ internal class JsonDecoder(internal val value: JsonNode, public override val pat
         if (text.getCharAt(0L) == '-') {
             throw DecodingException(path, "expected an unsigned integer")
         }
-        return integerMagnitude(text, false, path)
+        return integerMagnitude(text, false)
     }
 
     public override fun readFloat(): Float {
@@ -122,7 +124,7 @@ internal class JsonDecoder(internal val value: JsonNode, public override val pat
     }
 }
 
-internal fun integerMagnitude(text: String, negative: Boolean, path: String): ULong {
+private fun JsonDecoder.integerMagnitude(text: String, negative: Boolean): ULong {
     var result: ULong = 0UL
     var first: Boolean = true
     for (character in text) {

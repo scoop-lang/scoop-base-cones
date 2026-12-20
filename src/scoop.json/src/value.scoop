@@ -32,19 +32,19 @@ public class JsonValue internal constructor(internal val node: JsonNode) {
         }
 
     /** Reads a Boolean, rejecting every other JSON kind. */
-    public fun asBoolean(): Boolean = JsonDecoder(node, "").readBoolean()
+    public fun asBoolean(): Boolean = JsonDecoder(node).readBoolean()
     /** Reads a String, rejecting every other JSON kind. */
-    public fun asString(): String = JsonDecoder(node, "").readString()
+    public fun asString(): String = JsonDecoder(node).readString()
     /** Reads an exact Long; fractions, exponents, and out-of-range integers fail. */
-    public fun asLong(): Long = JsonDecoder(node, "").readLong()
+    public fun asLong(): Long = JsonDecoder(node).readLong()
     /** Reads an exactly integral Long, allowing decimal and exponent spellings without rounding. */
     public fun asIntegralLong(): Long = readJsonIntegralLong(asNumberToken())
     /** Reads an exact ULong; signs, fractions, exponents, and overflow are checked. */
-    public fun asULong(): ULong = JsonDecoder(node, "").readULong()
+    public fun asULong(): ULong = JsonDecoder(node).readULong()
     /** Rounds a JSON number directly to Float, rejecting overflow. */
-    public fun asFloat(): Float = JsonDecoder(node, "").readFloat()
+    public fun asFloat(): Float = JsonDecoder(node).readFloat()
     /** Rounds a JSON number directly to Double, rejecting overflow. */
-    public fun asDouble(): Double = JsonDecoder(node, "").readDouble()
+    public fun asDouble(): Double = JsonDecoder(node).readDouble()
     /**
      * Returns the original number token without imposing a machine-number range.
      *
@@ -134,12 +134,8 @@ public class JsonValue internal constructor(internal val node: JsonNode) {
 
         /** Accepts exactly one JSON number token without whitespace, preserving its spelling. */
         public fun fromNumberToken(text: String): JsonValue {
-            val parser = JsonParser(text)
-            val token = readJsonNumber(parser, "")
-            if (parser.peek() != None) {
-                throw parser.error("", "unexpected input after the number")
-            }
-            return JsonValue(JsonNode.Number(token))
+            JsonParser.validateNumber(text)
+            return JsonValue(JsonNode.Number(text))
         }
 
         /** Copies the element sequence while sharing immutable child nodes. */

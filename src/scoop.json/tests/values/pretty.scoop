@@ -1,0 +1,55 @@
+package scoop.json.tests.values
+
+import scoop.json.*
+import scoop.test.*
+
+@Test
+private class JsonPrettyTests {
+    @Test
+    fun defaultIndentAndCompactOutput() {
+        val compact = "{\"z\":[true,null,{}],\"a\":[]}"
+        val value = Json.parse(compact)
+        assertEquals(
+            "{\n    \"z\": [\n        true,\n        null,\n        {}\n    ],\n    \"a\": []\n}",
+            Json.stringifyPretty(value)
+        )
+        assertEquals(compact, Json.stringify(value))
+    }
+
+    @Test
+    fun initialIndentIsInSpacesIncludingTheFirstLine() {
+        val value = Json.parse("[{\"a\":1},false]")
+        assertEquals(
+            "   [\n     {\n       \"a\": 1\n     },\n     false\n   ]",
+            Json.stringifyPretty(value, indent = 2, initialIndent = 3)
+        )
+        assertEquals(" [\n     1\n ]", Json.stringifyPretty(Json.parse("[1]"), initialIndent = 1))
+    }
+
+    @Test
+    fun zeroIndentKeepsLineBreaksAndPreservesTokens() {
+        val compact = "{\"雪\\\"\":\"a\\nb\\\\😀\",\"b\":[-0,1.2300E+05]}"
+        val pretty = Json.stringifyPretty(Json.parse(compact), indent = 0, initialIndent = 2)
+        assertEquals(
+            "  {\n  \"雪\\\"\": \"a\\nb\\\\😀\",\n  \"b\": [\n  -0,\n  1.2300E+05\n  ]\n  }",
+            pretty
+        )
+        assertEquals(compact, Json.stringify(Json.parse(pretty)))
+    }
+
+    @Test
+    fun emptyContainersAndScalarsStayOnOneLine() {
+        for (text in ["{}", "[]", "null", "true", "12.0", "\"a\\tb\""]) {
+            assertEquals("  " + text, Json.stringifyPretty(Json.parse(text), initialIndent = 2))
+        }
+    }
+
+    @Test
+    fun negativeIndentationIsRejected() {
+        val value = JsonValue.nullValue()
+        assertFailsWith<IllegalArgumentException> { Json.stringifyPretty(value, indent = -1) }
+        assertFailsWith<IllegalArgumentException> {
+            Json.stringifyPretty(value, initialIndent = -1)
+        }
+    }
+}

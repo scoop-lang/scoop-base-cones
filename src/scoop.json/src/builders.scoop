@@ -69,7 +69,10 @@ internal fun addJsonMember(
     value: JsonValue
 ) {
     if (members.containsKey(name)) {
-        throw EncodingException(childPath("", name), "duplicate object key")
+        throw EncodingException(
+            JsonPath(None, JsonPathPart.Field(name)).render(),
+            "duplicate object key"
+        )
     }
     members.put(name, value.node)
 }
