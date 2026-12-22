@@ -1,0 +1,47 @@
+package scoop.asyncio.host
+
+import scoop.asyncio.*
+
+/**
+ * Waits once for a read readiness hint on a borrowed descriptor. An empty nonblocking
+ * recheck, EOF, a hangup or an error is possible. No data or events are consumed.
+ *
+ * The caller must keep fd open and unchanged until this call returns or throws, including
+ * during cancellation. At that point the native watch has retired and fd can be closed.
+ *
+ * @throws IllegalArgumentException If fd is negative.
+ * @throws scoop.platform.system.PlatformException If the native wait fails.
+ */
+@Unsafe
+public suspend fun PlatformEventLoop.waitReadable(fd: Int) {
+    val owner = state
+    val job = owner.requireJob()
+    if (fd < 0) throw IllegalArgumentException(Some("negative file descriptor"))
+    suspendCoroutine<Unit> { continuation ->
+        val operation = CallbackOperation(
+            owner,
+            owner.nextOperation(),
+            { native, id ->
+                @Unsafe {
+                    return@CallbackOperation nativeStatus(id, nativeWaitReadable(native, id, fd))
+                }
+            },
+            { native, id ->
+                @Unsafe {
+                    nativeCancelWait(native, id)
+                }
+            },
+            { event, selected ->
+                finishUnit(continuation, completionFailure("waitReadable", event.result, selected))
+            }
+        )
+        operation.subscribe(job)
+        owner.submit(operation)
+    }
+}
+
+@Extern(name = "scoop_io_wait_readable_start")
+private fun nativeWaitReadable(loop: Ptr<Unit>, id: Long, fd: Int): NativeIoStatus
+
+@Extern(name = "scoop_io_request_cancel")
+private fun nativeCancelWait(loop: Ptr<Unit>, id: Long)

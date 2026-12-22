@@ -1,0 +1,142 @@
+package scoop.tests.asyncio.consumer
+
+import scoop.asyncio.*
+import scoop.platform.fs.*
+import scoop.platform.net.*
+import scoop.platform.process.Command
+import scoop.platform.system.OsString
+import scoop.test.*
+import scoop.time.Duration
+
+private enum CancelAt {
+    Resolve, Connect, Timer
+}
+
+// An external implementation with no native reactor and no hostname overload.
+private class GuestLoop(
+    public override val executor: CoroutineExecutor,
+    private val stage: CancelAt
+) : EventLoop {
+    val stopped = CancellationException()
+
+    public override suspend fun resolve(host: OsString, port: Int, family: AddressFamily?): Array<
+        SocketAddress
+    > {
+        assertSame(this, currentEventLoop())
+        if (stage == CancelAt.Resolve) throw stopped
+        return when (family) {
+            case Some(AddressFamily.Ipv4) -> [SocketAddress(IpAddress.IPV4_LOOPBACK, port)]
+            case Some(AddressFamily.Ipv6) -> []
+            case None -> fail()
+        }
+    }
+
+    public override suspend fun connectTcp(address: SocketAddress): AsyncTcpStream {
+        assertEquals(SocketAddress(IpAddress.IPV4_LOOPBACK, 1234), address)
+        if (stage == CancelAt.Connect) throw stopped
+        fail()
+    }
+
+    public override suspend fun sleep(duration: Duration) {
+        if (stage == CancelAt.Timer) throw stopped
+        yieldCoroutine()
+    }
+
+    public override fun schedule(duration: Duration, completion: (Throwable?) -> Unit): Disposable =
+        fail()
+    public override suspend fun openFile(path: Path, options: OpenOptions): AsyncFile = fail()
+    public override suspend fun openTty(): AsyncTty = fail()
+    public override suspend fun spawnPty(
+        command: Command,
+        columns: Long,
+        rows: Long,
+        searchPath: Boolean
+    ): AsyncPty = fail()
+    public override suspend fun metadata(path: Path, followLinks: Boolean): FileMetadata = fail()
+    public override suspend fun moveFile(
+        source: Path,
+        destination: Path,
+        replaceExisting: Boolean
+    ) {
+        fail()
+    }
+    public override suspend fun deleteFile(path: Path) {
+        fail()
+    }
+    public override suspend fun createDirectories(path: Path, mode: Int) {
+        fail()
+    }
+    public override suspend fun createTempFile(parent: Path?, prefix: String): TemporaryFile =
+        fail()
+    public override suspend fun openDirectory(path: Path): AsyncDirectoryEntries = fail()
+    public override suspend fun bindUdp(
+        address: SocketAddress,
+        reuseAddress: Boolean
+    ): AsyncUdpSocket = fail()
+    public override suspend fun listenTcp(
+        address: SocketAddress,
+        backlog: Int,
+        reuseAddress: Boolean
+    ): AsyncTcpListener = fail()
+}
+
+@Test
+private class HostConnectTest {
+    @Test
+    fun `the shared hostname race handles independent cancellation from each provider`() {
+        eventLoop()
+            .run {
+                val host = OsString.fromString("guest.invalid")
+                for (stage in [CancelAt.Resolve, CancelAt.Connect, CancelAt.Timer]) {
+                    val guest = GuestLoop(currentEventLoop().executor, stage)
+                    val loop: EventLoop = guest
+                    context(loop) {
+                        try {
+                            if (stage == CancelAt.Timer) {
+                                loop
+                                    .connectTcp(
+                                        host,
+                                        1234,
+                                        tcpConnectOptions {
+                                            resolveTimeout = Some(Duration.seconds(1L))
+                                        }
+                                    )
+                            } else {
+                                loop.connectTcp(host, 1234)
+                            }
+                            fail()
+                        } catch (error: CancellationException) {
+                            assertSame(guest.stopped, error)
+                        }
+                    }
+                    assertFalse(job.isCancelled)
+                }
+            }
+    }
+
+    @Test
+    fun `both overload forms work across the consumer boundary on multiple reactors`() {
+        asyncRuntime { workers = 2 }
+            .run {
+                val loop = currentEventLoop()
+                val host = OsString.fromString("127.0.0.1")
+                val listener = loop.listenTcp(SocketAddress(IpAddress.IPV4_LOOPBACK, 0))
+                val port = listener.localAddress.port
+                try {
+                    loop
+                        .connectTcp(
+                            host,
+                            port,
+                            tcpConnectOptions { connectTimeout = Some(Duration.ZERO) }
+                        )
+                    fail()
+                } catch (_: TcpConnectTimeoutException) {}
+                val client = loop.connectTcp(host, port)
+                val peer = listener.accept()
+                assertEquals(client.localAddress, peer.peerAddress)
+                peer.close()
+                client.close()
+                listener.close()
+            }
+    }
+}

@@ -91,6 +91,7 @@ void *scoop_io_loop_event(ScoopIoLoop *loop);
 int scoop_io_loop_descriptor(ScoopIoLoop *loop);
 #endif
 ScoopIoStatus scoop_io_loop_destroy(ScoopIoLoop *loop);
+ScoopIoStatus scoop_io_wait_readable_start(ScoopIoLoop *loop, int64_t id, int fd);
 ScoopIoStatus scoop_io_timer_start(ScoopIoLoop *loop, int64_t id, int64_t seconds, int nanos);
 void scoop_io_timer_cancel(ScoopIoLoop *loop, int64_t id);
 

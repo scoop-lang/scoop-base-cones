@@ -6,45 +6,38 @@ import scoop.platform.time.MonotonicTimeSource
 import scoop.time.Duration
 import scoop.time.TimeMark
 
-internal suspend fun connectTcpHostOnLoop(
-    loop: LoopOwner,
+/**
+ * Resolves both address families and races candidates with shared phase deadlines.
+ * Uses this loop's resolve, single-address connectTcp and sleep. The caller owns the winner.
+ */
+public suspend fun EventLoop.connectTcp(
     host: OsString,
     port: Int,
-    options: TcpConnectOptions
+    options: TcpConnectOptions = tcpConnectOptions()
 ): AsyncTcpStream {
-    loop.requireJob()
-    if (port < 0 || port > 65535)
-        throw IllegalArgumentException(Some("port is out of range"))
-    val race = TcpConnectionRace(loop, host, port, options)
-    val failure: Throwable? =
-        try {
-            coroutineScope<Throwable?> {
-                val scope = this
-
-                // An ordinary connection failure must remain catchable by this caller.
-                try {
-                    race.run(scope);
-                    None
-                }
-                catch (error: Throwable) {
-                    race.selectedFailure = Some(error);
-                    Some(error)
-                }
-            }
-        } catch (error: Throwable) {
-            Some(race.selectedFailure ?: error)
+    val activeExecutor = executor
+    requireLoopJob(this, true)
+    if (port < 0 || port > 65535) throw IllegalArgumentException(Some("port is out of range"))
+    val race = TcpConnectionRace(this, host, port, options)
+    val failure: Throwable? = try {
+        when (currentCoroutineExecutorOrNone()) {
+            case Some(_) -> coroutineScope<Throwable?> { race.attempt(this) }
+            case None -> withExecutor<Throwable?>(activeExecutor) { race.attempt(this) }
         }
+    } catch (error: Throwable) {
+        Some(race.selectedFailure ?: error)
+    }
     return race.finish(failure)
 }
 
 private class TcpConnectionRace(
-    private val loop: LoopOwner,
+    private val loop: EventLoop,
     private val host: OsString,
     private val port: Int,
     private val options: TcpConnectOptions
 ) {
     var selectedFailure: Throwable? = None
-    private val mailbox: TcpRaceMailbox = TcpRaceMailbox(loop)
+    private val mailbox: TcpRaceMailbox = TcpRaceMailbox()
     private val plan: TcpConnectPlan = TcpConnectPlan(options.maxConcurrentAttempts)
     private val tasks: ArrayList<Job> = ArrayList<Job>()
     private val attempts: ArrayList<TcpConnectionFailure> = ArrayList<TcpConnectionFailure>()
@@ -62,7 +55,16 @@ private class TcpConnectionRace(
             case None -> None
         }
 
-    suspend fun run(scope: CoroutineScope) {
+    // Keep a failed race catchable without cancelling the caller's job or its siblings.
+    suspend fun attempt(scope: CoroutineScope): Throwable? = try {
+        run(scope)
+        None
+    } catch (error: Throwable) {
+        selectedFailure = Some(error)
+        Some(error)
+    }
+
+    private suspend fun run(scope: CoroutineScope) {
         val listener =
             scope.job.invokeOnCancellation {
                 error ->
@@ -170,6 +172,7 @@ private class TcpConnectionRace(
         plan.resolved(family, [])
     }
 
+    // Only cancellation of the child Job itself may silently retire a producer.
     private fun resolve(scope: CoroutineScope, family: AddressFamily) {
         val race = this
         val task =
@@ -178,14 +181,16 @@ private class TcpConnectionRace(
                     race.mailbox.send(
                         TcpRaceEvent.Resolved(
                             family,
-                            resolveOnLoop(race.loop, race.host, race.port, Some(family))
+                            race.loop.resolve(race.host, race.port, Some(family))
                         )
                     )
                 }
                 catch (error: PlatformException) {
                     race.mailbox.send(TcpRaceEvent.ResolutionFailed(family, error))
                 }
-                catch (_: CancellationException) {}
+                catch (error: CancellationException) {
+                    if (!job.isCancelled) race.mailbox.abort(error)
+                }
                 catch (error: Throwable) {
                     race.mailbox.abort(error)
                 }
@@ -270,7 +275,11 @@ private class TcpConnectionRace(
             scope.launch {
                 val stream =
                     try {
-                        connectTcpOnLoop(race.loop, address)
+                        race.loop.connectTcp(address)
+                    }
+                    catch (error: CancellationException) {
+                        if (!job.isCancelled) race.mailbox.abort(error)
+                        return@launch
                     }
                     catch (error: ResourceUseException) {
                         race.mailbox.abort(error);
@@ -291,10 +300,12 @@ private class TcpConnectionRace(
         val task =
             scope.launch {
                 try {
-                    sleepOnLoop(race.loop, duration);
+                    race.loop.sleep(duration);
                     race.mailbox.send(event)
                 }
-                catch (_: CancellationException) {}
+                catch (error: CancellationException) {
+                    if (!job.isCancelled) race.mailbox.abort(error)
+                }
                 catch (error: Throwable) {
                     race.mailbox.abort(error)
                 }
@@ -339,7 +350,7 @@ private class TcpConnectionRace(
                     case Some(val stream) -> {
                         winner = None
                         try {
-                            stream.close()
+                            nonCancellableScope { stream.close() }
                         }
                         catch (cleanup: Throwable) {
                             throw ResourceUseException(error, cleanup)

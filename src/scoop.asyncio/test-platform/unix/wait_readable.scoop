@@ -1,0 +1,112 @@
+package scoop.asyncio
+
+import scoop.asyncio.host.*
+import scoop.platform.concurrent.Thread
+import scoop.test.*
+import scoop.time.Duration
+
+// Use another loop's real notification pipe (Darwin) or eventfd (Linux).
+private suspend fun withNotification(block: suspend (Ptr<Unit>, Int) -> Unit) {
+    @Unsafe {
+        val created = nativeLoopCreate()
+        assertEquals(0, created.status.code)
+        val guest = created.pointer!!
+        try {
+            when (loopNotification(guest)) {
+                case ReadableDescriptor(val fd) -> block(guest, fd)
+                case WindowsEvent(_) -> fail(Some("expected a descriptor"))
+            }
+        } finally {
+            assertEquals(0, nativeLoopDestroy(guest).code)
+        }
+    }
+}
+
+@Test
+private class WaitReadableTest {
+    @Test
+    fun `readiness does not consume an existing or subsequent wake`() {
+        val loop = eventLoop()
+        loop
+            .run {
+                val scope = this
+                withNotification { guest, fd ->
+                    @Unsafe {
+                        val signal = EventLoopNotification.ReadableDescriptor(fd)
+                        nativeLoopWake(guest)
+                        loop.waitReadable(fd)
+                        loop.waitReadable(fd)
+                        assertEquals(1, testNotificationPoll(signal, 0))
+                        assertEquals(0, nativeLoopPoll(guest, false).code)
+                        nativeLoopRearm(guest, false)
+                        assertEquals(0, testNotificationPoll(signal, 0))
+                        val waiting = scope
+                            .launch {
+                                @Unsafe {
+                                    loop.waitReadable(fd)
+                                }
+                            }
+                        loop.sleep(Duration.milliseconds(1L))
+                        assertFalse(waiting.isCompleted)
+                        nativeLoopWake(guest)
+                        waiting.join()
+                        assertEquals(1, testNotificationPoll(signal, 0))
+                    }
+                }
+            }
+    }
+
+    @Test
+    fun `foreign cancellation retires idle watches before closing and reusing descriptors`() {
+        val loop = eventLoop()
+        loop
+            .run {
+                val scope = this
+                for (_ in 0..<16) {
+                    withNotification { guest, fd ->
+                        val cancelled = AtomicBoolean(false)
+                        val waiting = scope
+                            .launch {
+                                try {
+                                    @Unsafe {
+                                        loop.waitReadable(fd)
+                                    }
+                                    fail(Some("idle descriptor became readable"))
+                                } catch (_: CancellationException) {
+                                    cancelled.store(true)
+                                }
+                            }
+                        loop.sleep(Duration.milliseconds(1L))
+                        Thread.start { waiting.cancel() }.use { it.join() }
+                        waiting.join()
+                        assertTrue(cancelled.load())
+                        @Unsafe {
+                            nativeLoopWake(guest)
+                            loop.waitReadable(fd)
+                        }
+                    }
+                }
+            }
+    }
+
+    @Test
+    fun `invalid fd and wrong binding are rejected without submitting a watch`() {
+        val loop = eventLoop()
+        loop
+            .run {
+                @Unsafe {
+                    try {
+                        loop.waitReadable(-1)
+                        fail()
+                    } catch (_: IllegalArgumentException) {}
+                    val other: EventLoop = eventLoop()
+                    context(other) {
+                        try {
+                            loop.waitReadable(-1)
+                            fail()
+                        } catch (_: IllegalStateException) {}
+                    }
+                }
+            }
+    }
+}

@@ -82,20 +82,8 @@ public interface EventLoop {
         address: SocketAddress,
         reuseAddress: Boolean = false
     ): AsyncUdpSocket
-    /**
-     * Connects to an IP endpoint, or resolves and races candidates using the supplied host
-     * connection options. The returned stream has independent ownership.
-     */
+    /** Connects to a single IP endpoint and returns an independently owned stream. */
     public suspend fun connectTcp(address: SocketAddress): AsyncTcpStream
-    /**
-     * Connects to an IP endpoint, or resolves and races candidates using the supplied host
-     * connection options. The returned stream has independent ownership.
-     */
-    public suspend fun connectTcp(
-        host: OsString,
-        port: Int,
-        options: TcpConnectOptions = tcpConnectOptions()
-    ): AsyncTcpStream
     /**
      * Binds and listens for TCP connections with the requested backlog and address-reuse setting.
      */

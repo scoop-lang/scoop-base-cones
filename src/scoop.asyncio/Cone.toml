@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.asyncio"
-version = "0.1.5"
+version = "0.1.6"
 kind = "library"
 description = "异步读写文件和网络数据，管理计时器与子进程"
 categories = ["base", "io"]
@@ -37,6 +37,10 @@ when = { os = ["darwin", "ios", "linux", "windows", "hmos"] }
 [[sources]]
 path = "platform/desktop"
 when = { os = ["darwin", "linux", "windows"] }
+
+[[sources]]
+path = "platform/desktop_unix"
+when = { os = ["darwin", "linux"] }
 
 [[sources]]
 path = "platform/hmos"
@@ -382,6 +386,10 @@ path = "native/darwin/timer.c"
 when = { os = ["darwin", "ios"] }
 
 [[native.sources]]
+path = "native/darwin/wait_readable.c"
+when = { os = "darwin" }
+
+[[native.sources]]
 path = "native/darwin/tty.c"
 when = { os = "darwin" }
 
@@ -423,6 +431,10 @@ when = { os = "linux" }
 
 [[native.sources]]
 path = "native/linux/timer.c"
+when = { os = "linux" }
+
+[[native.sources]]
+path = "native/linux/wait_readable.c"
 when = { os = "linux" }
 
 [[native.sources]]

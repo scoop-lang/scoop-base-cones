@@ -101,21 +101,9 @@ public class PlatformEventLoop internal constructor(
     public override suspend fun openDirectory(path: Path): AsyncDirectoryEntries =
         openDirectoryOnLoop(state, path)
 
-    /**
-     * Connects to an IP endpoint, or resolves and races candidates using the supplied host
-     * connection options. The returned stream has independent ownership.
-     */
+    /** Connects to a single IP endpoint and returns an independently owned stream. */
     public override suspend fun connectTcp(address: SocketAddress): AsyncTcpStream =
         connectTcpOnLoop(state, address)
-    /**
-     * Connects to an IP endpoint, or resolves and races candidates using the supplied host
-     * connection options. The returned stream has independent ownership.
-     */
-    public override suspend fun connectTcp(
-        host: OsString,
-        port: Int,
-        options: TcpConnectOptions
-    ): AsyncTcpStream = connectTcpHostOnLoop(state, host, port, options)
     /**
      * Binds and listens for TCP connections with the requested backlog and address-reuse setting.
      */

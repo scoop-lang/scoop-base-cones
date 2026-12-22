@@ -124,11 +124,6 @@ internal class RuntimeEventLoop private constructor(count: Int): EventLoop, Clos
         openDirectoryOnLoop(owner(), path)
     public override suspend fun connectTcp(address: SocketAddress): AsyncTcpStream =
         connectTcpOnLoop(owner(), address)
-    public override suspend fun connectTcp(
-        host: OsString,
-        port: Int,
-        options: TcpConnectOptions
-    ): AsyncTcpStream = connectTcpHostOnLoop(owner(), host, port, options)
     public override suspend fun listenTcp(
         address: SocketAddress,
         backlog: Int,

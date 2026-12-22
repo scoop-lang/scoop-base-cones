@@ -1,0 +1,9 @@
+--- a/scripts/build_compression.py
++++ b/scripts/build_compression.py
+@@ -144,5 +144,5 @@
+         BUILD_TESTING="OFF",
+         CMAKE_C_FLAGS=cpu_flag(native_configuration(args.target)["arch"], release["cpu"])
+-        if release
++        if release and (args.target not in CROSS_NATIVE_TARGETS or args.target == HMOS_TARGET)
+         else "",
+     )

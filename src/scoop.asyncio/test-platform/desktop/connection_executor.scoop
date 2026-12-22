@@ -1,0 +1,70 @@
+package scoop.asyncio
+
+import scoop.concurrent.*
+import scoop.platform.concurrent.Thread
+import scoop.platform.net.*
+import scoop.platform.system.OsString
+import scoop.test.*
+
+private suspend fun checkConnectionExecutor(loop: EventLoop, expected: CoroutineExecutor) {
+    val listener = loop.listenTcp(SocketAddress(IpAddress.IPV4_LOOPBACK, 0))
+    val started = AtomicBoolean(false)
+    val options = tcpConnectOptions {
+        onEvent = Some(
+            { event: TcpConnectEvent ->
+                if (event.kind == TcpConnectEventKind.Started) {
+                    assertSame(expected, currentCoroutineExecutorOrNone()!!)
+                    started.store(true)
+                }
+            }
+        )
+    }
+    val client = loop
+        .connectTcp(OsString.fromString("127.0.0.1"), listener.localAddress.port, options)
+    val peer = listener.accept()
+    assertTrue(started.load())
+    assertEquals(peer.peerAddress, client.localAddress)
+    client.close()
+    peer.close()
+    listener.close()
+}
+
+@Test
+private class ConnectionExecutorTest {
+    @Test
+    fun `hostname race respects an explicitly selected worker executor`() {
+        multiThreadExecutor { workers = 2 }
+            .use { workers ->
+                eventLoop()
+                    .run {
+                        val loop = currentEventLoop()
+                        withExecutor(workers) { checkConnectionExecutor(loop, workers) }
+                    }
+            }
+    }
+
+    @Test
+    fun `a job with no executor can race through the active loop executor`() {
+        eventLoop()
+            .run {
+                val loop = currentEventLoop()
+                suspendCoroutine<Unit> { done ->
+                    Thread
+                        .start {
+                            startCoroutine<Unit>(
+                                suspend {
+                                    context(loop) {
+                                        coroutineScope {
+                                            assertNoLoopValue(currentCoroutineExecutorOrNone())
+                                            checkConnectionExecutor(loop, loop.executor)
+                                        }
+                                    }
+                                },
+                                done
+                            )
+                        }
+                        .use { it.join() }
+                }
+            }
+    }
+}
