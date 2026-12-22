@@ -15,4 +15,4 @@
 
 数据升级须同时更新来源说明、生成表、版本查询和相应算法／标准语料测试。移植与布局转换由各子目录 README 明确说明；原始来源及版权通知保持原文。发行的 base 许可组件收集这里实际采用的来源，完整 Cargo vendor 闭包和文本目标 Rust 标准库通知已退出。
 
-整体方案与验证见 [迁移设计](../../../docs/text-backend/DESIGN.md)和[实施记录](../../../docs/text-backend/PROGRESS.md)。
+整体方案与验证见 [迁移设计](../../docs/text-backend/DESIGN.md)和[实施记录](../../docs/text-backend/PROGRESS.md)。

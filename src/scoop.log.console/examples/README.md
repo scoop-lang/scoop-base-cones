@@ -86,4 +86,4 @@ logging disabled
 
 `Log.setProvider` 返回旧 provider，可以在 finally 中恢复；`NoopLogProvider` 关闭日志并跳过消息闭包。这里的替换影响整个进程，不是线程局部设置。替换不自动 flush 或关闭旧 provider，示例在切换前显式 flush；资源型实现的关闭还需要调用方先等待使用者结束。
 
-实现自定义 provider 可继续阅读 [facade 示例](../../scoop.log/examples/README.md)。公开合同见[日志库规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-LOG-SPEC.md)。
+实现自定义 provider 可继续阅读 [facade 示例](../../scoop.log/examples/README.md)。公开合同见[日志库规范](../../../docs/specs/SCOOP-LOG-SPEC.md)。
