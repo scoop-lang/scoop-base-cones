@@ -14,6 +14,15 @@ internal fun hasEventLoop(): Boolean = when (contextOrNone<EventLoop>()) {
     case None -> false
 }
 
+internal fun requireLoopJob(expected: EventLoop, cancellable: Boolean): Job {
+    if (!hasEventLoop() || currentEventLoop() !== expected)
+        throw IllegalStateException(Some("wrong event loop"))
+    val job = currentJobOrNone() ?: throw IllegalStateException(Some("I/O requires a Job"))
+    if (job.isCompleted) throw IllegalStateException(Some("I/O requires an active Job"))
+    if (cancellable) job.ensureActive()
+    return job
+}
+
 /**
  * Reports an operation attempted on a closed I/O resource.
  */

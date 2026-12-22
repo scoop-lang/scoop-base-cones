@@ -140,12 +140,6 @@ internal class RuntimeEventLoop private constructor(count: Int) :
     /** Opens a TCP connection on the selected physical loop owner. */
     public override suspend fun connectTcp(address: SocketAddress): AsyncTcpStream =
         connectTcpOnLoop(owner(), address)
-    /** Opens a TCP connection on the selected physical loop owner. */
-    public override suspend fun connectTcp(
-        host: OsString,
-        port: Int,
-        options: TcpConnectOptions
-    ): AsyncTcpStream = connectTcpHostOnLoop(owner(), host, port, options)
     /** Opens a TCP listener with the requested backlog and address reuse policy. */
     public override suspend fun listenTcp(
         address: SocketAddress,

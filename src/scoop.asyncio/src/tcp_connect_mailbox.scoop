@@ -18,7 +18,7 @@ private enum TcpRaceOffer {
 }
 
 // The driver consumes one event at a time. Producers retain a rejected socket.
-internal class TcpRaceMailbox(private val loop: LoopOwner) {
+internal class TcpRaceMailbox {
     private val lock: IoLock = IoLock()
     private var events: ArrayList<TcpRaceEvent> = ArrayList<TcpRaceEvent>()
     private var waiter: Continuation<TcpRaceEvent>? = None
@@ -46,7 +46,8 @@ internal class TcpRaceMailbox(private val loop: LoopOwner) {
             case Stopped -> false
             case Queued -> true
             case Waiting(val target) -> {
-                loop.post { target.resume(event) };
+                // Dispatch to the waiting coroutine's executor outside the mailbox lock.
+                target.resume(event);
                 true
             }
         }
@@ -108,7 +109,7 @@ internal class TcpRaceMailbox(private val loop: LoopOwner) {
 
     suspend fun closeUnselected(stream: AsyncTcpStream) {
         try {
-            stream.close()
+            nonCancellableScope { stream.close() }
         }
         catch (error: Throwable) {
             cleanupFailed(error)

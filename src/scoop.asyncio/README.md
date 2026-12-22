@@ -6,12 +6,12 @@
 
 | 需求 | 入口 |
 | --- | --- |
-| 运行任务 | `eventLoop`、`EventLoop.run`、`currentEventLoop` |
+| 运行任务 | `eventLoop`、`PlatformEventLoop.run`、`currentEventLoop` |
 | 定时等待 | `EventLoop.sleep` |
 | 异步字节流 | `AsyncByteSource`、`AsyncByteSink`、`AsyncByteStream` |
 | 文件与目录 | `openFile`、异步 metadata、目录迭代与文件传输 |
 | 网络 | 异步 DNS、TCP listener／stream、UDP、连接配置与 SOCKS5 |
-| 资源与宿主 | `AsyncCloseable`、`useAsync`、`EventLoop.attach` |
+| 资源与宿主 | `AsyncCloseable`、`useAsync`、`PlatformEventLoop.attach` |
 
 ## 依赖与入门
 
@@ -19,7 +19,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.asyncio" = "0.1.2"
+"scoop:scoop.asyncio" = "0.1.6"
 ```
 
 以下片段使用公开 API：
@@ -67,7 +67,17 @@ fun main() {
 
 读写允许短操作；buffer 的位置表示实际接受或交付的字节数。原生借用不能跨挂起保存，关闭过程须等在途操作归还资源。
 
-`EventLoop.run` 适合本库拥有主循环的程序。已有 GUI 或移动宿主使用 attach 合同；窗口程序优先使用 `scoop.window.asyncio`，使任务恢复与 UI 更新共享 owner。
+`PlatformEventLoop.run` 适合本库拥有主循环的程序。已有 GUI 或移动宿主使用 attach 合同；窗口程序优先使用 `scoop.window.asyncio`，使任务恢复与 UI 更新共享 owner。
+
+## 接入外部事件循环
+
+从 0.1.6 起，按主机名连接的重载是扩展函数。已经使用 `import scoop.asyncio.*` 的调用方保持原写法。使用逐项导入时，增加 `import scoop.asyncio.connectTcp`。自定义循环只需实现按地址连接，移除原来的主机名重载。
+
+`EventLoop.connectTcp(host, port, options)` 使用当前循环的 `resolve`、`connectTcp(address)` 和 `sleep`。原生循环和自定义循环共用双栈地址竞速、阶段超时和未交付连接清理。IPv4 地址先到时最多等 `resolutionDelay` 让 IPv6 赶上。所有连接尝试从首个候选即将启动时起共用 `connectTimeout`。
+
+在 macOS 和 Linux 上，导入 `scoop.asyncio.host.waitReadable` 后，可在 `PlatformEventLoop.run` 或 `attach` 的任务中用 `@Unsafe { loop.waitReadable(fd) }` 等待外部描述符，例如另一个循环的 kqueue 或 epoll。调用者须保证 fd 有效、支持读就绪通知，且借用期间不关闭或替换它。循环不读取数据、不改变文件标志，也不关闭 fd。
+
+一次返回只提示调用者重新做非阻塞查询。EOF、挂断、错误或已经失效的就绪也可能触发通知，允许查询结果为空。需要继续观察时再次调用。负数 fd 抛出 `IllegalArgumentException`，原生等待失败抛出 `PlatformException`。取消等待后要等挂起调用真正退出才可关闭 fd，例如先取消子任务，再等待 `join()` 完成。
 
 ## 示例与参考
 

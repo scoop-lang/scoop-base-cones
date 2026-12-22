@@ -67,14 +67,13 @@ private class AsyncTcpConnectCancellationTest {
 
     @Test
     fun `queued competing successes and late rejected sockets close without closing the winner`() {
-        val backend = eventLoop()
-        val loop = backend
+        val loop = eventLoop()
         loop.run {
             val scope = this;
             val(_, first, firstPeer) = tcpPair(loop, scope)
             val(_, second, secondPeer) = tcpPair(loop, scope)
             val(_, late, latePeer) = tcpPair(loop, scope)
-            val mailbox = TcpRaceMailbox(backend.state)
+            val mailbox = TcpRaceMailbox()
             assertTrue(mailbox.send(TcpRaceEvent.Connected(first)))
             assertTrue(mailbox.send(TcpRaceEvent.Connected(second)))
             when (mailbox.next()) {

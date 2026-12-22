@@ -5,12 +5,11 @@ import scoop.platform.system.OsString
 import scoop.time.Duration
 
 /**
- * Controls staggered address resolution and connection racing, concurrency, optional phase/overall
- * deadlines, and trace delivery.
+ * Controls dual-stack connection racing, concurrency, phase deadlines and trace delivery.
  */
 public class TcpConnectOptions internal constructor(
     /**
-     * The delay used to stagger address-family resolution.
+     * How long to wait for IPv6 when IPv4 candidates arrive first.
      */
     public val resolutionDelay: Duration = Duration.milliseconds(50L),
     /**
@@ -26,7 +25,7 @@ public class TcpConnectOptions internal constructor(
      */
     public val resolveTimeout: Duration? = None,
     /**
-     * An optional overall deadline for the connection procedure.
+     * Optional deadline shared by all attempts, starting at the first candidate.
      */
     public val connectTimeout: Duration? = None,
     /**
