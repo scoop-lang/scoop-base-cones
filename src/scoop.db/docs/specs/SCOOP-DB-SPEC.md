@@ -88,4 +88,4 @@ step 失败后根据原生事务状态同步对象，必要时使连接失效。
 
 本轮只验证内嵌 SQLite 的本机构建和 Cone 测试，不据此声明跨平台验证或其他数据库支持。
 
-驱动随源码包含 SQLite 3.54.1 官方 amalgamation（`src/scoop.db.sqlite/vendor/sqlite/sqlite3.c`、配套头文件及上游声明），通过普通 `native.sources` 编译到 Cone。构建不下载 SQLite，不查找或链接系统 `sqlite3` 库；仅使用 Scoop 工具链、目标 C 工具链和平台基础系统库。固定版本和更新步骤见[内嵌源码说明](../../src/scoop.db.sqlite/vendor/sqlite/README.md)。File 拒绝空路径和裸 `:memory:` 特殊名，内存库使用 Memory。SQLite UpdateResult.affectedRows 为同一串行执行前后的 sqlite3_total_changes64 差值，包含 SQLite 计入的触发器/外键修改，DDL 等无修改语句为零；不把上一次 DML 的 changes 误报为本次结果。
+驱动随源码包含 SQLite 3.54.1 官方 amalgamation（`src/scoop.db.sqlite/vendor/sqlite/sqlite3.c`、配套头文件及上游声明），通过普通 `native.sources` 编译到 Cone。构建不下载 SQLite，不查找或链接系统 `sqlite3` 库；仅使用 Scoop 工具链、目标 C 工具链和平台基础系统库。固定版本和更新步骤见[内嵌源码说明](../../../scoop.db.sqlite/vendor/sqlite/README.md)。File 拒绝空路径和裸 `:memory:` 特殊名，内存库使用 Memory。SQLite UpdateResult.affectedRows 为同一串行执行前后的 sqlite3_total_changes64 差值，包含 SQLite 计入的触发器/外键修改，DDL 等无修改语句为零；不把上一次 DML 的 changes 误报为本次结果。

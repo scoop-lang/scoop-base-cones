@@ -26,4 +26,4 @@ clang -std=c11 -Wall -Wextra -Werror -fno-strict-aliasing -pthread \
 ASAN_OPTIONS=detect_leaks=1 ~/repos/scoop-hmos-epoll-validation/epoll-native
 ```
 
-这两个宏只用于该原生测试构建，Linux 的正式 Cone 仍选择 io_uring。模拟器复验使用普通 HAP 并声明 `ohos.permission.INTERNET`；HDC shell 的 socket 权限不能代替 HAP 结果。目标支持集和验收概要见 [HMOS asyncio](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/harmonyos/ASYNCIO.md)。
+这两个宏只用于该原生测试构建，Linux 的正式 Cone 仍选择 io_uring。模拟器复验使用普通 HAP 并声明 `ohos.permission.INTERNET`；HDC shell 的 socket 权限不能代替 HAP 结果。目标支持集和验收概要见 [HMOS asyncio](../../../docs/harmonyos/ASYNCIO.md)。

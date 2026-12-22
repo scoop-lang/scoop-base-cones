@@ -46,5 +46,5 @@ Cone 名与 package 名分别表达依赖单位和源码命名空间。依赖 `s
 ## 示例与参考
 
 - [集合、文本与日期示例](examples/README.md)
-- [标准基础库规范](https://github.com/scoop-lang/scoop/blob/main/docs/specs/SCOOP-STDLIB-SPEC.md)
+- [标准基础库规范](../../docs/specs/SCOOP-STDLIB-SPEC.md)
 - [平台库](../scoop.platform/README.md)

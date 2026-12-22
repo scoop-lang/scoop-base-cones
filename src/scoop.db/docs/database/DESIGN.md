@@ -14,10 +14,10 @@ SQLite 3.54.1 官方 amalgamation 随驱动源码编译，启用线程安全，�
 
 设计遵守以下已有合同：
 
-- [语言规范](https://github.com/scoop-lang/scoop/blob/main/docs/specs/SCOOP-SPEC.md) 3.2、9.5 的普通泛型接口与 `@GenerateWith`，宿主进程按[生成器协议](https://github.com/scoop-lang/scoop/blob/main/docs/milestone47/PROTOCOL.md)查询类型和成员。
+- [语言规范](https://github.com/scoop-lang/scoop/blob/main/docs/specs/SCOOP-SPEC.md) 3.2、9.5 的普通泛型接口与 `@GenerateWith`，宿主进程按[生成器协议](https://github.com/scoop-lang/scoop/blob/main/docs/generator-protocol/PROTOCOL.md)查询类型和成员。
 - 同一规范 11.9.1～11.9.3、11.18：Job、取消、executor、blocking、确定性资源释放。
-- [异步 I/O 规范](https://github.com/scoop-lang/scoop/blob/main/docs/specs/SCOOP-ASYNCIO-SPEC.md)第 3 节：结果选择与原生请求结束分开协调，AsyncCloseable/useAsync。
-- [并发库规范](https://github.com/scoop-lang/scoop/blob/main/docs/specs/SCOOP-CONCURRENT-SPEC.md)第 5 节：managed BlockingTaskPool 与执行登记的退出义务。
+- [异步 I/O 规范](../../../../docs/specs/SCOOP-ASYNCIO-SPEC.md)第 3 节：结果选择与原生请求结束分开协调，AsyncCloseable/useAsync。
+- [并发库规范](../../../../docs/specs/SCOOP-CONCURRENT-SPEC.md)第 5 节：managed BlockingTaskPool 与执行登记的退出义务。
 - [运行时规范](https://github.com/scoop-lang/scoop/blob/main/docs/specs/SCOOP-RUNTIME-SPEC.md) 3.4～3.8、4.5：原生借用、线程状态和 release hook 的限制。
 - [编译器与产物规范](https://github.com/scoop-lang/scoop/blob/main/docs/specs/SCOOP-IMPL-SPEC.md) 2.7～2.8：普通 Cone、native 输入和链接；数据库不形成新的 stage、实体角色或 ABI。
 - [公共 API 风格](https://github.com/scoop-lang/scoop/blob/main/docs/specs/SCOOP-API-STYLE.md)：Long 索引、Option、资源命名、快照和显式 codec。
@@ -265,7 +265,7 @@ val row = Rows.encodeToRow(User(7L, "Ada", None), User.Companion)
 val restored = Rows.decodeFromRow(row, User.Companion)
 ```
 
-`ResultStream<Row>.decodeRecords(reader, options)` 通过 `mapRecords` 每次转换一个 Row。wrapper 接管源流的消费和关闭，映射失败时关闭源，正文和清理双失败由 ResourceUseException 保留。读取使用此次 next 的时限，已交付 record 保持有效。完整事务与查询调用见[示例](../../examples/records/src/main.scoop)。
+`ResultStream<Row>.decodeRecords(reader, options)` 通过 `mapRecords` 每次转换一个 Row。wrapper 接管源流的消费和关闭，映射失败时关闭源，正文和清理双失败由 ResourceUseException 保留。读取使用此次 next 的时限，已交付 record 保持有效。完整事务与查询调用见[示例](../../../scoop.db.sqlite/examples/records/src/main.scoop)。
 
 ## 6. SQL 能力层
 

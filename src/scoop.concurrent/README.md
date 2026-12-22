@@ -69,6 +69,6 @@ fun main() {
 
 ## 示例与参考
 
-- [并发库规范](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/docs/specs/SCOOP-CONCURRENT-SPEC.md)
-- [channel 实现与声明](src/channel.scoop)
+- [并发库规范](../../docs/specs/SCOOP-CONCURRENT-SPEC.md)
+- [channel 实现与声明](shared/channel.scoop)
 - [异步 I/O](https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/README.md)
