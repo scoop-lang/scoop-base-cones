@@ -69,6 +69,15 @@ public interface EventLoop {
     /** Connects to a single IP endpoint and returns an independently owned stream. */
     public suspend fun connectTcp(address: SocketAddress): AsyncTcpStream
     /**
+     * Resolves both families and races addresses using this loop's resolve, connectTcp and sleep.
+     * The caller owns the winning stream.
+     */
+    public suspend fun connectTcp(
+        host: OsString,
+        port: Int,
+        options: TcpConnectOptions = tcpConnectOptions()
+    ): AsyncTcpStream = connectTcpHost(this, host, port, options)
+    /**
      * Binds and listens for TCP connections with the requested backlog and address-reuse setting.
      */
     public suspend fun listenTcp(
