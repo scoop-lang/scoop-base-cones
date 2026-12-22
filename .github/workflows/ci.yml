@@ -199,6 +199,9 @@ jobs:
       - uses: ./.github/actions/install-scoop
         with:
           version: ${{ needs.scoop.outputs.version }}
+      - name: Use the target triple for ARMv7 and WASI compression builds on Scoop 0.1.6
+        if: needs.scoop.outputs.version == '0.1.6'
+        run: git -C .compiler apply ../scripts/registry/scoop-0.1.6-cross-compression.patch
       - name: Cross-compile native dependencies and package the target archives
         run: |
           sudo apt-get update
