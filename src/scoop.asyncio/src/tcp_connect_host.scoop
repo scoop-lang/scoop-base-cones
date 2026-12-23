@@ -6,19 +6,16 @@ import scoop.platform.time.MonotonicTimeSource
 import scoop.time.Duration
 import scoop.time.TimeMark
 
-/**
- * Resolves both address families and races candidates with shared phase deadlines.
- * Uses this loop's resolve, single-address connectTcp and sleep. The caller owns the winner.
- */
-public suspend fun EventLoop.connectTcp(
+internal suspend fun connectTcpHost(
+    loop: EventLoop,
     host: OsString,
     port: Int,
-    options: TcpConnectOptions = tcpConnectOptions()
+    options: TcpConnectOptions
 ): AsyncTcpStream {
-    val activeExecutor = executor
-    requireLoopJob(this, true)
+    val activeExecutor = loop.executor
+    requireLoopJob(loop, true)
     if (port < 0 || port > 65535) throw IllegalArgumentException(Some("port is out of range"))
-    val race = TcpConnectionRace(this, host, port, options)
+    val race = TcpConnectionRace(loop, host, port, options)
     val failure: Throwable? = try {
         when (currentCoroutineExecutorOrNone()) {
             case Some(_) -> coroutineScope<Throwable?> { race.attempt(this) }
@@ -49,11 +46,10 @@ private class TcpConnectionRace(
     private var connectionDeadline: TcpConnectionDeadline? = None
     private var ipv4Resolver: Job? = None
     private var ipv6Resolver: Job? = None
-    private val trace: TcpConnectTrace? =
-        when (options.onEvent) {
-            case Some(val callback) -> Some(TcpConnectTrace(callback))
-            case None -> None
-        }
+    private val trace: TcpConnectTrace? = when (options.onEvent) {
+        case Some(val callback) -> Some(TcpConnectTrace(callback))
+        case None -> None
+    }
 
     // Keep a failed race catchable without cancelling the caller's job or its siblings.
     suspend fun attempt(scope: CoroutineScope): Throwable? = try {
@@ -65,9 +61,9 @@ private class TcpConnectionRace(
     }
 
     private suspend fun run(scope: CoroutineScope) {
-        val listener =
-            scope.job.invokeOnCancellation {
-                error ->
+        val listener = scope
+            .job
+            .invokeOnCancellation { error ->
                 mailbox.send(TcpRaceEvent.Aborted(error));
                 Unit
             }
@@ -81,12 +77,11 @@ private class TcpConnectionRace(
                     delay(scope, deadline.remaining(), TcpRaceEvent.CheckDeadlines)
                     checkDeadlines()
                 }
+
                 case None -> {}
             }
-            if (!plan.isResolved(AddressFamily.Ipv6))
-                resolve(scope, AddressFamily.Ipv6)
-            if (!plan.isResolved(AddressFamily.Ipv4))
-                resolve(scope, AddressFamily.Ipv4)
+            if (!plan.isResolved(AddressFamily.Ipv6)) resolve(scope, AddressFamily.Ipv6)
+            if (!plan.isResolved(AddressFamily.Ipv4)) resolve(scope, AddressFamily.Ipv4)
             drive(scope)
         } finally {
             listener.dispose()
@@ -113,16 +108,16 @@ private class TcpConnectionRace(
                         case Some(val timer) -> timer.cancel();
                         case None -> {}
                     }
-                    attemptTimer =
-                        Some(
-                            delay(
-                                scope,
-                                options.attemptDelay,
-                                TcpRaceEvent.AttemptDelay(plan.generation)
-                            )
+                    attemptTimer = Some(
+                        delay(
+                            scope,
+                            options.attemptDelay,
+                            TcpRaceEvent.AttemptDelay(plan.generation)
                         )
+                    )
                     continue
                 }
+
                 case None -> {}
             }
             if (plan.exhausted)
@@ -132,18 +127,23 @@ private class TcpConnectionRace(
                     checkDeadlines();
                     plan.resolved(AddressFamily.Ipv4, addresses)
                 }
+
                 case Resolved(AddressFamily.Ipv6, val addresses) -> {
                     checkDeadlines();
                     plan.resolved(AddressFamily.Ipv6, addresses)
                 }
-                case ResolutionFailed(AddressFamily.Ipv4, val error) -> resolutionFailed(
-                    AddressFamily.Ipv4,
-                    error
-                )
-                case ResolutionFailed(AddressFamily.Ipv6, val error) -> resolutionFailed(
-                    AddressFamily.Ipv6,
-                    error
-                )
+
+                case ResolutionFailed(AddressFamily.Ipv4, val error) ->
+                    resolutionFailed(
+                        AddressFamily.Ipv4,
+                        error
+                    )
+                case ResolutionFailed(AddressFamily.Ipv6, val error) ->
+                    resolutionFailed(
+                        AddressFamily.Ipv6,
+                        error
+                    )
+
                 case Connected(val stream) -> {
                     winner = Some(stream)
                     trace?.finish(TcpConnectPhase.Connect)
@@ -151,23 +151,23 @@ private class TcpConnectionRace(
                     checkDeadlines();
                     return
                 }
+
                 case ConnectionFailed(val address, val error) -> {
                     attempts.add(TcpConnectionFailure(address, error))
                     plan.attemptFailed()
                 }
+
                 case ResolutionDelay -> plan.resolutionDelayElapsed()
                 case AttemptDelay(val id) -> plan.attemptDelayElapsed(id)
                 case CheckDeadlines -> {}
                 case Aborted(val error) -> throw error
             }
-            if (plan.resolutionComplete)
-                trace?.finish(TcpConnectPhase.Resolve)
+            if (plan.resolutionComplete) trace?.finish(TcpConnectPhase.Resolve)
         }
     }
 
     private fun resolutionFailed(family: AddressFamily, error: Throwable) {
-        if (plan.isResolved(family))
-            return
+        if (plan.isResolved(family)) return
         resolutions.add(TcpResolutionFailure(family, error))
         plan.resolved(family, [])
     }
@@ -175,30 +175,27 @@ private class TcpConnectionRace(
     // Only cancellation of the child Job itself may silently retire a producer.
     private fun resolve(scope: CoroutineScope, family: AddressFamily) {
         val race = this
-        val task =
-            scope.launch {
+        val task = scope
+            .launch {
                 try {
-                    race.mailbox.send(
-                        TcpRaceEvent.Resolved(
-                            family,
-                            race.loop.resolve(race.host, race.port, Some(family))
+                    race
+                        .mailbox
+                        .send(
+                            TcpRaceEvent
+                                .Resolved(
+                                    family,
+                                    race.loop.resolve(race.host, race.port, Some(family))
+                                )
                         )
-                    )
-                }
-                catch (error: PlatformException) {
+                } catch (error: PlatformException) {
                     race.mailbox.send(TcpRaceEvent.ResolutionFailed(family, error))
-                }
-                catch (error: CancellationException) {
+                } catch (error: CancellationException) {
                     if (!job.isCancelled) race.mailbox.abort(error)
-                }
-                catch (error: Throwable) {
+                } catch (error: Throwable) {
                     race.mailbox.abort(error)
                 }
             }
-        if (family == AddressFamily.Ipv4)
-            ipv4Resolver = Some(task)
-        else
-            ipv6Resolver = Some(task)
+        if (family == AddressFamily.Ipv4) ipv4Resolver = Some(task) else ipv6Resolver = Some(task)
         tasks.add(task)
     }
 
@@ -214,39 +211,38 @@ private class TcpConnectionRace(
                 connectionDeadline = Some(deadline)
                 delay(scope, deadline.remaining(), TcpRaceEvent.CheckDeadlines)
             }
+
             case None -> {}
         }
     }
 
     private fun checkDeadlines() {
-        if (options.resolveTimeout == None && options.connectTimeout == None)
-            return
+        if (options.resolveTimeout == None && options.connectTimeout == None) return
         val now = MonotonicTimeSource.markNow()
         when (resolutionDeadline) {
-            case Some(val deadline) -> if (
-                !plan.resolutionComplete && deadline.elapsed(now) >= deadline.limit
-            )
-                expireResolution(deadline, now)
+            case Some(val deadline) ->
+                if (!plan.resolutionComplete && deadline.elapsed(now) >= deadline.limit)
+                    expireResolution(deadline, now)
             case None -> {}
         }
         when (connectionDeadline) {
-            case Some(val deadline) -> if (deadline.elapsed(now) >= deadline.limit)
-                throw TcpConnectTimeoutException(
-                    host,
-                    port,
-                    deadline.limit,
-                    deadline.elapsed(now),
-                    attempts.toArray(),
-                    resolutions.toArray()
-                )
+            case Some(val deadline) ->
+                if (deadline.elapsed(now) >= deadline.limit)
+                    throw TcpConnectTimeoutException(
+                        host,
+                        port,
+                        deadline.limit,
+                        deadline.elapsed(now),
+                        attempts.toArray(),
+                        resolutions.toArray()
+                    )
             case None -> {}
         }
     }
 
     private fun expireResolution(deadline: TcpConnectionDeadline, now: TimeMark) {
         for (family in [AddressFamily.Ipv6, AddressFamily.Ipv4]) {
-            if (plan.isResolved(family))
-                continue
+            if (plan.isResolved(family)) continue
             resolutionFailed(
                 family,
                 TcpResolutionTimeoutException(
@@ -257,11 +253,7 @@ private class TcpConnectionRace(
                     deadline.elapsed(now)
                 )
             )
-            val task =
-                if (family == AddressFamily.Ipv4)
-                    ipv4Resolver
-                else
-                    ipv6Resolver
+            val task = if (family == AddressFamily.Ipv4) ipv4Resolver else ipv6Resolver
             when (task) {
                 case Some(val value) -> value.cancel();
                 case None -> {}
@@ -271,42 +263,38 @@ private class TcpConnectionRace(
 
     private fun connect(scope: CoroutineScope, address: SocketAddress) {
         val race = this
-        tasks.add(
-            scope.launch {
-                val stream =
-                    try {
-                        race.loop.connectTcp(address)
+        tasks
+            .add(
+                scope
+                    .launch {
+                        val stream = try {
+                            race.loop.connectTcp(address)
+                        } catch (error: CancellationException) {
+                            if (!job.isCancelled) race.mailbox.abort(error)
+                            return@launch
+                        } catch (error: ResourceUseException) {
+                            race.mailbox.abort(error);
+                            return@launch
+                        } catch (error: Throwable) {
+                            race.mailbox.send(TcpRaceEvent.ConnectionFailed(address, error));
+                            return@launch
+                        }
+                        if (!race.mailbox.send(TcpRaceEvent.Connected(stream)))
+                            race.mailbox.closeUnselected(stream)
                     }
-                    catch (error: CancellationException) {
-                        if (!job.isCancelled) race.mailbox.abort(error)
-                        return@launch
-                    }
-                    catch (error: ResourceUseException) {
-                        race.mailbox.abort(error);
-                        return@launch
-                    }
-                    catch (error: Throwable) {
-                        race.mailbox.send(TcpRaceEvent.ConnectionFailed(address, error));
-                        return@launch
-                    }
-                if (!race.mailbox.send(TcpRaceEvent.Connected(stream)))
-                    race.mailbox.closeUnselected(stream)
-            }
-        )
+            )
     }
 
     private fun delay(scope: CoroutineScope, duration: Duration, event: TcpRaceEvent): Job {
         val race = this
-        val task =
-            scope.launch {
+        val task = scope
+            .launch {
                 try {
                     race.loop.sleep(duration);
                     race.mailbox.send(event)
-                }
-                catch (error: CancellationException) {
+                } catch (error: CancellationException) {
                     if (!job.isCancelled) race.mailbox.abort(error)
-                }
-                catch (error: Throwable) {
+                } catch (error: Throwable) {
                     race.mailbox.abort(error)
                 }
             }
@@ -320,17 +308,16 @@ private class TcpConnectionRace(
             trace?.finish(TcpConnectPhase.Resolve)
             trace?.finish(TcpConnectPhase.Connect)
         } catch (error: Throwable) {
-            failure =
-                Some(
-                    when (failure) {
-                        case Some(val first) -> ResourceUseException(first, error)
-                        case None -> error
-                    }
-                )
+            failure = Some(
+                when (failure) {
+                    case Some(val first) -> ResourceUseException(first, error)
+                    case None -> error
+                }
+            )
         }
         when (mailbox.cleanupFailure) {
-            case Some(val error) -> failure =
-                Some(
+            case Some(val error) ->
+                failure = Some(
                     when (failure) {
                         case Some(val first) -> ResourceUseException(first, error)
                         case None -> error
@@ -340,22 +327,23 @@ private class TcpConnectionRace(
         }
         when (failure) {
             case None -> {
-                val result =
-                    winner ?: throw IllegalStateException(Some("TCP race returned no connection"))
+                val result = winner ?:
+                    throw IllegalStateException(Some("TCP race returned no connection"))
                 winner = None
                 return result
             }
+
             case Some(val error) -> {
                 when (winner) {
                     case Some(val stream) -> {
                         winner = None
                         try {
                             nonCancellableScope { stream.close() }
-                        }
-                        catch (cleanup: Throwable) {
+                        } catch (cleanup: Throwable) {
                             throw ResourceUseException(error, cleanup)
                         }
                     }
+
                     case None -> {}
                 }
                 throw error

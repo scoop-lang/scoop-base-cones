@@ -1,6 +1,6 @@
 # Scoop 异步 I/O 库规范
 
-本文规定普通 Cone `scoop:scoop.asyncio:0.1.6` 的异步 I/O、事件循环、缓冲区及终端流合同。
+本文规定普通 Cone `scoop:scoop.asyncio:0.1.7` 的异步 I/O、事件循环、缓冲区及终端流合同。
 
 第 1～10 节规定公共 I/O 语义，第 11 节规定平台后端与宿主接入合同。实施状态与验证范围见 [实施记录](../asyncio-backends/PROGRESS.md)。详细拆分、平台映射与验收见 [EventLoop 后端设计](../asyncio-backends/DESIGN.md)。
 
@@ -25,6 +25,11 @@ public interface EventLoop {
     public fun schedule(duration: Duration, completion: (Throwable?) -> Unit): Disposable
     public suspend fun resolve(host: OsString, port: Int, family: AddressFamily? = None): Array<SocketAddress>
     public suspend fun connectTcp(address: SocketAddress): AsyncTcpStream
+    public suspend fun connectTcp(
+        host: OsString,
+        port: Int,
+        options: TcpConnectOptions = tcpConnectOptions()
+    ): AsyncTcpStream
     public suspend fun listenTcp(address: SocketAddress, backlog: Int = 128, reuseAddress: Boolean = false): AsyncTcpListener
     public suspend fun bindUdp(address: SocketAddress, reuseAddress: Boolean = false): AsyncUdpSocket
     public suspend fun openFile(path: Path, options: OpenOptions = OpenOptions()): AsyncFile
@@ -263,7 +268,7 @@ open／next／close 均由 worker 调用 platform 的目录 helper。next 在本
 
 增加 `EventLoop.connectTcp(host: OsString, port, options)` 的域名重载，提供 RFC 8305 所需的双族解析、候选交错和延迟启动。默认 resolution delay 50 ms、connection attempt delay 250 ms，可配置；默认同时在途的 TCP 候选不超过 2 个。先获得的可用地址不必等待另一族全部解析完成，全部失败保存实际尝试错误。
 
-主机名重载是 `scoop.asyncio` 包的 `EventLoop` 扩展，按地址重载仍是接口成员。调用方须导入 `scoop.asyncio.connectTcp` 或 `scoop.asyncio.*`。它检查循环的活动 executor、当前 EventLoop 绑定及 Job，复用同一实例的按族 resolve、按地址 connectTcp 和相对时长 sleep。控制协程沿用调用方的 executor，缺省时使用 loop.executor。子操作在自己的 Job 未被取消时返回 CancellationException 也应结束竞速并交付该异常。内部取消已结束阶段的子任务不改变所选结果。成功流始终归创建它的物理 owner 管理。
+两个重载都是 `EventLoop` 接口成员。主机名重载有默认实现，外部 Cone 的实现类可以直接继承它，调用方无需导入扩展函数。默认实现检查循环的活动 executor、当前 EventLoop 绑定及 Job，复用同一实例的按族 resolve、按地址 connectTcp 和相对时长 sleep。控制协程沿用调用方的 executor，缺省时使用 loop.executor。子操作在自己的 Job 未被取消时返回 CancellationException 也应结束竞速并交付该异常。内部取消已结束阶段的子任务不改变所选结果。成功流始终归创建它的物理 owner 管理。
 
 选择一个成功连接后关闭其他未交付连接，等待竞速子任务和 native 结果收尾。候选普通失败在该任务内转成结果，不能传播并取消本来可能成功的候选。参数仍为 OsString，不隐式 IDNA；传入 SocketAddress 的既有接口保持不变。配置变化只影响本次连接，不建立全局 DNS 缓存、TTL 推测或 HTTPS records 实现。
 

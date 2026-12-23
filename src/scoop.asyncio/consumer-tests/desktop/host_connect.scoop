@@ -1,6 +1,19 @@
 package scoop.tests.asyncio.consumer
 
-import scoop.asyncio.*
+import scoop.asyncio.AsyncDirectoryEntries
+import scoop.asyncio.AsyncFile
+import scoop.asyncio.AsyncPty
+import scoop.asyncio.AsyncTcpListener
+import scoop.asyncio.AsyncTcpStream
+import scoop.asyncio.AsyncTty
+import scoop.asyncio.AsyncUdpSocket
+import scoop.asyncio.EventLoop
+import scoop.asyncio.TcpConnectTimeoutException
+import scoop.asyncio.TemporaryFile
+import scoop.asyncio.asyncRuntime
+import scoop.asyncio.currentEventLoop
+import scoop.asyncio.eventLoop
+import scoop.asyncio.tcpConnectOptions
 import scoop.platform.fs.*
 import scoop.platform.net.*
 import scoop.platform.process.Command
@@ -102,7 +115,7 @@ private class HostConnectTest {
                                         }
                                     )
                             } else {
-                                loop.connectTcp(host, 1234)
+                                guest.connectTcp(host, 1234)
                             }
                             fail()
                         } catch (error: CancellationException) {

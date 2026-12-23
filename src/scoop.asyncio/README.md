@@ -19,7 +19,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.asyncio" = "0.1.6"
+"scoop:scoop.asyncio" = "0.1.7"
 ```
 
 以下片段使用公开 API：
@@ -71,7 +71,7 @@ fun main() {
 
 ## 接入外部事件循环
 
-从 0.1.6 起，按主机名连接的重载是扩展函数。已经使用 `import scoop.asyncio.*` 的调用方保持原写法。使用逐项导入时，增加 `import scoop.asyncio.connectTcp`。自定义循环只需实现按地址连接，移除原来的主机名重载。
+0.1.7 将主机名重载放回 `EventLoop` 接口并提供默认实现。自定义循环可直接继承它。请使用 Scoop 0.1.8 或更新版本编译跨 Cone 实现类。升级时删掉单独的 `import scoop.asyncio.connectTcp`，通配导入和调用写法不变。
 
 `EventLoop.connectTcp(host, port, options)` 使用当前循环的 `resolve`、`connectTcp(address)` 和 `sleep`。原生循环和自定义循环共用双栈地址竞速、阶段超时和未交付连接清理。IPv4 地址先到时最多等 `resolutionDelay` 让 IPv6 赶上。所有连接尝试从首个候选即将启动时起共用 `connectTimeout`。
 
