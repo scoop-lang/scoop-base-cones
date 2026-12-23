@@ -1,0 +1,258 @@
+package scoop.cli.tests.cli.completion
+
+import scoop.cli.*
+import scoop.test.*
+import scoop.text.indexOf
+
+private enum Mode {
+    Fast, Thorough
+}
+
+private struct Project(val name: String) {
+    public companion object : CliValueParser<Project> {
+        public override fun shape(): CliValueShape = CliValueShape.Text
+        public override fun parseValue(values: CliFieldValues): Project =
+            throw IllegalStateException()
+    }
+}
+
+private fun forbiddenDefault(): Int = throw IllegalStateException()
+
+private class Options(
+    @CliOption(names = ["--mode", "-m"], help = "Processing mode") val mode: Mode,
+    @CliFlag(names = ["-v", "--verbose"], negativeNames = ["--quiet"]) val verbose: Boolean = false,
+    @CliFlag(names = ["-q"]) val quick: Boolean = false,
+    @CliOption(names = ["-I", "--include"]) val include: Array<String> = [],
+    @CliOption(names = ["--output", "-o"]) val output: String?,
+    val project: Project?,
+    val tags: Array<Mode> = [],
+    val port: Int = forbiddenDefault(),
+    @CliArgument(position = 1L) val rest: Array<String> = [],
+    @CliArgument(position = 0L) val first: Mode?
+) {
+    init {
+        throw IllegalStateException()
+    }
+    @GenerateWith("scoop.cli", ["CliArguments<Options>"])
+    companion object : CliArguments<Options>
+}
+
+private fun provider(): CliCompleter = CliParser(CliConfig("tool"), Options.Companion).completions()
+
+private fun CliCompleter.query(
+    prefix: String,
+    before: Array<String> = [],
+    suffix: String = ""
+): CliCompletionResult = complete(CliCompletionRequest(before, prefix, suffix))
+
+private fun expect(result: CliCompletionResult, expected: Array<String>, keep: String = "") {
+    assertEquals(keep, result.keep)
+    assertEquals(expected.size, result.items.size)
+    for (index in 0L until expected.size)
+        assertEquals(expected[index], result.items[index].text)
+}
+
+@Test
+private class CompletionTests {
+    @Test
+    fun namesAndAliasesRespectOccurrences() {
+        val engine = provider()
+        val names = engine.query("--mo")
+        expect(names, ["--mode"])
+        assertEquals("Processing mode", names.items[0L].description)
+        expect(engine.query("--h"), ["--help"])
+        expect(engine.query("-h"), ["-h"])
+        expect(
+            engine.query("--", ["-vq", "-Ione", "--mode=Fast"]),
+            ["--include", "--output", "--project", "--tags", "--port", "--help"]
+        )
+        expect(engine.query("-v", ["--quiet"]), [])
+        expect(engine.query("--quiet", ["-v"]), [])
+        expect(engine.query("-m", ["--mode", "Fast"]), [])
+        expect(engine.query("--mo", ["--output=", "--port", "-3", "--project", "demo"]), ["--mode"])
+        expect(engine.query("--mo", ["--output", "-"]), ["--mode"])
+        expect(engine.query("--mo"), ["--mode"])
+    }
+
+    @Test
+    fun shortGroupsAttachedValuesAndSuffix() {
+        val engine = provider()
+        expect(engine.query("", ["--mode"]), ["Fast", "Thorough"])
+        expect(engine.query("T", ["-m"]), ["Thorough"])
+        expect(engine.query("--mode="), ["Fast", "Thorough"], "--mode=")
+        expect(engine.query("--mode=Th", suffix = "ough"), ["Thorough"], "--mode=")
+        expect(engine.query("--mode=Th", suffix = "xyz"), [], "--mode=")
+        expect(engine.query("-mT"), ["Thorough"], "-m")
+        expect(engine.query("-m=F"), ["Fast"], "-m=")
+        expect(engine.query("-vq"), ["m", "I", "o", "h"], "-vq")
+        expect(engine.query("-vqm=Th"), ["Thorough"], "-vqm=")
+        expect(engine.query("-vqm"), ["Fast", "Thorough"], "-vqm")
+        expect(engine.query("--tags=T", ["--tags=Fast"]), ["Thorough"], "--tags=")
+        expect(engine.query("--mode=T", ["-mFast"]), [])
+        expect(engine.query("T", ["-mFast", "--mode"]), [])
+    }
+
+    @Test
+    fun positionalsAndEndOfOptions() {
+        val engine = provider()
+            .onValue("rest") { ctx ->
+                val size = ctx.values.optional("rest")?.items?.size ?: 0L
+                Some(
+                    CliCompletionResult(
+                        [CliCompletionItem(size.toString()), CliCompletionItem("--literal")]
+                    )
+                )
+            }
+        expect(engine.query("F", ["-v"]), ["Fast"])
+        expect(engine.query("", ["--"]), ["Fast", "Thorough"])
+        expect(engine.query("0", ["Fast"]), ["0"])
+        expect(engine.query("2", ["Fast", "one", "--mode=Fast", "two"]), ["2"])
+        expect(engine.query("--", ["Fast", "--"]), ["--literal"])
+        expect(engine.query("", ["--", "Fast", "--help"]), ["1", "--literal"])
+        expect(engine.query("--he", ["--"]), [])
+    }
+
+    @Test
+    fun stopOnHelpAndMalformedTokens() {
+        val engine = provider()
+        for (
+            token in [
+                "--bad",
+                "-vh",
+                "--help",
+                "--mode=Unknown",
+                "-vv",
+                "-v=",
+                "--help=",
+                "invalid"
+            ]
+        ) {
+            expect(engine.query("--mo", [token]), [])
+        }
+        expect(engine.query("--h", ["--port"]), [])
+        expect(engine.query("-v", ["--port", "--"]), [])
+        expect(engine.query("--verbose="), [])
+        expect(engine.query("--help="), [])
+        expect(engine.query("-vvmo"), [])
+    }
+
+    @Test
+    fun strictParsingPreservesOptionAndValueSources() {
+        val parser = CliParser(CliConfig("tool"), Options.Companion)
+        val missing = assertFailsWith<CliParseException> {
+            parser.parseCommandLine(["tool", "-vm", "--help"])
+        }
+        assertEquals("/mode", missing.path)
+        assertEquals("missing option value", missing.reason)
+        assertEquals(1L, missing.source!!.index)
+        assertEquals("-vm", missing.source!!.spelling)
+        val invalid = assertFailsWith<CliParseException> { parser.parse(["--mode", "bad"]) }
+        assertEquals(1L, invalid.source!!.index)
+        assertEquals("bad", invalid.source!!.spelling)
+        val duplicate = assertFailsWith<CliParseException> {
+            parser.parse(["--mode=Fast", "-m", "Thorough"])
+        }
+        assertEquals(1L, duplicate.source!!.index)
+        assertEquals("-m", duplicate.source!!.spelling)
+    }
+
+    @Test
+    fun customValuesAreLazyAndRespectTheDeclaredShape() {
+        val calls = ArrayList<String>()
+        val engine = provider()
+            .onValue("mode") { ctx ->
+                calls.add(ctx.prefix)
+                if (ctx.prefix == "F")
+                    None
+                else if (ctx.prefix == "T")
+                    Some(CliCompletionResult())
+                else
+                    Some(
+                        CliCompletionResult(
+                            [
+                                CliCompletionItem("Invalid"),
+                                CliCompletionItem("Fast", "first"),
+                                CliCompletionItem("Fast")
+                            ]
+                        )
+                    )
+            }
+            .onValue("output") { ctx ->
+                assertEquals("output", ctx.entry.sourceName)
+                assertEquals("a", ctx.prefix)
+                assertEquals("c", ctx.suffix)
+                assertTrue(ctx.values.required("verbose").readBoolean())
+                val field = ctx.values.required("project")
+                assertEquals("x", field.readString())
+                assertEquals(1L, field.items[0L].source.index)
+                Some(
+                    CliCompletionResult(
+                        [
+                            CliCompletionItem("abc"),
+                            CliCompletionItem("abz"),
+                            CliCompletionItem("abc")
+                        ],
+                        appendSpace = false
+                    )
+                )
+            }
+        expect(engine.query("--mo"), ["--mode"])
+        assertEquals(0L, calls.size)
+        val filtered = engine.query("", ["-m"])
+        expect(filtered, ["Fast"])
+        assertEquals("first", filtered.items[0L].description)
+        expect(engine.query("F", ["-m"]), ["Fast"])
+        expect(engine.query("T", ["-m"]), [])
+        assertEquals(3L, calls.size)
+        val result = engine.query("-voa", ["--project", "x"], "c")
+        expect(result, ["abc"], "-vo")
+        assertTrue(!result.appendSpace)
+    }
+
+    @Test
+    fun pathPoliciesAndCompoundValues() {
+        val engine = provider()
+            .directories("include")
+            .files("output")
+            .onValue("rest") { ctx ->
+                val at = ctx.prefix.indexOf('=')
+                if (at < 0L)
+                    None
+                else
+                    Some(
+                        CliCompletionResult(
+                            keep = ctx.prefix.slice(0L, at + 1L),
+                            files = CliCompletionFiles.Files
+                        )
+                    )
+            }
+        val include = engine.query("-vqI=src", ["-Ione"])
+        expect(include, [], "-vqI=")
+        assertEquals(CliCompletionFiles.Directories, include.files)
+        assertEquals(CliCompletionFiles.Files, engine.query("--output=--help").files)
+        assertEquals(CliCompletionFiles.Files, engine.query("", ["-o"]).files)
+        assertEquals(CliCompletionFiles.Disabled, engine.query("", ["--project"]).files)
+        expect(engine.query("卡片=t", ["Fast"]), [], "卡片=")
+        val attached = provider()
+            .onValue("output") { _ ->
+                Some(CliCompletionResult(keep = "card=", files = CliCompletionFiles.Files))
+            }
+            .query("--output=card=tem")
+        expect(attached, [], "--output=card=")
+    }
+
+    @Test
+    fun configurationAndCallbackFailuresRemainVisible() {
+        assertFailsWith<IllegalArgumentException> { provider().files("missing") }
+        assertFailsWith<IllegalArgumentException> { provider().files("mode") }
+        assertFailsWith<IllegalArgumentException> { provider().onValue("verbose") { _ -> None } }
+        assertFailsWith<IllegalArgumentException> {
+            provider().files("output").directories("output")
+        }
+        val invalid = provider().onValue("output") { _ -> Some(CliCompletionResult(keep = "bad")) }
+        assertFailsWith<IllegalArgumentException> { invalid.query("-o=abc") }
+        val throwing = provider()
+            .onValue("output") { _ -> throw CliParseException("/output", "callback") }
+        assertFailsWith<CliParseException> { throwing.query("", ["-o"]) }
+    }
+}
