@@ -134,17 +134,15 @@ public class CliParser<T> public constructor(
         return parseFrom(argv, 1L)
     }
 
-    private fun parseFrom(argv: Array<String>, start: Long): CliResult<T> = when (CliTokens(
-        entries,
-        layout.positions,
-        argv,
-        start
-    )
-        .parse()
-    ) {
-        case CliInputResult.Help -> CliResult.HelpRequested
-        case CliInputResult.Value(val values) -> CliResult.Parsed(arguments.bind(values))
+    private fun parseFrom(argv: Array<String>, start: Long): CliResult<T> {
+        val tokens = CliTokens(layout)
+        if (tokens.scan(argv, start)) return CliResult.HelpRequested
+        tokens.requireComplete()
+        return CliResult.Parsed(arguments.bind(tokens.collected()))
     }
+
+    /** Creates an independent completion provider using this parser's checked layout. */
+    public fun completions(): CliCompleter = CliCompleter(layout)
 
     /**
      * Writes usage and field descriptions to the supplied text writer.

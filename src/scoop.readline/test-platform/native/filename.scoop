@@ -19,6 +19,15 @@ private class FilenameTests {
             val separator = if (windows) "\\" else "/"
             val prefix = directory.toOsString().decodeUtf8() + separator + "a"
             val completer = FilenameCompleter()
+            val raw = completer.matchPaths(prefix)
+            assertEquals(2L, raw.size)
+            assertEquals(prefix + " b", raw[0L].path)
+            assertTrue(!raw[0L].isDirectory)
+            val dirs = completer.matchPaths(prefix, directoriesOnly = true)
+            assertEquals(1L, dirs.size)
+            assertTrue(dirs[0L].isDirectory)
+            assertEquals("a-dir" + separator, dirs[0L].display)
+            assertEquals(prefix + "-dir" + separator, dirs[0L].path)
             val result = completer.completePath(prefix, prefix.charLength)
             assertEquals(2L, result.candidates.size)
             val expected = if (windows)

@@ -1,6 +1,6 @@
 # scoop-base-cones
 
-本仓库维护 40 个 Scoop Cone。每个库的源码、原生胶水、测试和示例位于同一 `src/scoop.*` 目录。根 `Cone.toml` 列出工作区成员。
+本仓库维护 41 个 Scoop Cone。每个库的源码、原生胶水、测试和示例位于同一 `src/scoop.*` 目录。根 `Cone.toml` 列出工作区成员。
 
 [基础库文档索引](docs/README.md)按主题列出各库规范、设计、平台移植记录和性能报告。
 
@@ -23,6 +23,7 @@ scoop install scoop:scoop-db-generator:0.1.0
 scoop pm members
 scoop test src/scoop.json --release
 scoop test --release -p scoop:scoop.cbor -p scoop:scoop.semver
+scoop test --release -p scoop:scoop.cli -p scoop:scoop.cli.readline
 scoop pm package -p scoop:scoop.json --list
 ```
 
@@ -58,8 +59,8 @@ python3 scripts/registry/test_target.py "$target" "$work" "$work/test-base"
 
 | 目标 | 库与使用范围 | 验证 |
 | --- | --- | --- |
-| `armv7-unknown-linux-gnueabihf` | 37 个适用于 Linux 的库，含平台接口、异步 I/O、SQLite、OpenSSL、HTTP 和音频 | 交叉编译并链接测试程序，在 ARMv7 Linux 上运行。异步 I/O 需要可用的 io_uring |
-| `wasm32-wasip1` | [24 个库](scripts/registry/test_target.py)，含同步字节流、时钟、内存缓冲、压缩、正则、SQL 参数和终端协议 | 在 PATH 中提供 Wasmtime，直接执行测试 |
+| `armv7-unknown-linux-gnueabihf` | 38 个适用于 Linux 的库，含平台接口、异步 I/O、SQLite、OpenSSL、HTTP 和音频 | 交叉编译并链接测试程序，在 ARMv7 Linux 上运行。异步 I/O 需要可用的 io_uring |
+| `wasm32-wasip1` | [25 个库](scripts/registry/test_target.py)，含同步字节流、时钟、内存缓冲、压缩、正则、SQL 参数和终端协议 | 在 PATH 中提供 Wasmtime，直接执行测试 |
 
 WASI 使用单线程命令模块。文件系统操作、套接字、子进程、系统线程、异步 I/O 和浏览器 Web Audio 不在这组接口中。`--web-resource` 属于浏览器目标。两种 WebAssembly 目标使用各自的 C ABI 和归档。
 
@@ -84,7 +85,7 @@ CI 使用 Ubuntu 26.04 的 `libc6-dev-armhf-cross` 和 `wasi-libc` 交叉编译�
 
 ## Wasm GC 验证
 
-CI 在 `wasm32-unknown-wasmgc` 上测试 [25 个 Cone](scripts/registry/test_target.py)。复现时准备与上节相同的编译器源码目录，安装对应目标 SDK、Node.js 26、Emscripten 7.0.5、Python 3.13、tomli-w、CMake 和 Ninja。
+CI 在 `wasm32-unknown-wasmgc` 上测试 [26 个 Cone](scripts/registry/test_target.py)。复现时准备与上节相同的编译器源码目录，安装对应目标 SDK、Node.js 26、Emscripten 7.0.5、Python 3.13、tomli-w、CMake 和 Ninja。
 
 ```sh
 compiler=../scoop

@@ -1,0 +1,39 @@
+package scoop.examples.completion
+
+import scoop.cli.*
+
+private enum Mode {
+    Fast, Thorough
+}
+
+private struct Options(
+    val mode: Mode = Mode.Fast,
+    val profile: String?,
+    @CliOption(names = ["--include", "-I"]) val include: Array<String> = [],
+    val output: String?
+) {
+    @GenerateWith("scoop.cli", ["CliArguments<Options>"])
+    companion object : CliArguments<Options>
+}
+
+// The last argument is the word at the cursor. Pass "" after a completed word.
+fun main(args: Array<String>) {
+    val parser = CliParser(CliConfig("options"), Options.Companion)
+    val engine = parser.completions().directories("include").files("output")
+    engine
+        .onValue("profile") { ctx ->
+            val mode = ctx.values.optional("mode")?.readString()
+            val name = if (mode == Some("Thorough")) "full" else "quick"
+            Some(CliCompletionResult([CliCompletionItem(name), CliCompletionItem("custom")]))
+        }
+    val before = Array<String>(if (args.size > 1L) args.size - 2L else 0L) { i -> args[i + 1L] }
+    val prefix = if (args.size > 1L) args[args.size - 1L] else ""
+    val result = engine.complete(CliCompletionRequest(before, prefix))
+    for (item in result.items)
+        println(result.keep + item.text)
+    when (result.files) {
+        case CliCompletionFiles.Files -> println("Complete files and directories")
+        case CliCompletionFiles.Directories -> println("Complete directories")
+        case CliCompletionFiles.Disabled -> {}
+    }
+}

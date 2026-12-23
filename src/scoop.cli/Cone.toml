@@ -3,11 +3,11 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.cli"
-version = "0.1.3"
+version = "0.1.4"
 kind = "library"
-description = "解析命令行参数并生成帮助文本"
+description = "解析命令行参数、生成帮助文本和补全候选"
 categories = ["base", "command-line"]
-keywords = ["命令行", "参数", "选项", "argparse", "CLI"]
+keywords = ["命令行", "参数", "选项", "补全", "argparse", "CLI"]
 authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/scoop-lang/scoop-base-cones"
@@ -23,3 +23,6 @@ readme = "README.md"
 "scoop.tests:runtime" = { path = "../test-runtime", version = "0.1.0" }
 "scoop:scoop.json" = "0.1.0"
 "scoop:scoop.test" = "0.1.0"
+
+[[examples]]
+path = "examples/completion"

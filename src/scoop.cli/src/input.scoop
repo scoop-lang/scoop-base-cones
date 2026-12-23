@@ -43,9 +43,9 @@ public class CliParseException public constructor(
 
 internal struct CliNamedField(val name: String, val values: CliFieldValues)
 
-internal enum CliInputResult {
-    Help, Value(CliValues)
-}
+internal val helpNames: Array<String> = ["-h", "--help"]
+
+internal val helpDescription: String = "Show help"
 
 /** Immutable collected fields, looked up by their source names. */
 public class CliValues internal constructor(private val fields: Array<CliNamedField>) {
@@ -117,18 +117,14 @@ internal fun findAlias(entries: Array<CliEntry>, name: String): Option<CliAlias>
     return None
 }
 
+internal fun choiceNames(shape: CliValueShape): Array<String>? = when (shape) {
+    case CliValueShape.Choice(val names) -> Some(names)
+    case CliValueShape.Repeated(CliElementShape.Choice(val names)) -> Some(names)
+    else -> None
+}
+
 internal fun textInput(entry: CliEntry, text: String, source: CliSource): CliOccurrence {
-    val choices = when (entry.valueShape) {
-        case CliValueShape.Choice(val names) -> Some(names)
-        case CliValueShape.Repeated(CliElementShape.Choice(val names)) -> Some(names)
-        case CliValueShape.Flag ->
-            inputError(
-                childPath("", entry.sourceName),
-                Some(source),
-                "flag does not accept a value"
-            )
-        else -> None
-    }
+    val choices = choiceNames(entry.valueShape)
     when (choices) {
         case Some(val names) -> {
             for (name in names) {

@@ -5,6 +5,7 @@
 | 文件 | 内容 |
 | --- | --- |
 | [greet.scoop](greet.scoop) | 位置参数、短选项、Boolean flag、默认值和自动帮助 |
+| [completion](completion/src/main.scoop) | 查询选项、枚举、动态候选和目录提示 |
 | [repeated_options.scoop](repeated_options.scoop) | 重复选项、枚举选择和可选输出路径 |
 
 ```sh
@@ -19,3 +20,15 @@ scoop run --release repeated_options.scoop
 问候程序的参数、帮助和错误退出见 `scoop example cli/options`（[正文](https://github.com/scoop-lang/scoop/blob/73f3aa0515727c6631b0771d4870764ffb766f1b/sysroot/share/scoop/examples/topics/cli/options.md)）。
 
 重复选项示例只打印解析结果，不访问指定目录或写文件；不传参时输出 `mode=Fast` 和 `output=stdout`。
+
+### 查询补全候选
+
+安装 `scoop:scoop-cli-generator:0.1.0` 后，从仓库根运行已登记的示例。最后一个参数代表光标所在的词，空串代表正在输入下一个参数。
+
+```sh
+scoop run src/scoop.cli --example completion --release -- --mode=T
+scoop run src/scoop.cli --example completion --release -- --mode Thorough --profile ""
+scoop run src/scoop.cli --example completion --release -- -Isrc
+```
+
+三次查询分别输出 `--mode=Thorough`、两行 `full` 和 `custom`、目录提示 `Complete directories`。示例只打印结果，不访问文件系统。

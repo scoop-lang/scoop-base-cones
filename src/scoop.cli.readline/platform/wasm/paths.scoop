@@ -1,0 +1,8 @@
+package scoop.cli.readline
+
+// WebAssembly hosts have no native filename provider. Keep explicit candidates.
+internal fun visitPaths(
+    prefix: String,
+    directoriesOnly: Boolean,
+    add: (String, String, Boolean) -> Unit
+) {}

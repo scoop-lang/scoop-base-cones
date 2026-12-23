@@ -1,0 +1,244 @@
+package scoop.cli
+
+import scoop.collections.HashSet
+import scoop.collections.contains
+import scoop.text.endsWith
+import scoop.text.startsWith
+
+/** Already decoded argv words and the two halves of the word at the cursor. */
+public struct CliCompletionRequest(
+    /** Complete words before the current word, excluding the program name. */
+    val before: Array<String> = [],
+    /** Text of the current word to the left of the cursor, possibly empty. */
+    val prefix: String = "",
+    /** Text of the same word to the right of the cursor. */
+    val suffix: String = ""
+)
+
+/** A candidate in application text, before any quoting by the host. */
+public struct CliCompletionItem(
+    /** Complete replacement after the preserved prefix, including any matching suffix. */
+    val text: String,
+    /** Optional explanation for display only. */
+    val description: String = ""
+)
+
+/** Which paths the host may suggest alongside the explicit candidates. */
+public enum CliCompletionFiles {
+    /** Do not request filesystem access. */
+    Disabled,
+    /** Include files and directories. */
+    Files,
+    /** Include only directories. */
+    Directories
+}
+
+/** Suggestions for one word. The host handles escaping, filesystem access and editing. */
+public struct CliCompletionResult(
+    /** Alternatives in display order, without the preserved prefix. */
+    val items: Array<CliCompletionItem> = [],
+    /** Leading text to leave untouched, relative to the value in callbacks or the word in results. */
+    val keep: String = "",
+    /** Path lookup requested from the host. */
+    val files: CliCompletionFiles = CliCompletionFiles.Disabled,
+    /** Whether the host may add a space when accepting a complete word at its end. */
+    val appendSpace: Boolean = true
+)
+
+/** The field being completed, without binding or evaluating application defaults. */
+public struct CliCompletionContext(
+    /** Checked field definition shared by every alias. */
+    val entry: CliEntry,
+    /** Collected occurrences, including flags preceding a value in the current short group. */
+    val values: CliValues,
+    /** Current value before the cursor, excluding any attached option name and separator. */
+    val prefix: String,
+    /** Remaining text of the value after the cursor. */
+    val suffix: String
+)
+
+/** Return None to use the declared choices, or an explicit result to override the suggestions. */
+public typealias CliValueCompleter = (CliCompletionContext) -> CliCompletionResult?
+
+/** Field completion rules for one checked layout. Configure before sharing across callers. */
+public class CliCompleter internal constructor(private val layout: CliLayout) {
+    private val rules: MutableArray<CliValueCompleter?> = MutableArray<CliValueCompleter?>(
+        layout.entries.size
+    ) { _ -> None }
+
+    /**
+     * Registers one value callback by source name and returns this completer.
+     *
+     * @throws IllegalArgumentException For an unknown, flag, or already registered field.
+     */
+    public fun onValue(name: String, complete: CliValueCompleter): CliCompleter = register(
+        name,
+        false,
+        complete
+    )
+
+    private fun register(name: String, paths: Boolean, complete: CliValueCompleter): CliCompleter {
+        for (index in 0L until layout.entries.size) {
+            val entry = layout.entries[index]
+            if (entry.sourceName != name) continue
+            when (entry.role) {
+                case CliRole.Flag -> configuration("flag has no value to complete: " + name)
+                else -> {}
+            }
+            if (paths) checkPaths(entry)
+            when (rules[index]) {
+                case Some(_) -> configuration("duplicate completion rule: " + name)
+                case None -> rules[index] = Some(complete)
+            }
+            return this
+        }
+        configuration("unknown completion field: " + name)
+    }
+
+    /**
+     * Requests host file and directory suggestions for a text field.
+     *
+     * @throws IllegalArgumentException For an unknown, non-text, or already registered field.
+     */
+    public fun files(name: String): CliCompleter = paths(name, CliCompletionFiles.Files)
+
+    /**
+     * Requests host directory suggestions for a text field.
+     *
+     * @throws IllegalArgumentException For an unknown, non-text, or already registered field.
+     */
+    public fun directories(name: String): CliCompleter = paths(name, CliCompletionFiles.Directories)
+
+    private fun paths(name: String, files: CliCompletionFiles): CliCompleter = register(
+        name,
+        true
+    ) { _ -> Some(CliCompletionResult(files = files)) }
+
+    private fun checkPaths(entry: CliEntry) {
+        when (choiceNames(entry.valueShape)) {
+            case Some(_) ->
+                configuration("choices cannot request path completion: " + entry.sourceName)
+            case None -> {}
+        }
+    }
+
+    /**
+     * Suggests continuations without invoking bind or parseValue. Help or an invalid committed
+     * prefix yields no suggestions. Each call scans independent state.
+     *
+     * @throws IllegalArgumentException If a callback returns an invalid keep prefix or requests
+     *   paths for a choice field.
+     * @throws Throwable If the selected application callback throws.
+     */
+    public fun complete(request: CliCompletionRequest): CliCompletionResult {
+        val tokens = CliTokens(layout)
+        val target = try {
+            if (tokens.scan(request.before, 0L)) return CliCompletionResult()
+            tokens.target(request.prefix, request.before.size)
+        } catch (_: CliParseException) {
+            return CliCompletionResult()
+        }
+        return when (target) {
+            case CliTarget.Stop -> CliCompletionResult()
+            case CliTarget.Names -> names(tokens, request, CliCompletionResult())
+            case CliTarget.ShortGroup ->
+                names(tokens, request, CliCompletionResult(keep = request.prefix))
+            case CliTarget.Value(val index, val start) -> value(tokens, request, index, start)
+
+            case CliTarget.Positional(val index) -> {
+                val result = value(tokens, request, index, 0L)
+                if (tokens.acceptsOptions && request.prefix == "")
+                    names(tokens, request, result)
+                else
+                    result
+            }
+        }
+    }
+
+    private fun names(
+        tokens: CliTokens,
+        request: CliCompletionRequest,
+        result: CliCompletionResult
+    ): CliCompletionResult {
+        val items = ArrayList<CliCompletionItem>()
+        for (item in result.items)
+            items.add(item)
+        for (index in 0L until layout.entries.size) {
+            if (!tokens.available(index)) continue
+            val entry = layout.entries[index]
+            addNames(items, request, entry.names, entry.help, result.keep)
+            addNames(items, request, entry.negativeNames, entry.help, result.keep)
+        }
+        addNames(items, request, helpNames, helpDescription, result.keep)
+        return result.{items: items.toArray()}
+    }
+
+    private fun value(
+        tokens: CliTokens,
+        request: CliCompletionRequest,
+        index: Long,
+        start: Long
+    ): CliCompletionResult {
+        val entry = layout.entries[index]
+        val prefix = request.prefix.slice(start, request.prefix.charLength)
+        val choices = choiceNames(entry.valueShape)
+        val custom = when (rules[index]) {
+            case Some(val rule) ->
+                rule(CliCompletionContext(entry, tokens.collected(), prefix, request.suffix))
+            case None -> None
+        }
+        val keep = request.prefix.slice(0L, start)
+        val items = ArrayList<CliCompletionItem>()
+        val separate = start == 0L && tokens.acceptsOptions
+        val result = when (custom) {
+            case Some(val provided) -> provided
+
+            case None -> {
+                for (text in choices ?: []) {
+                    if (separate && optionToken(text)) continue
+                    if (matches(text, prefix, request.suffix)) items.add(CliCompletionItem(text))
+                }
+                return CliCompletionResult(items.toArray(), keep)
+            }
+        }
+        if (!prefix.startsWith(result.keep))
+            configuration("invalid completion prefix: " + entry.sourceName)
+        if (result.files != CliCompletionFiles.Disabled) checkPaths(entry)
+        val seen = HashSet<String>()
+        for (item in result.items) {
+            val text = result.keep + item.text
+            if (!matches(text, prefix, request.suffix)) continue
+            if (separate && optionToken(text)) continue
+            when (choices) {
+                case Some(val allowed) -> if (!allowed.contains(text)) continue
+                case None -> {}
+            }
+            if (seen.add(text)) items.add(item)
+        }
+        return result.{items: items.toArray(), keep: keep + result.keep}
+    }
+}
+
+private fun matches(text: String, prefix: String, suffix: String): Boolean = text.charLength >=
+    prefix.charLength +
+    suffix.charLength &&
+    text.startsWith(prefix) &&
+    text.endsWith(suffix)
+
+private fun addNames(
+    items: ArrayList<CliCompletionItem>,
+    request: CliCompletionRequest,
+    names: Array<String>,
+    help: String,
+    group: String
+) {
+    for (name in names) {
+        if (group != "") {
+            if (name.charLength != 2L) continue
+            val letter = name.slice(1L, 2L)
+            if (letter.endsWith(request.suffix)) items.add(CliCompletionItem(letter, help))
+        } else if (matches(name, request.prefix, request.suffix)) {
+            items.add(CliCompletionItem(name, help))
+        }
+    }
+}

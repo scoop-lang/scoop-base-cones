@@ -1,0 +1,228 @@
+package scoop.cli.readline
+
+import scoop.cli.*
+import scoop.readline.*
+import scoop.test.*
+import scoop.text.indexOf
+
+internal object Arguments : CliArguments<CliValues> {
+    public override fun entries(): Array<CliEntry> = [
+        CliEntry(
+            "mode",
+            CliRole.Option,
+            CliValueShape.Choice(["Fast", "Thorough"]),
+            ["--mode", "-m"],
+            help = "Processing mode"
+        ),
+        CliEntry("verbose", CliRole.Flag, CliValueShape.Flag, ["--verbose", "-v"], ["--quiet"]),
+        CliEntry(
+            "include",
+            CliRole.Option,
+            CliValueShape.Repeated(CliElementShape.Text),
+            ["-I", "--include"]
+        ),
+        CliEntry("output", CliRole.Option, CliValueShape.Text, ["--output", "-o"]),
+        CliEntry("partial", CliRole.Option, CliValueShape.Text, ["--partial", "-p"]),
+        CliEntry("rest", CliRole.Argument(0L), CliValueShape.Repeated(CliElementShape.Text))
+    ]
+
+    public override fun bind(values: CliValues): CliValues = values
+}
+
+internal fun parser(): CliParser<CliValues> = CliParser(CliConfig("options"), Arguments)
+
+internal fun tab(completion: CliCompleter, left: String, right: String = ""): String {
+    val editor = Editor()
+    editor.completer = CliReadlineCompleter(completion)
+    val session = editor.start(left + right, left.charLength)
+    session.execute(Command.Complete)
+    return session.line
+}
+
+internal fun submitted(line: String): CliValues = when (parser().parse(splitCliLine(line))) {
+    case CliResult.Parsed(val values) -> values
+    case CliResult.HelpRequested -> throw IllegalStateException()
+}
+
+@Test
+private class CompletionTests {
+    @Test
+    fun splitPreservesEmptyAndMixedWords() {
+        val words = splitCliLine("  --mode='Fa'st  \"\" \t'one two' 末尾\n-- ")
+        assertEquals(5L, words.size)
+        assertEquals("--mode=Fast", words[0L])
+        assertEquals("", words[1L])
+        assertEquals("one two", words[2L])
+        assertEquals("末尾", words[3L])
+        assertEquals("--", words[4L])
+        assertEquals(0L, splitCliLine(" \t\n").size)
+        assertFailsWith<IllegalArgumentException> { splitCliLine("--output='unfinished") }
+    }
+
+    @Test
+    fun unixAndWindowsQuoting() {
+        assertEquals("a b", CliWords("a\\ b", false).split()[0L])
+        assertEquals("a\\b", CliWords("'a\\b'", false).split()[0L])
+        assertFailsWith<IllegalArgumentException> { CliWords("a\\", false).split() }
+        assertTrue(
+            when (CliWords("a\\ b", false).atCursor(2L)) {
+                case None -> true;
+                else -> false
+            }
+        )
+        assertEquals("C:\\a b\\c", CliWords("\"C:\\a b\\c\"", true).split()[0L])
+        assertEquals("a\"b", CliWords("\"a\"\"b\"", true).split()[0L])
+        for (windows in [true, false]) {
+            for (quote in ["", "'", "\""]) {
+                val active = if (quote == "") None else Some(quote.getCharAt(0L))
+                val name = "my\\目录 'with' \"quotes\""
+                val encoded = quote + quoteInsertion(name, active, windows) + quote
+                val words = CliWords(encoded, windows).split()
+                assertEquals(1L, words.size)
+                assertEquals(name, words[0L])
+            }
+        }
+    }
+
+    @Test
+    fun windowsInsertionNextToClosedQuotes() {
+        for (left in ["\"", "'"]) {
+            for (right in ["\"", "'"]) {
+                val middle = " new 'title' "
+                val encoded = quoteInsertion(
+                    middle, None, true, left.getCharAt(0L), right.getCharAt(0L)
+                )
+                val line = left + "a" + left + encoded + right + "b" + right
+                val words = CliWords(line, true).split()
+                assertEquals(1L, words.size)
+                assertEquals("a" + middle + "b", words[0L])
+            }
+        }
+    }
+
+    @Test
+    fun optionsAndValuesAtTheCursor() {
+        val engine = parser().completions()
+        assertEquals("--mode ", tab(engine, "--mo"))
+        assertEquals("--mode=Thorough ", tab(engine, "--mode=T"))
+        assertEquals("--mode=Thorough --verbose", tab(engine, "--mode=Th", "ough --verbose"))
+        assertEquals("--mode=Thx", tab(engine, "--mode=Th", "x"))
+        assertEquals("-vm=Fast ", tab(engine, "-vm=F"))
+        assertEquals("-m \"Fast\" ", tab(engine, "-m \"F"))
+        assertEquals("-m 'Fast' --verbose", tab(engine, "-m 'F", "' --verbose"))
+        assertEquals("--mode='Th'orough ", tab(engine, "--mode='Th'"))
+        assertEquals("-- --mo", tab(engine, "-- --mo"))
+        assertEquals("--verbose --qu", tab(engine, "--verbose --qu"))
+        assertEquals("--mode=Fast --mo", tab(engine, "--mode=Fast --mo"))
+        assertEquals("雪👩‍💻 -m Thorough ", tab(engine, "雪👩‍💻 -m T"))
+    }
+
+    @Test
+    fun realEditorCyclesListsAndUndoes() {
+        val provider = CliReadlineCompleter(parser().completions())
+        val editor = Editor()
+        editor.completer = provider
+        val session = editor.start("--mode=")
+        session.execute(Command.Complete)
+        assertEquals("--mode=Fast ", session.line)
+        session.execute(Command.Complete)
+        assertEquals("--mode=Thorough ", session.line)
+        session.execute(Command.CompleteBackward)
+        assertEquals("--mode=Fast ", session.line)
+        session.execute(Command.Undo())
+        assertEquals("--mode=Thorough ", session.line)
+        val list = EditingSession(
+            readlineConfig { this.completionType = CompletionType.List },
+            initial = "--",
+            completer = provider
+        )
+        list.execute(Command.Complete)
+        list.execute(Command.Complete)
+        assertEquals("--", list.line)
+        assertEquals("--mode  Processing mode", list.candidates[0L].display)
+        assertEquals("--mode ", list.candidates[0L].replacement)
+        assertFailsWith<IndexOutOfBoundsException> { provider.complete("abc", 4L, list.context) }
+    }
+
+    @Test
+    fun dynamicSuggestionsRoundTripThroughSubmission() {
+        val engine = parser()
+            .completions()
+            .onValue("output") { ctx ->
+                val values = ctx.values.required("include")
+                assertEquals(2L, values.items.size)
+                assertEquals("", values.element(0L).readString())
+                assertEquals("two words", values.element(1L).readString())
+                Some(CliCompletionResult([CliCompletionItem("my 中文 'notes'.txt", "description")]))
+            }
+        val before = "-I \"\" --include='two words' --output="
+        for (prefix in ["my", "'my", "\"my", "\"my\"", "'my'"]) {
+            val result = submitted(tab(engine, before + prefix))
+            assertEquals("my 中文 'notes'.txt", result.required("output").readString())
+        }
+    }
+
+    @Test
+    fun preservesEmptyValuesAndKeepsDescriptionsOutOfTheInput() {
+        val engine = parser()
+            .completions()
+            .onValue("output") { _ ->
+                Some(
+                    CliCompletionResult(
+                        [CliCompletionItem(""), CliCompletionItem("next", "two\nlines\u001b")]
+                    )
+                )
+            }
+        assertEquals("", submitted(tab(engine, "-o ")).required("output").readString())
+        assertEquals("-o \"\" ", tab(engine, "-o \"\""))
+        val session = Editor().start()
+        val completions = CliReadlineCompleter(engine).complete("--output=n", 10L, session.context)
+        assertEquals(9L, completions.start)
+        assertEquals(1L, completions.candidates.size)
+        assertEquals("next  two lines ", completions.candidates[0L].display)
+        assertEquals("next ", completions.candidates[0L].replacement)
+    }
+
+    @Test
+    fun explicitItemsSurviveMissingPathSupport() {
+        val engine = parser()
+            .completions()
+            .onValue("output") { _ ->
+                Some(
+                    CliCompletionResult(
+                        [CliCompletionItem("virtual/preview")], files = CliCompletionFiles.Files
+                    )
+                )
+            }
+        assertEquals("--output=virtual/preview ", tab(engine, "--output=virtual/pre"))
+    }
+
+    @Test
+    fun keepInsideAGraphemeInsertsOnlyTheMissingText() {
+        val engine = parser()
+            .completions()
+            .onValue("partial") { _ ->
+                Some(CliCompletionResult([CliCompletionItem("\u0301clair")], keep = "e"))
+            }
+        assertEquals("-p e\u0301clair ", tab(engine, "-p e\u0301c"))
+    }
+
+    @Test
+    fun compoundValueAndNoTrailingSpace() {
+        val engine = parser()
+            .completions()
+            .onValue("partial") { ctx ->
+                val index = ctx.prefix.indexOf('=')
+                Some(
+                    CliCompletionResult(
+                        [CliCompletionItem("demo folder/")],
+                        keep = ctx.prefix.slice(0L, index + 1L),
+                        appendSpace = false
+                    )
+                )
+            }
+        val line = tab(engine, "--partial=首页=dem")
+        assertTrue(line.getCharAt(line.charLength - 1L) != ' ')
+        assertEquals("首页=demo folder/", submitted(line).required("partial").readString())
+    }
+}

@@ -27,6 +27,7 @@ PORTABLE = [
     "cbor",
     "charset",
     "cli",
+    "cli.readline",
     "compression",
     "concurrent",
     "db",
