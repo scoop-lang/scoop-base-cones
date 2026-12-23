@@ -21,7 +21,7 @@ Wasm GC 和 WASI 默认使用 `MemoryHistory`。使用 `Editor.start` 驱动编�
 
 ```toml
 [dependencies]
-"scoop:scoop.readline" = "0.1.0"
+"scoop:scoop.readline" = "0.1.5"
 ```
 
 以下片段使用公开 API：
@@ -48,6 +48,8 @@ fun main() {
 历史存储和持久化是独立能力：临时历史用 MemoryHistory，文件历史由 FileHistory 显式 load／append／save。文件格式读取 rustyline V1／V2，写出 V2 并保留多行条目。
 
 补全、提示、高亮和验证可独立实现。模糊补全使用同一编辑器；外部 printer 为编辑期间的线程安全输出提供入口。实际交互需要终端，重定向输入使用相应读取合同；终端模式在中断和错误出口恢复。
+
+原生目标上的 `FilenameCompleter.completePath(line, cursor)` 提取并转义文件名。如果应用已经分词，可以调用 `FilenameCompleter().matchPaths(prefix, directoriesOnly = true)` 查询目录。返回的 `FilenameMatch` 包含展示名、未转义路径和目录标记。省略 `directoriesOnly` 时也返回文件。[scoop.cli.readline](../scoop.cli.readline/README.md) 使用这一接口处理选项值中的路径。
 
 ## 示例与参考
 

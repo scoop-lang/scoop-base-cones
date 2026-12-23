@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.readline"
-version = "0.1.4"
+version = "0.1.5"
 kind = "library"
 description = "交互式行编辑、历史记录、补全和语法高亮"
 categories = ["base", "terminal"]

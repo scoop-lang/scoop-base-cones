@@ -20,6 +20,8 @@ display/replacement 候选，提供文件名补全。Hinter 返回显示与接�
 提示。Highlighter 分别处理输入、提示与候选，提供配对括号高亮。Validator 返回
 Valid/Invalid/Incomplete；Incomplete 插入换行，Invalid 保留缓冲区和错误信息。
 提供配对括号验证。EditingSession 是生产事件处理核心，测试直接驱动同一入口。
+原生目标的 `FilenameCompleter.matchPaths(text, directoriesOnly)` 接收已解码的路径前缀，按展示名排序返回 `FilenameMatch`。其 `display` 为展示名，`path` 为未转义路径，`isDirectory` 标识目录。目录保留末尾分隔符。缺失目录返回空数组，其他文件系统错误按原有规则传播。
+`completePath` 复用这次查询并根据输入的引号状态生成替换文本。
 文件名补全使用目标平台的路径语法。Unix 保留 shell 风格反斜线转义；Windows
 接受 `/` 和 `\` 分隔符，保留盘符、UNC 及 extended 路径中的反斜线，有空白等
 分隔字符的未加引号候选使用双引号包围。已打开的引号保持，Windows 引号内以

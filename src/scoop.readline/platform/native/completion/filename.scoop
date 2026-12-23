@@ -6,6 +6,16 @@ import scoop.platform.system.*
 import scoop.collections.sortedBy
 import scoop.text.*
 
+/** A native filename match, before escaping for any command language. */
+public struct FilenameMatch(
+    /** Basename for display, including a trailing separator for directories. */
+    val display: String,
+    /** Unescaped path retaining the supplied directory prefix and any trailing separator. */
+    val path: String,
+    /** True when the match can be traversed as a directory. */
+    val isDirectory: Boolean
+)
+
 /** Completes native paths, preserving platform separators, quoting and ~/ prefixes. */
 public class FilenameCompleter public constructor() : Completer {
     /** Returns replacement candidates for the current line and Unicode code point cursor position. */
@@ -20,13 +30,30 @@ public class FilenameCompleter public constructor() : Completer {
     public fun completePath(line: String, cursor: Long): Completions {
         if (cursor < 0L || cursor > line.charLength) throw IndexOutOfBoundsException()
         val token = filenameToken(line, cursor)
-        var slash = token.text.lastIndexOf('/')
+        val matches = matchPaths(token.text)
+        return Completions(
+            token.start,
+            Array<Candidate>(matches.size) { index ->
+                val match = matches[index]
+                Candidate(match.display, escapeFilename(match.path, token.quote))
+            }
+        )
+    }
+
+    /**
+     * Looks up an already decoded path prefix without tokenizing or escaping it.
+     * Missing directories produce no matches. Results are ordered by display name.
+     *
+     * @throws PlatformException If another filesystem error prevents enumeration.
+     */
+    public fun matchPaths(text: String, directoriesOnly: Boolean = false): Array<FilenameMatch> {
+        var slash = text.lastIndexOf('/')
         if (operatingSystem == OperatingSystem.Windows) {
-            val backslash = token.text.lastIndexOf('\\')
+            val backslash = text.lastIndexOf('\\')
             if (backslash > slash) slash = backslash
         }
-        val prefix = if (slash < 0L) "" else token.text.slice(0L, slash + 1L)
-        val partial = token.text.slice(slash + 1L, token.text.charLength)
+        val prefix = if (slash < 0L) "" else text.slice(0L, slash + 1L)
+        val partial = text.slice(slash + 1L, text.charLength)
         var directory = if (prefix.byteLength == 0L)
             Path.fromString(".")
         else
@@ -36,7 +63,7 @@ public class FilenameCompleter public constructor() : Completer {
             if (home != None)
                 directory = home!!.resolve(Path.fromString(prefix.slice(2L, prefix.charLength)))
         }
-        val candidates = ArrayList<Candidate>()
+        val candidates = ArrayList<FilenameMatch>()
         try {
             directory
                 .entries()
@@ -48,12 +75,11 @@ public class FilenameCompleter public constructor() : Completer {
                             "\\"
                         else
                             "/"
-                        val suffix = if (entry.path.metadata().kind == FileKind.Directory)
-                            separator
-                        else
-                            ""
-                        val replacement = escapeFilename(prefix + name + suffix, token.quote)
-                        candidates.add(Candidate(name + suffix, replacement))
+                        val isDirectory = entry.path.metadata().kind == FileKind.Directory
+                        if (directoriesOnly && !isDirectory) continue
+                        val suffix = if (isDirectory) separator else ""
+                        candidates
+                            .add(FilenameMatch(name + suffix, prefix + name + suffix, isDirectory))
                     }
                 }
         } catch (error: PlatformException) {
@@ -64,7 +90,7 @@ public class FilenameCompleter public constructor() : Completer {
             )
                 throw error
         }
-        return Completions(token.start, candidates.sortedBy { it.display }.toArray())
+        return candidates.sortedBy { it.display }.toArray()
     }
 }
 
