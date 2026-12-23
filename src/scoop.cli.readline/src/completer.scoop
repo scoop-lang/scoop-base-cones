@@ -1,0 +1,116 @@
+package scoop.cli.readline
+
+import scoop.cli.*
+import scoop.collections.HashSet
+import scoop.platform.system.OperatingSystem
+import scoop.platform.system.operatingSystem
+import scoop.readline.*
+import scoop.text.endsWith
+import scoop.text.startsWith
+
+/** Completes argument lines for a single parser. The program name belongs in the prompt. */
+public class CliReadlineCompleter public constructor(
+    private val completion: CliCompleter
+) : Completer {
+    /**
+     * Returns edits ending at the Unicode scalar cursor, retaining any compatible suffix.
+     * Native path rules use FilenameCompleter. WebAssembly hosts keep explicit items only.
+     *
+     * @throws IndexOutOfBoundsException If cursor is outside the line.
+     * @throws Throwable If a value callback or native path lookup fails.
+     */
+    public override fun complete(line: String, cursor: Long, context: Context): Completions {
+        val word = CliWords(line).atCursor(cursor) ?: return Completions(cursor, [])
+        val result = completion
+            .complete(CliCompletionRequest(word.before, word.prefix, word.suffix))
+        if (result.items.size == 0L && result.files == CliCompletionFiles.Disabled)
+            return Completions(cursor, [])
+        val prefix = word.prefix.slice(result.keep.charLength, word.prefix.charLength)
+        // Only replace a literal span. For escaped or mixed-quote prefixes, insert just the
+        // missing text at the cursor so the user's original spelling and graphemes survive.
+        val from = cursor - prefix.charLength
+        val literal = from < cursor && from >= word.literalStart
+        val start = if (literal && LineBuffer(line, from).cursor == from) from else cursor
+        val edit = CandidateBuilder(
+            word,
+            prefix,
+            cursor - start,
+            if (start > 0L) line.getCharAt(start - 1L) else ' ',
+            if (cursor < line.charLength) line.getCharAt(cursor) else ' ',
+            cursor == line.charLength && result.appendSpace
+        )
+        for (item in result.items) {
+            val display = if (item.description == "")
+                item.text
+            else
+                item.text + "  " + item.description
+            edit.add(item.text, display, false)
+        }
+        if (result.files != CliCompletionFiles.Disabled) {
+            val directories = result.files == CliCompletionFiles.Directories
+            visitPaths(prefix, directories) { path, display, directory ->
+                edit.add(path, display, directory, pathMatch = true)
+            }
+        }
+        return Completions(start, edit.items.toArray())
+    }
+}
+
+private class CandidateBuilder(
+    private val word: CliWord,
+    private val prefix: String,
+    private val replaced: Long,
+    private val previous: Char,
+    private val following: Char,
+    private val appendSpace: Boolean
+) {
+    val items = ArrayList<Candidate>()
+    private val seen = HashSet<String>()
+
+    fun add(text: String, display: String, directory: Boolean, pathMatch: Boolean = false) {
+        val end = text.charLength - word.suffix.charLength
+        if (end < prefix.charLength || !text.startsWith(prefix) || !text.endsWith(word.suffix))
+            return
+        // A standalone path like -file would be parsed as an option. Prefix it only when
+        // we can replace the entire path fragment, including the initial dash.
+        val bare = word.prefix == "" || word.prefix == "-"
+        val relative = pathMatch && bare && text.startsWith("-")
+        if (relative && replaced != prefix.charLength) return
+        if (!seen.add(if (relative) "./" + text else text)) return
+        val insert = text.slice(prefix.charLength - replaced, end)
+        val replacement = StringBuilder()
+        if (relative) replacement.append("./")
+        if (!word.started && text == "")
+            replacement.append("\"\"")
+        else
+            replacement
+                .append(
+                    quoteInsertion(
+                        insert,
+                        word.quote,
+                        operatingSystem == OperatingSystem.Windows,
+                        previous,
+                        following
+                    )
+                )
+        if (appendSpace && !directory) {
+            if (word.quote != None) replacement.append(word.quote!!)
+            replacement.append(' ')
+        }
+        items.add(Candidate(displayLine(display), replacement.toString()))
+    }
+}
+
+// Readline prints the display strings directly. Keep descriptions and filenames on one line.
+private fun displayLine(text: String): String {
+    if (text == "") return "\"\""
+    val result = StringBuilder()
+    for (ch in text) {
+        if (ch.code < 32 || (ch.code >= 127 && ch.code <= 159) || ch.code == 8232 || ch.code == 8233
+        )
+            result.append(' ')
+        else
+            result.append(ch)
+    }
+    return result.toString()
+}

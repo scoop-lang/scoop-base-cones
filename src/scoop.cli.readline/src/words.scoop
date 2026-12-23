@@ -1,0 +1,138 @@
+package scoop.cli.readline
+
+import scoop.platform.system.OperatingSystem
+import scoop.platform.system.operatingSystem
+import scoop.text.isBlank
+import scoop.text.replace
+
+/**
+ * Splits a prompt's argument text into words for CliParser.parse, preserving quoted empty words.
+ * Whitespace separates words outside quotes. Unix backslashes escape one scalar except in single
+ * quotes. Windows backslashes are literal and a doubled active quote denotes one quote.
+ * No expansions, substitutions or command execution take place.
+ *
+ * @throws IllegalArgumentException If a quote or escape is unfinished.
+ */
+public fun splitCliLine(line: String): Array<String> = CliWords(line).split()
+
+internal struct CliWord(
+    val before: Array<String>,
+    val prefix: String,
+    val suffix: String,
+    val quote: Char?,
+    val started: Boolean,
+    val literalStart: Long
+)
+
+/** The submission and completion paths deliberately share the same decoding rules. */
+internal class CliWords(
+    line: String,
+    private val windows: Boolean = operatingSystem == OperatingSystem.Windows
+) {
+    private val input = line.toCharArray()
+    private val words = ArrayList<String>()
+    private val text = StringBuilder()
+    private var started = false
+    private var quote: Char? = None
+    private var at = 0L
+    // The last uninterrupted run of literal characters in the original input.
+    private var literalStart = 0L
+
+    internal fun split(): Array<String> {
+        if (!scan(input.size, false)) throw IllegalArgumentException(Some("unfinished escape"))
+        if (quote != None) throw IllegalArgumentException(Some("unclosed quote"))
+        finishWord()
+        return words.toArray()
+    }
+
+    internal fun atCursor(cursor: Long): CliWord? {
+        if (cursor < 0L || cursor > input.size) throw IndexOutOfBoundsException()
+        if (!scan(cursor, false)) return None
+        val prefix = text.toString()
+        val activeQuote = quote
+        val start = literalStart
+        text.clear()
+        if (!scan(input.size, true)) return None
+        return Some(CliWord(words.toArray(), prefix, text.toString(), activeQuote, started, start))
+    }
+
+    private fun finishWord() {
+        if (started) words.add(text.toString())
+        text.clear()
+        started = false
+        literalStart = at
+    }
+
+    /** False if the boundary splits an escape or a doubled quote. */
+    private fun scan(end: Long, currentOnly: Boolean): Boolean {
+        while (at < end) {
+            val ch = input[at]
+            at += 1L
+            if (quote == None && ch.toString().isBlank()) {
+                if (currentOnly) break
+                finishWord()
+                continue
+            }
+            started = true
+            if (!windows && ch == '\\' && quote != Some('\'')) {
+                if (at == end) return false
+                text.append(input[at])
+                at += 1L
+            } else if (quote == Some(ch)) {
+                if (windows && at < input.size && input[at] == ch) {
+                    if (at == end) return false
+                    text.append(ch)
+                    at += 1L
+                } else
+                    quote = None
+            } else if (quote == None && (ch == '"' || ch == '\'')) {
+                quote = Some(ch)
+            } else {
+                text.append(ch)
+                continue
+            }
+            literalStart = at
+        }
+        return true
+    }
+}
+
+/** Encode an insertion for the quote context already present in the buffer. */
+internal fun quoteInsertion(
+    text: String,
+    quote: Char?,
+    windows: Boolean,
+    previous: Char = ' ',
+    following: Char = ' '
+): String {
+    if (windows) {
+        when (quote) {
+            case Some(val ch) -> {
+                val mark = ch.toString()
+                return text.replace(mark, mark + mark)
+            }
+
+            case None -> {
+                for (ch in text) {
+                    if (ch.toString().isBlank() || ch == '"' || ch == '\'') {
+                        // At a quote boundary two adjacent matching marks mean a literal quote.
+                        val mark = if (previous == '"') "'" else "\""
+                        val encoded = mark + text.replace(mark, mark + mark) + mark
+                        if (following == mark.getCharAt(0L))
+                            return encoded + if (following == '"') "''" else "\"\""
+                        return encoded
+                    }
+                }
+                return text
+            }
+        }
+    }
+    if (quote == Some('\'')) return text.replace("'", "'\\''")
+    val result = StringBuilder()
+    for (ch in text) {
+        if (ch == '\\' || ch == '"' || (quote == None && (ch == '\'' || ch.toString().isBlank())))
+            result.append('\\')
+        result.append(ch)
+    }
+    return result.toString()
+}

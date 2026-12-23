@@ -1,0 +1,47 @@
+schema = 1
+
+[cone]
+group = "scoop"
+name = "scoop.cli.readline"
+version = "0.1.0"
+kind = "library"
+description = "在交互式行编辑器中补全和拆分 scoop.cli 参数"
+categories = ["base", "command-line", "terminal"]
+keywords = ["命令行", "参数", "补全", "readline", "REPL"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.cli.readline/README.md"
+readme = "README.md"
+
+[[sources]]
+path = "src"
+
+[[sources]]
+path = "platform/native"
+when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+
+[[sources]]
+path = "platform/wasm"
+when = { arch = "wasm32" }
+
+[[test.sources]]
+path = "tests"
+
+[[test.sources]]
+path = "test-platform/native"
+when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+"scoop:scoop.std" = "0.1.0"
+"scoop:scoop.cli" = "0.1.4"
+"scoop:scoop.readline" = "0.1.5"
+"scoop:scoop.platform" = "0.1.6"
+
+[test-dependencies]
+"scoop:scoop.test" = "0.1.0"
+
+[[examples]]
+path = "examples/interactive"

@@ -1,0 +1,64 @@
+package scoop.examples.interactive
+
+import scoop.cli.*
+import scoop.cli.readline.*
+import scoop.readline.*
+
+private enum Mode {
+    Fast, Thorough
+}
+
+private struct Options(
+    @CliOption(names = ["--mode", "-m"], help = "Processing mode") val mode: Mode = Mode.Fast,
+    @CliOption(names = ["--include", "-I"]) val include: Array<String> = [],
+    @CliOption(names = ["--output", "-o"]) val output: String?,
+    @CliFlag(names = ["-v", "--verbose"]) val verbose: Boolean = false
+) {
+    @GenerateWith("scoop.cli", ["CliArguments<Options>"])
+    companion object : CliArguments<Options>
+}
+
+fun main() {
+    val parser = CliParser(CliConfig("options"), Options.Companion)
+    val editor = Editor()
+    editor.completer = CliReadlineCompleter(
+        parser.completions().directories("include").files("output")
+    )
+    println("Try --mode=T, -vI or --output= followed by Tab. Use --help or :quit.")
+    while (true) {
+        val line = try {
+            editor.readLine("options> ")
+        } catch (_: ReadlineEofException) {
+            break
+        } catch (_: ReadlineInterruptedException) {
+            continue
+        }
+        if (line == ":quit") break
+        if (line == "") continue
+        editor.history.add(line)
+        val words = try {
+            splitCliLine(line)
+        } catch (error: IllegalArgumentException) {
+            println(error.message ?: "Invalid quoting")
+            continue
+        }
+        try {
+            when (parser.parse(words)) {
+                case CliResult.HelpRequested -> print(parser.help())
+
+                case CliResult.Parsed(val options) -> {
+                    val mode = when (options.mode) {
+                        case Mode.Fast -> "Fast"
+                        case Mode.Thorough -> "Thorough"
+                    }
+                    println(f"mode=${mode} verbose=${options.verbose}")
+                    for (directory in options.include)
+                        println(f"include=${directory}")
+                    println(f"output=${options.output ?: "stdout"}")
+                }
+            }
+        } catch (error: CliParseException) {
+            println(error.message ?: "Invalid arguments")
+        }
+    }
+}

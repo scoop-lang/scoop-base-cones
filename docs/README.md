@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | 集合与数值 | [标准基础库](specs/SCOOP-STDLIB-SPEC.md) · [数学](specs/SCOOP-MATH-SPEC.md) | [HashMap 分组探测](program-performance/HASHMAP-SWISS-TABLE.md) · [数学库](math/DESIGN.md) |
 | 系统与终端 | [平台库](specs/SCOOP-PLATFORM-SPEC.md) · [操作系统扩展](specs/SCOOP-OS-SPEC.md) · [终端](specs/SCOOP-TERMINAL-SPEC.md) · [Readline](specs/SCOOP-READLINE-SPEC.md) | [操作系统接口](os-libraries/DESIGN.md) · [终端模拟器](../src/scoop.terminal.emulator/README.md) |
+| 命令行 | [scoop.cli](../src/scoop.cli/README.md) · [scoop.cli.readline](../src/scoop.cli.readline/README.md) | [补全引擎与 Shell 接入设计](cli/SHELL-COMPLETION.md) |
 | 并发与异步 I/O | [并发](specs/SCOOP-CONCURRENT-SPEC.md) · [异步 I/O](specs/SCOOP-ASYNCIO-SPEC.md) | [协程执行器](coroutine-executors/DESIGN.md) · [事件循环后端](asyncio-backends/DESIGN.md) · [性能测量](asyncio-backends/PERFORMANCE.md) |
 | 文本处理 | [Unicode](specs/SCOOP-TEXT-BACKEND-SPEC.md) · [字符集](specs/SCOOP-CHARSET-SPEC.md) · [正则表达式](specs/SCOOP-REGEX-SPEC.md) · [Markdown](specs/SCOOP-MARKDOWN-SPEC.md) | [文本后端](text-backend/DESIGN.md) · [正则表达式](regex/INVESTIGATION.md) · [Markdown API](markdown/README.md) |
 | 数据与存储 | [JSON](specs/SCOOP-JSON-SPEC.md) · [压缩](specs/SCOOP-COMPRESSION-SPEC.md) · [数据库](../src/scoop.db/docs/specs/SCOOP-DB-SPEC.md) · [TOML](../src/scoop.toml/docs/SPEC.md) | [数据库设计](../src/scoop.db/docs/database/DESIGN.md) · [Handlebars 语义](../src/scoop.handlebars/docs/SEMANTICS.md) |

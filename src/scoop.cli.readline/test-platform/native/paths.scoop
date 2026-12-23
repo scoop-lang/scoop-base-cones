@@ -1,0 +1,45 @@
+package scoop.cli.readline
+
+import scoop.cli.*
+import scoop.platform.fs.*
+import scoop.platform.system.*
+import scoop.test.*
+import scoop.text.indexOf
+
+@Test
+private class NativePathTests {
+    @Test
+    fun completeFilesDirectoriesAndCompoundValues() {
+        val engine = parser()
+            .completions()
+            .files("output")
+            .directories("include")
+            .onValue("partial") { ctx ->
+                val index = ctx.prefix.indexOf('=')
+                Some(
+                    CliCompletionResult(
+                        keep = ctx.prefix.slice(0L, index + 1L),
+                        files = CliCompletionFiles.Files
+                    )
+                )
+            }
+        val root = createTempDirectory(prefix = "cli-readline-")
+        try {
+            root.resolve(Path.fromString("card one.txt")).writeText("")
+            root.resolve(Path.fromString("card 目录")).createDirectory()
+            val separator = if (operatingSystem == OperatingSystem.Windows) "\\" else "/"
+            val prefix = root.toOsString().decodeUtf8() + separator
+            val file = prefix + "card one.txt"
+            val result = tab(engine, "--output=\"" + prefix + "card o")
+            assertEquals(file, submitted(result).required("output").readString())
+            val partial = tab(engine, "-p card='" + prefix + "card o")
+            assertEquals("card=" + file, submitted(partial).required("partial").readString())
+            val directory = tab(engine, "-vI=\"" + prefix + "ca")
+            assertEquals("-vI=\"" + prefix + "card 目录" + separator, directory)
+            val missing = "-o \"" + prefix + "missing" + separator
+            assertEquals(missing, tab(engine, missing))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+}

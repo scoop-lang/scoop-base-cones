@@ -1,0 +1,12 @@
+package scoop.cli.readline
+
+import scoop.readline.FilenameCompleter
+
+internal fun visitPaths(
+    prefix: String,
+    directoriesOnly: Boolean,
+    add: (String, String, Boolean) -> Unit
+) {
+    for (match in FilenameCompleter().matchPaths(prefix, directoriesOnly))
+        add(match.path, match.display, match.isDirectory)
+}
