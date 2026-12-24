@@ -1,0 +1,153 @@
+schema = 1
+
+[cone]
+group = "scoop"
+name = "scoop.printing"
+version = "0.1.0"
+kind = "library"
+description = "无界面检查 PDF、选择打印队列、提交和管理打印作业"
+categories = ["base", "platform"]
+keywords = ["打印", "PDF", "CUPS", "printing"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.printing/README.md"
+readme = "README.md"
+supported-targets = [
+    "aarch64-apple-darwin",
+    "aarch64-apple-ios",
+    "aarch64-apple-ios-sim",
+    "aarch64-unknown-linux-gnu",
+    "aarch64-unknown-linux-ohos",
+    "wasm32-unknown-wasmgc",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc-ucrt",
+    "x86_64-unknown-linux-gnu",
+    "x86_64-w64-windows-llvm-mingw-msvcrt",
+    "x86_64-w64-windows-llvm-mingw-ucrt",
+]
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+"scoop:scoop.std" = "0.1.2"
+"scoop:scoop.platform" = "0.1.6"
+"scoop:scoop.pdf" = "0.1.1"
+"scoop:scoop.pdf.reader" = "0.1.2"
+
+[[sources]]
+path = "src"
+
+[[sources]]
+path = "platform/native"
+when = { os = ["darwin", "windows", "linux", "hmos", "ios"] }
+
+[[sources]]
+path = "platform/wasm"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "platform/unsupported"
+when = { os = "ios" }
+
+[[sources]]
+path = "platform/hmos"
+when = { os = "hmos" }
+
+[[sources]]
+path = "platform/windows"
+when = { os = "windows" }
+
+[[sources]]
+path = "platform/unsupported"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "platform/cups"
+when = { os = "darwin" }
+
+[[sources]]
+path = "platform/cups"
+when = { os = "linux", env = "gnu" }
+
+[native]
+c_flags = ["-Wmost", "-Wextra", "-Werror"]
+
+[[native.sources]]
+path = "native/cups/backend.c"
+when = { os = "darwin" }
+
+[[native.sources]]
+path = "native/cups/backend.c"
+when = { os = "linux", env = "gnu" }
+
+[[native.libraries]]
+name = "cups"
+kind = "dynamic"
+when = { os = "darwin" }
+
+[[native.libraries]]
+name = "cups"
+kind = "dynamic"
+when = { os = "linux", env = "gnu" }
+
+[[native.sources]]
+path = "native/windows/backend.c"
+when = { os = "windows" }
+
+[[native.libraries]]
+name = "winspool"
+when = { os = "windows" }
+
+[[native.libraries]]
+name = "gdi32"
+when = { os = "windows" }
+
+[[native.sources]]
+path = "native/hmos/backend.c"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "ohprint"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "ability_access_control"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[native.libraries]]
+name = "deviceinfo_ndk.z"
+kind = "dynamic"
+when = { os = "hmos" }
+
+[[examples]]
+path = "examples/cli"
+when = { os = ["darwin", "linux", "windows"] }
+
+[[test-cones]]
+path = "tests-cones/cli"
+when = { os = ["darwin", "linux", "windows"] }
+
+[test-dependencies]
+"scoop:scoop.test" = "0.1.0"
+
+[[test.sources]]
+path = "tests"
+
+[[test.sources]]
+path = "tests-native"
+when = { os = ["darwin", "windows", "linux", "hmos", "ios"] }
+
+[[test.sources]]
+path = "tests-windows"
+when = { os = "windows" }
+
+[[test.sources]]
+path = "tests-hmos"
+when = { os = "hmos" }
+
+[[test.sources]]
+path = "tests-wasm"
+when = { env = "wasmgc" }

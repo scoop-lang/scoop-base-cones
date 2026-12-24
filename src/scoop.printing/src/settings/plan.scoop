@@ -1,0 +1,167 @@
+package scoop.printing
+
+import scoop.collections.any
+import scoop.collections.firstOrNone
+import scoop.map
+import scoop.orElse
+
+internal fun invalidPrintSetting(field: String, message: String): PrintError = PrintError(
+    PrintErrorKind.InvalidSetting,
+    message,
+    Some(field)
+)
+
+private fun unsupportedChoice(field: String): PrintError = PrintError(
+    PrintErrorKind.UnsupportedSetting,
+    f"unsupported printer setting: ${field}",
+    Some(field)
+)
+
+private fun validName(value: String): Boolean {
+    if (value.byteLength == 0L) return false
+    for (ch in value) {
+        if (ch.code == 0) return false
+    }
+    return true
+}
+
+internal fun checkSettings(settings: PrintSettings, caps: PrinterCapabilities): PrintError? {
+    if (settings.copies != None) {
+        val copies = settings.copies!!
+        if (copies < 1) return Some(invalidPrintSetting("copies", "copies must be positive"))
+        if (copies > caps.maxCopies) return Some(unsupportedChoice("copies"))
+    }
+    if (settings.collate != None && !caps.supportsCollate) return Some(unsupportedChoice("collate"))
+    if (settings.media != None && !validName(settings.media!!))
+        return Some(invalidPrintSetting("media", "invalid media name"))
+    if (settings.orientation !=
+        None &&
+        !caps.orientations.any { item -> Some(item) == settings.orientation }
+    )
+        return Some(unsupportedChoice("orientation"))
+    if (settings.sides != None && !caps.sides.any { item -> Some(item) == settings.sides })
+        return Some(unsupportedChoice("sides"))
+    if (settings.color != None && !caps.colors.any { item -> Some(item) == settings.color })
+        return Some(unsupportedChoice("color"))
+    if (settings.resolution != None) {
+        val resolution = settings.resolution!!
+        if (resolution.x <= 0 || resolution.y <= 0)
+            return Some(invalidPrintSetting("resolution", "DPI must be positive"))
+        if (!caps.resolutions.any { item -> item == resolution })
+            return Some(unsupportedChoice("resolution"))
+    }
+    if (settings.scale !=
+        PrintScale.Default &&
+        !caps.handlesPages &&
+        !caps.scales.any { item -> item == settings.scale }
+    )
+        return Some(unsupportedChoice("scale"))
+    return None
+}
+
+private fun prepareSelection(
+    request: PrintRequest,
+    caps: PrinterCapabilities,
+    owner: PrintPlanOwner,
+    ranges: Array<PrintPageRange>
+): PrintResult<PrintPlan> {
+    var count = 0L
+    // Ranges are disjoint and bounded by pageCount, so the sum cannot overflow.
+    for (span in ranges)
+        count += span.endExclusive - span.start
+    val all = count == request.document.pageCount
+    if (!all && !caps.handlesPages && !caps.supportsPageRanges)
+        return PrintResult.Failed(unsupportedChoice("pages"))
+    val pages = if (all) PrintPages.All else PrintPages.Ranges(ranges)
+    val settings = request.settings.{pages: pages}
+    val mediaId = settings.media.orElse { caps.defaultMedia }
+    val media = caps.media.firstOrNone { item -> Some(item.id) == mediaId }
+    if (settings.media != None && media == None)
+        return PrintResult.Failed(unsupportedChoice("media"))
+    if (media != None && !validPrintMedia(media!!))
+        return PrintResult
+            .Failed(PrintError(PrintErrorKind.Backend, "invalid media dimensions", Some("media")))
+    val orientation = settings.orientation.orElse { caps.defaultOrientation }
+    val sheet = media.map { item -> orientPrintMedia(item, orientation) }
+    val scale = if (settings.scale == PrintScale.Default) caps.defaultScale else settings.scale
+    val effectiveScale = if (caps.handlesPages && scale == PrintScale.Default)
+        PrintScale.ShrinkToFit
+    else
+        scale
+    val executor = if (caps.handlesPages) PrintExecutor.Application else PrintExecutor.Device
+    val pageExecutor = if (all && !caps.handlesPages) PrintExecutor.DeviceDefault else executor
+    val scaleExecutor = if (settings.scale == PrintScale.Default && !caps.handlesPages)
+        PrintExecutor.DeviceDefault
+    else
+        executor
+    val copiesExecutor = if (settings.copies == None && settings.collate == None)
+        PrintExecutor.DeviceDefault
+    else
+        PrintExecutor.Device
+    val plan = PrintPlan(
+        owner, request.document, caps.printer.id, request.jobName, settings,
+        ranges, count, pageExecutor, scaleExecutor, copiesExecutor, caps, sheet, effectiveScale
+    )
+    val geometryError = printGeometryError(plan)
+    if (geometryError != None) return PrintResult.Failed(geometryError!!)
+    return PrintResult.Success(plan)
+}
+
+/** Input and capability validation. The caller still has to verify native combinations. */
+internal fun preparePrintPlan(
+    request: PrintRequest,
+    capabilities: PrinterCapabilities,
+    owner: PrintPlanOwner
+): PrintResult<PrintPlan> {
+    if (!request.document.permissions.print || !request.document.highQualityPrint)
+        return PrintResult
+            .Failed(PrintError(PrintErrorKind.PermissionDenied, "printing is disabled"))
+    if (!validName(request.jobName))
+        return PrintResult.Failed(invalidPrintSetting("jobName", "invalid job name"))
+    when (request.target) {
+        case PrintTarget.Default -> Unit
+
+        case PrintTarget.Printer(val id) -> {
+            if (id != capabilities.printer.id)
+                return PrintResult
+                    .Failed(PrintError(PrintErrorKind.PrinterNotFound, "unexpected queue"))
+        }
+    }
+    if (!capabilities.acceptsPdf && !capabilities.handlesPages)
+        return PrintResult.Failed(PrintError(PrintErrorKind.Unsupported, "queue cannot print PDF"))
+    val error = checkSettings(request.settings, capabilities)
+    if (error != None) return PrintResult.Failed(error!!)
+    return normalizePrintPages(request.settings.pages, request.document.pageCount)
+        .andThen { ranges -> prepareSelection(request, capabilities, owner, ranges) }
+}
+
+/** The queue's default flag and display name may change without invalidating an explicit plan. */
+internal fun validatePrintPlan(plan: PrintPlan, capabilities: PrinterCapabilities): PrintError? {
+    val target = PrintTarget.Printer(plan.printerId)
+    val request = PrintRequest(plan.document, target, plan.jobName, plan.settings)
+    val changed = PrintError(PrintErrorKind.PlanChanged, "queue or output settings changed")
+    val updated = preparePrintPlan(request, capabilities, plan.owner)
+    return when (updated) {
+        case PrintResult.Failed(val error) ->
+            Some(changed.{field: error.field, pageIndex: error.pageIndex})
+
+        case PrintResult.Success(val next) -> {
+            if (plan.sheet !=
+                next.sheet ||
+                plan.effectiveScale !=
+                next.effectiveScale ||
+                plan.pageExecutor !=
+                next.pageExecutor ||
+                plan.scaleExecutor !=
+                next.scaleExecutor ||
+                plan.capabilities.configuration !=
+                capabilities.configuration
+            )
+                Some(changed)
+            else
+                None
+        }
+
+        else -> Some(changed)
+    }
+}

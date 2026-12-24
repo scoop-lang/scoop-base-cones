@@ -1,0 +1,143 @@
+package scoop.printing
+
+import scoop.pdf.reader.*
+import scoop.test.*
+
+private fun <T> windowsOk(result: PrintResult<T>): T = when (result) {
+    case PrintResult.Success(val value) -> value
+    case PrintResult.Failed(val error) -> fail(Some(error.message))
+    else -> fail(Some("missing result"))
+}
+
+private fun device(): WinGeometry = WinGeometry(2400, 6600, 100, 200, 2200, 6200, 300, 600)
+
+private fun windowsPlan(limits: PdfReadLimits = PdfReadLimits()): PrintPlan {
+    val doc = windowsOk(loadPrintDocument(PrintSource.Bytes(modelPdf()), PrintPolicy(limits)))
+    val queue = PrinterInfo(PrinterId("test", "", "fixture"), "test")
+    val caps = PrinterCapabilities(
+        queue, maxCopies = 5, supportsCollate = true, handlesPages = true,
+        media = [device().sheet("1")!!], defaultMedia = Some("1")
+    )
+    val ranges = PrintPages.Ranges([PrintPageRange(3L, 5L), PrintPageRange(1L, 2L)])
+    val request = PrintRequest(doc, settings = PrintSettings(ranges, Some(2), Some(true)))
+    return windowsOk(preparePrintPlan(request, caps, PrintPlanOwner()))
+}
+
+/** Records the GDI boundary. No Windows test creates a DC or sends a job. */
+private class RecordingOutput(private val fault: String = "") : WindowsOutput {
+    var calls = ""
+    val op = PrintOperation<PrintReceipt>(PrintDispatch())
+    public override fun begin(title: String): WinStart {
+        calls += "B"
+        if (fault == "begin") return WinStart(0, 5)
+        if (fault == "cancel") op.requestCancel()
+        return WinStart(71, 0)
+    }
+    public override fun submitted(id: Int): Long? = if (fault == "untracked") None else Some(101L)
+    public override fun beginPage(): Int {
+        calls += "["
+        return if (fault == "beginPage") 5 else 0
+    }
+    public override fun draw(
+        reader: PdfDocument,
+        index: Long,
+        page: WindowsPage,
+        operation: PrintOperation<PrintReceipt>
+    ): PrintError? {
+        calls += index.toString()
+        if (fault == "draw") return Some(PrintError(PrintErrorKind.Render, "failed"))
+        if (fault == "during") operation.requestCancel()
+        return None
+    }
+    public override fun endPage(): Int {
+        calls += "]"
+        return if (fault == "endPage") 5 else 0
+    }
+    public override fun finish(): Int {
+        calls += "E"
+        if (fault == "late") op.requestCancel()
+        return if (fault == "finish") 5 else 0
+    }
+    public override fun abort(): Int {
+        calls += "A"
+        return 0
+    }
+    fun run(): PrintResult<PrintReceipt> {
+        try {
+            return WindowsDocument(this, device(), windowsPlan(), op).run()
+        } finally {
+            op.dispatch.close()
+        }
+    }
+}
+
+@Test
+private class WindowsPrintTests {
+    @Test
+    fun `per axis DPI and printable origin are applied once`() {
+        val page = windowsPage(windowsPlan(), 0L, device())!!
+        assertEquals(PdfPixelRect(475, 2266, 1250, 1667), page.destination)
+        assertEquals(256, page.stripRows)
+        val small = windowsPlan(PdfReadLimits(maxPixels = 1000L))
+        assertEquals(PrintErrorKind.LimitExceeded, checkWindowsPages(small, device())!!.kind)
+        assertEquals(None, device().{xDpi: 0}.sheet("1"))
+        assertEquals(None, device().{top: 600}.sheet("1"))
+        val flush = WinGeometry(2480, 4961, 2, 4, 2478, 4957, 300, 600)
+        assertTrue(validPrintMedia(flush.sheet("1")!!))
+    }
+
+    @Test
+    fun `only process the requested pages once even with two copies`() {
+        val target = RecordingOutput()
+        val receipt = windowsOk(target.run())
+        assertEquals("B[1][3][4]E", target.calls)
+        assertEquals("71", receipt.job!!.id)
+        assertEquals("101", receipt.job!!.identity)
+        assertTrue(receipt.canCancel)
+        assertFalse(windowsOk(RecordingOutput("untracked").run()).canQuery)
+    }
+
+    @Test
+    fun `an error cannot cause replay or a second abort`() {
+        val cases = [
+            ("begin", "B"),
+            ("beginPage", "B[A"),
+            ("draw", "B[1A"),
+            ("endPage", "B[1]A"),
+            ("finish", "B[1][3][4]EA"),
+            ("during", "B[1A")
+        ]
+        for ((fault, calls) in cases) {
+            val target = RecordingOutput(fault)
+            when (target.run()) {
+                case PrintResult.Failed(_) -> assertTrue(fault == "begin" || fault == "beginPage")
+                case PrintResult.Indeterminate(_, val reference) ->
+                    assertEquals("71", reference!!.id)
+                else -> fail(Some("unexpected result after driver fault"))
+            }
+            assertEquals(calls, target.calls)
+        }
+    }
+
+    @Test
+    fun `a late cancellation cannot erase the receipt`() {
+        val early = RecordingOutput("cancel")
+        when (early.run()) {
+            case PrintResult.Cancelled -> Unit
+            else -> fail(Some("expected cancellation"))
+        }
+        assertEquals("BA", early.calls)
+        val late = RecordingOutput("late")
+        assertEquals("71", windowsOk(late.run()).job!!.id)
+        assertEquals("B[1][3][4]E", late.calls)
+    }
+
+    @Test
+    fun `complete means sent to device and error flags take precedence`() {
+        assertEquals(PrintJobState.Processing, winJobState(0x1000))
+        assertEquals(PrintJobState.Completed, winJobState(0x80))
+        assertEquals(PrintJobState.Stopped, winJobState(0x50))
+        assertEquals(PrintJobState.Unknown, winJobState(0x100))
+        assertEquals(PrintErrorKind.InteractionRequired, winError(1459).kind)
+    }
+}

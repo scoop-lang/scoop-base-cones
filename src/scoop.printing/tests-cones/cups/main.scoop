@@ -1,0 +1,189 @@
+package scoop.tests.cups
+
+import scoop.printing.*
+
+// Only run under run.py. Check libcups' effective configuration before enumerating anything.
+@Extern(name = "cupsServer")
+private fun nativeServer(): Ptr<Byte>
+
+@Extern(name = "ippPort")
+private fun nativePort(): Int
+
+private fun expect(ok: Boolean, message: String) {
+    if (!ok) {
+        println(message)
+        throw IllegalStateException(Some(message))
+    }
+}
+
+private fun <T> PrintOperation<T>.success(): T = when (waitForResult()) {
+    case PrintResult.Success(val value) -> value
+
+    case PrintResult.Failed(val error) -> {
+        println(error.message)
+        throw IllegalStateException(Some(error.message))
+    }
+
+    case PrintResult.Indeterminate(val error, _) -> throw IllegalStateException(Some(error.message))
+    case PrintResult.Cancelled -> throw IllegalStateException(Some("unexpected cancellation"))
+}
+
+private fun <T> expectError(result: PrintResult<T>, kind: PrintErrorKind) {
+    when (result) {
+        case PrintResult.Failed(val error) -> expect(error.kind == kind, error.message)
+        else -> throw IllegalStateException(Some("expected a failure"))
+    }
+}
+
+fun main(args: Array<String>) {
+    expect(args.size == 3L, "use the isolated run.py harness")
+    val target = args[1L]
+    @Unsafe {
+        expect(
+            String.fromCString(nativeServer()) ==
+                "127.0.0.1" &&
+                f"127.0.0.1:${nativePort()}" ==
+                target,
+            "test must run on its isolated scheduler"
+        )
+    }
+    val scenario = args[2L]
+    val service = openPrintService()
+    try {
+        if (scenario == "auth") {
+            expectError(service.printers().waitForResult(), PrintErrorKind.InteractionRequired)
+            return
+        }
+        if (scenario == "unavailable") {
+            expectError(service.printers().waitForResult(), PrintErrorKind.Unavailable)
+            return
+        }
+        val queues = service.printers().success()
+        if (scenario == "empty") {
+            expect(
+                queues.size == 0L && service.defaultPrinter().success() == None,
+                "unexpected queue"
+            )
+            return
+        }
+        val id = PrinterId("cups", target, "ScoopLoopback")
+        expect(queues.size == 1L && queues[0L].id == id, "refusing any other destination")
+        expect(service.defaultPrinter().success()?.id == Some(id), "default not resolved")
+        if (scenario == "wrong-target") {
+            expectError(service.describe(id).waitForResult(), PrintErrorKind.PrinterNotFound)
+            return
+        }
+        val caps = service.describe(id).success()
+        expect(
+            caps.maxCopies == 9 && caps.supportsPageRanges && caps.supportsCollate,
+            "capability mismatch"
+        )
+        expect(caps.resolutions[0L] == PrintResolution(300, 600), "asymmetric DPI")
+        expect(caps.media[0L].width > 595.0 && caps.media[0L].width < 596.0, "invalid A4 width")
+        val document = service
+            .load(PrintSource.Bytes(scoop.compiler.includeBytes("fixture.pdf")))
+            .success()
+        val settings = if (scenario == "defaults")
+            PrintSettings()
+        else
+            PrintSettings(
+                PrintPages
+                    .Ranges(
+                        [PrintPageRange(3L, 5L), PrintPageRange(1L, 2L), PrintPageRange(3L, 4L)]
+                    ),
+                Some(2), Some(true), Some("iso_a4_210x297mm"), Some(PrintOrientation.Portrait),
+                Some(PrintSides.LongEdge), Some(PrintColor.Color), Some(PrintResolution(300, 600)),
+                PrintScale.Fit
+            )
+        val check = service
+            .prepare(PrintRequest(document, PrintTarget.Printer(id), "Testing", settings))
+        if (scenario == "reject") {
+            expectError(check.waitForResult(), PrintErrorKind.UnsupportedSetting)
+            return
+        }
+        if (scenario == "no-pdf") {
+            expectError(check.waitForResult(), PrintErrorKind.Unsupported)
+            return
+        }
+        val plan = check.success()
+        val selected = if (scenario == "defaults") 6L else 3L
+        expect(plan.selectedPageCount == selected, "selection mismatch")
+        val submit = service.submit(plan)
+        if (scenario == "interrupt" || scenario == "no-count") {
+            val observer = submit
+                .onProgress { progress ->
+                    if (progress.phase == PrintPhase.Sending && progress.completed > 0L)
+                        submit.requestCancel()
+                }
+            try {
+                when (submit.waitForResult()) {
+                    case PrintResult.Cancelled -> expect(scenario == "interrupt", "missing count")
+                    case PrintResult.Indeterminate(_, val ref) ->
+                        expect(scenario == "no-count" && ref?.id == Some("73"), "cleanup failed")
+                    else -> throw IllegalStateException(Some("unexpected upload result"))
+                }
+            } finally {
+                observer.close()
+            }
+            return
+        }
+        if (scenario == "changed") {
+            expectError(submit.waitForResult(), PrintErrorKind.PlanChanged)
+            return
+        }
+        if (scenario == "send-rejected") {
+            expectError(submit.waitForResult(), PrintErrorKind.UnsupportedSetting)
+            return
+        }
+        if (scenario == "lost" || scenario == "lost-create" || scenario == "wrong-printer") {
+            when (submit.waitForResult()) {
+                case PrintResult.Indeterminate(_, val ref) ->
+                    expect(
+                        (ref?.id != None) == (scenario != "lost-create"),
+                        "unexpected job reference"
+                    )
+                else -> throw IllegalStateException(Some("lost response should not be retried"))
+            }
+            return
+        }
+        val receipt = submit.success()
+        if (scenario == "private") {
+            expect(!receipt.canQuery && !receipt.canCancel, "unsafe job identity")
+            expectError(
+                service.cancelJob(receipt.job!!).waitForResult(),
+                PrintErrorKind.JobNotFound
+            )
+            return
+        }
+        expect(receipt.canQuery && receipt.canCancel, "missing job identity")
+        val job = receipt.job!!
+        expect(job.printer == id && job.id == "73", "wrong job")
+        if (scenario == "reused") {
+            expectError(service.cancelJob(job).waitForResult(), PrintErrorKind.JobNotFound)
+            return
+        }
+        expect(
+            service.query(job).success().state == PrintJobState.Pending,
+            "missing pending job"
+        )
+        if (scenario == "lost-cancel") {
+            when (service.cancelJob(job).waitForResult()) {
+                case PrintResult.Indeterminate(_, val ref) ->
+                    expect(ref?.id == Some(job.id), "lost cancellation reference")
+                else -> throw IllegalStateException(Some("expected uncertain cancellation"))
+            }
+            return
+        }
+        expect(service.cancelJob(job).success() == CancelDisposition.Requested, "cancel failed")
+        expect(
+            service.query(job).success().state == PrintJobState.Canceled,
+            "missing cancellation"
+        )
+        expect(
+            service.cancelJob(job).success() == CancelDisposition.AlreadyTerminal,
+            "cancelled twice"
+        )
+    } finally {
+        service.close()
+    }
+}

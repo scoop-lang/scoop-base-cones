@@ -1,0 +1,65 @@
+package scoop.examples.printing
+
+import scoop.printing.*
+import scoop.platform.fs.Path
+
+private fun <T> checkResult(op: PrintOperation<T>, action: (T) -> Int): Int = when (op
+    .waitForResult()
+) {
+    case Success(val value) -> action(value)
+
+    case Failed(val error) -> {
+        eprintln(error.message)
+        1
+    }
+
+    case Cancelled -> 2
+
+    case Indeterminate(val error, val job) -> {
+        eprintln(error.message)
+        eprintln("Check the queue before retrying. Job: " + (job?.id ?: "unknown"))
+        3
+    }
+}
+
+fun main(args: Array<String>): Int {
+    if (args.size != 4L || (args[1L] != "--prepare" && args[1L] != "--submit")) {
+        println("Usage: printing-cli --prepare|--submit QUEUE FILE.pdf")
+        return 2
+    }
+    return openPrintService()
+        .use { service ->
+            checkResult(service.printers()) printers@{ queues ->
+                var target: PrinterId? = None
+                for (queue in queues) {
+                    if (queue.id.queue != args[2L] || queue.id.instance != None) continue
+                    if (target != None) {
+                        eprintln("Ambiguous queue")
+                        return@printers 1
+                    }
+                    target = Some(queue.id)
+                }
+                if (target == None) {
+                    eprintln("Queue not found")
+                    return@printers 1
+                }
+                val destination = target!!
+                val source = PrintSource.File(Path.fromString(args[3L]))
+                checkResult(service.load(source)) { document ->
+                    val request = PrintRequest(document, PrintTarget.Printer(destination))
+                    checkResult(service.prepare(request)) { plan ->
+                        println(
+                            plan.printerId.queue + " / pages " + plan.selectedPageCount.toString()
+                        )
+                        if (args[1L] == "--prepare")
+                            0
+                        else
+                            checkResult(service.submit(plan)) { receipt ->
+                                println("Submitted job " + (receipt.job?.id ?: "(untracked)"))
+                                0
+                            }
+                    }
+                }
+            }
+        }
+}

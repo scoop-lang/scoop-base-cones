@@ -1,0 +1,153 @@
+package scoop.printing
+
+/** Local construction only. No application, device enumeration or default printer is required. */
+public fun openPrintService(): PrintService = PrintService(platformBackend())
+
+internal class PrintWork(val cancel: () -> Unit, val run: () -> Unit)
+
+/** Close the service after its last client. Closing never retracts submitted jobs. */
+public class PrintService internal constructor(private val backend: DeviceBackend) : Closeable {
+    internal val dispatch = PrintDispatch()
+    private val owner = PrintPlanOwner()
+    public val capabilities: PrintCapabilities get() = backend.capabilities
+
+    private fun <T> start(
+        phase: PrintPhase,
+        control: Boolean = false,
+        work: (PrintOperation<T>) -> PrintResult<T>
+    ): PrintOperation<T> {
+        val operation = PrintOperation<T>(dispatch)
+        val accepted = dispatch
+            .enqueue(
+                PrintWork({ operation.requestCancel() }) {
+                    val value: PrintResult<T> = try {
+                        if (operation.isCancellationRequested)
+                            PrintResult.Cancelled
+                        else {
+                            operation.report(phase)
+                            if (operation.isCancellationRequested)
+                                PrintResult.Cancelled
+                            else
+                                work(operation)
+                        }
+                    } catch (_: Throwable) {
+                        val problem = PrintError(
+                            PrintErrorKind.Backend,
+                            "print backend failure"
+                        )
+                        // An unexpected exception after a mutating call may hide a successful job.
+                        val state = operation.phase
+                        if (state ==
+                            PrintPhase.Creating ||
+                            state ==
+                            PrintPhase.Sending ||
+                            state ==
+                            PrintPhase.Finishing ||
+                            state ==
+                            PrintPhase.CleaningUp ||
+                            state ==
+                            PrintPhase.Cancelling
+                        )
+                            PrintResult.Indeterminate(problem, None)
+                        else
+                            PrintResult.Failed(problem)
+                    }
+                    operation.complete(value)
+                },
+                control
+            )
+        if (!accepted)
+            operation
+                .complete(PrintResult.Failed(PrintError(PrintErrorKind.Busy, "print queue full")))
+        return operation
+    }
+
+    public fun load(source: PrintSource, policy: PrintPolicy = PrintPolicy()): PrintOperation<
+        PrintDocument
+    > = start<PrintDocument>(PrintPhase.Reading) { op ->
+        loadPrintDocument(source, policy) { op.isCancellationRequested }
+    }
+
+    public fun printers(): PrintOperation<Array<PrinterInfo>> = start<Array<PrinterInfo>>(
+        PrintPhase.Checking
+    ) { _ -> backend.printers() }
+
+    public fun defaultPrinter(): PrintOperation<PrinterInfo?> = start<PrinterInfo?>(
+        PrintPhase.Checking
+    ) { _ -> backend.defaultPrinter() }
+
+    public fun describe(id: PrinterId): PrintOperation<PrinterCapabilities> = start<
+        PrinterCapabilities
+    >(PrintPhase.Checking) { _ -> backend.describe(id) }
+
+    private fun resolve(target: PrintTarget, settings: PrintSettings): PrintResult<
+        PrinterCapabilities
+    > = when (target) {
+        case Printer(val id) -> backend.preflight(id, settings)
+        case Default ->
+            backend
+                .defaultPrinter()
+                .andThen { info ->
+                    if (info == None)
+                        PrintResult
+                            .Failed(
+                                PrintError(PrintErrorKind.NoDefaultPrinter, "no default printer")
+                            )
+                    else
+                        backend.preflight(info!!.id, settings)
+                }
+    }
+
+    /** Resolves the default once, pins the destination and never creates a spooler job. */
+    public fun prepare(request: PrintRequest): PrintOperation<PrintPlan> = start<PrintPlan>(
+        PrintPhase.Checking
+    ) { op ->
+        if (!capabilities.directSubmit) return@start unsupportedPrintOperation<PrintPlan>()
+        if (!request.document.permissions.print || !request.document.highQualityPrint)
+            return@start PrintResult
+                .Failed(PrintError(PrintErrorKind.PermissionDenied, "printing denied"))
+        return@start resolve(request.target, request.settings)
+            .andThen { device -> preparePrintPlan(request, device, owner) }
+            .andThen { plan ->
+                if (op.isCancellationRequested) return@andThen PrintResult.Cancelled
+                return@andThen backend.validate(plan).andThen { _ -> PrintResult.Success(plan) }
+            }
+    }
+
+    /** Each explicit call is a new job. Never substitute a new default printer. */
+    public fun submit(plan: PrintPlan): PrintOperation<PrintReceipt> {
+        if (!(plan.owner === owner))
+            throw IllegalArgumentException(Some("print plan belongs to another service"))
+        return start<PrintReceipt>(PrintPhase.Checking) { op ->
+            backend
+                .preflight(plan.printerId, plan.settings)
+                .andThen<PrinterCapabilities, Unit> { current ->
+                    val error = validatePrintPlan(plan, current)
+                    if (error != None) return@andThen PrintResult.Failed(error!!)
+                    return@andThen PrintResult.Success(Unit)
+                }
+                .andThen { _ ->
+                    if (op.isCancellationRequested) return@andThen PrintResult.Cancelled
+                    op.report(PrintPhase.Creating)
+                    if (op.isCancellationRequested) return@andThen PrintResult.Cancelled
+                    return@andThen backend.submit(plan, op)
+                }
+        }
+    }
+
+    public fun query(job: PrintJobRef): PrintOperation<PrintJobSnapshot> = start<PrintJobSnapshot>(
+        PrintPhase.Querying,
+        true
+    ) { _ -> backend.query(job) }
+
+    public fun cancelJob(job: PrintJobRef): PrintOperation<CancelDisposition> = start<
+        CancelDisposition
+    >(PrintPhase.Cancelling, true) { _ -> backend.cancelJob(job) }
+
+    public fun requestClose() {
+        dispatch.requestClose()
+    }
+    public override fun close() {
+        dispatch.close()
+    }
+}

@@ -1,0 +1,64 @@
+package scoop.printing
+
+import scoop.test.*
+
+private class FakeHost {
+    var next: (() -> Unit)? = None
+    var callbacks = 0
+}
+
+@Test
+private class ScheduledLoadTest {
+    @Test
+    fun closingBeforeDispatchCancelsOnceAndStaleTurnsAreSafe() {
+        val service = openPrintService()
+        assertFalse(service.capabilities.directSubmit)
+        when (service.printers().result!!) {
+            case Failed(val e) -> assertEquals(PrintErrorKind.Unsupported, e.kind)
+            else -> fail(Some("browser must not expose a fake queue"))
+        }
+        val host = FakeHost()
+        val operation = service
+            .loadScheduled(PrintSource.Bytes(modelPdf()), PrintPolicy()) { turn ->
+                host.next = Some(turn)
+                true
+            }
+
+        operation.onComplete { _ -> host.callbacks += 1 }
+        service.close()
+        val turn = host.next!!
+        turn()
+        service.close()
+        when (operation.result!!) {
+            case Cancelled -> {}
+            else -> fail(Some("the host closed before reading the PDF"))
+        }
+        assertEquals(1, host.callbacks)
+    }
+
+    @Test
+    fun cancellationMayBeRequestedBeforeTheFirstBatch() {
+        openPrintService()
+            .use { service ->
+                val source = PrintSource.Bytes(modelPdf())
+                val policy = PrintPolicy()
+                val host = FakeHost()
+                val operation = service
+                    .loadScheduled(source, policy) { turn ->
+                        host.next = Some(turn)
+                        true
+                    }
+                operation.requestCancel()
+                val turn = host.next!!
+                turn()
+                when (operation.result!!) {
+                    case Cancelled -> {}
+                    else -> fail(Some("cancelled read returned a document"))
+                }
+                when (service.loadScheduled(source, policy) { _ -> false }.result!!) {
+                    case Failed(val e) -> assertEquals(PrintErrorKind.Unavailable, e.kind)
+                    else -> fail(Some("scheduler rejection left a pending operation"))
+                }
+            }
+    }
+}

@@ -1,0 +1,39 @@
+package scoop.printing
+
+import scoop.collections.sortedBy
+
+/**
+ * Validate, sort and coalesce overlapping or adjacent page ranges. Does not enumerate pages.
+ * The result is nonempty, zero-based and half-open even when All is requested.
+ */
+public fun normalizePrintPages(
+    pages: PrintPages,
+    pageCount: Long
+): PrintResult<Array<PrintPageRange>> {
+    if (pageCount <= 0L)
+        return PrintResult.Failed(PrintError(PrintErrorKind.InvalidDocument, "PDF has no pages"))
+    val ranges = when (pages) {
+        case PrintPages.All -> return PrintResult.Success([PrintPageRange(0L, pageCount)])
+        case PrintPages.Ranges(val input) -> input
+    }
+    if (ranges.size == 0L)
+        return PrintResult.Failed(invalidPrintSetting("pages", "empty selection"))
+    for (item in ranges) {
+        if (item.start < 0L || item.endExclusive <= item.start || item.endExclusive > pageCount)
+            return PrintResult.Failed(invalidPrintSetting("pages", "invalid page range"))
+    }
+    val sorted = ranges.sortedBy { range -> range.start }
+    val merged = ArrayList<PrintPageRange>()
+    var active = sorted[0L]
+    for (i in 1L..<sorted.size) {
+        val item = sorted[i]
+        if (item.start > active.endExclusive) {
+            merged.add(active)
+            active = item
+        } else if (item.endExclusive > active.endExclusive) {
+            active = PrintPageRange(active.start, item.endExclusive)
+        }
+    }
+    merged.add(active)
+    return PrintResult.Success(merged.toArray())
+}

@@ -1,0 +1,119 @@
+package scoop.printing
+
+import scoop.platform.concurrent.Mutex
+
+/** A subscription owns the callback. Dropping the callback must not delay the print worker. */
+private class PrintListener<T>(private val lock: Mutex, private var callback: ((T) -> Unit)?) :
+    Closeable {
+    internal fun dropLocked() {
+        callback = None
+    }
+    public override fun close() {
+        lock.withLock { dropLocked() }
+    }
+
+    fun deliver(value: T, last: Boolean) {
+        val action = lock
+            .withLock {
+                val next = callback
+                if (last) callback = None
+                return@withLock next
+            } ?:
+            return
+        try {
+            action(value)
+        } catch (_: Throwable) {
+            // A faulty observer must never abort a driver call, change its outcome or starve others.
+        }
+    }
+}
+
+/** One request. Completion is immutable and callbacks can run on a worker or registering thread. */
+public class PrintOperation<T> internal constructor(internal val dispatch: PrintDispatch) {
+    public val operationId = PrintOperationId()
+    internal val lock = Mutex()
+    internal val ready = PrintSignal(lock)
+    private var outcome: PrintResult<T>? = None
+    private var cancelled = false
+    private var latest: PrintProgress? = None
+    private val listeners = ArrayList<PrintListener<PrintResult<T>>>()
+    private val updates = ArrayList<PrintListener<PrintProgress>>()
+
+    public val result: PrintResult<T>? get() = lock.withLock { outcome }
+    public val progress: PrintProgress? get() = lock.withLock { latest }
+    public val phase: PrintPhase
+        get() = lock
+            .withLock {
+                if (hasLockedResult()) PrintPhase.Done else latest?.phase ?: PrintPhase.Queued
+            }
+    public val isCancellationRequested: Boolean get() = lock.withLock { cancelled }
+
+    /** Cooperative cancellation. Use cancelJob for jobs already handed to the spooler. */
+    public fun requestCancel() {
+        lock.withLock<Unit> { if (!hasLockedResult()) cancelled = true }
+    }
+
+    public fun onComplete(callback: (PrintResult<T>) -> Unit): Closeable {
+        val listener = PrintListener<PrintResult<T>>(lock, Some(callback))
+        val settled = lock
+            .withLock {
+                if (!hasLockedResult()) listeners.add(listener)
+                return@withLock outcome
+            }
+        when (settled) {
+            case Some(val value) -> listener.deliver(value, true)
+
+            case None -> {}
+        }
+        return listener
+    }
+
+    /** Observes future progress. Read progress to get the last local update. */
+    public fun onProgress(callback: (PrintProgress) -> Unit): Closeable {
+        val listener = PrintListener<PrintProgress>(lock, Some(callback))
+        val ended = lock
+            .withLock {
+                if (!hasLockedResult()) updates.add(listener)
+                return@withLock hasLockedResult()
+            }
+        if (ended) listener.close()
+        return listener
+    }
+
+    internal fun report(phase: PrintPhase, completed: Long = 0L, total: Long? = None) {
+        val event = PrintProgress(phase, completed, total)
+        val targets = lock
+            .withLock<Array<PrintListener<PrintProgress>>?> {
+                if (hasLockedResult()) return@withLock None
+                latest = Some(event)
+                return@withLock Some(updates.toArray())
+            } ?:
+            return
+        for (listener in targets)
+            listener.deliver(event, false)
+    }
+
+    internal fun complete(value: PrintResult<T>) {
+        val targets = lock
+            .withLock<Array<PrintListener<PrintResult<T>>>?> {
+                if (hasLockedResult()) return@withLock None
+                outcome = Some(value)
+                val pending = listeners.toArray()
+                listeners.clear()
+                for (listener in updates)
+                    listener.dropLocked()
+                updates.clear()
+                ready.broadcast()
+                return@withLock Some(pending)
+            } ?:
+            return
+        for (listener in targets)
+            listener.deliver(value, true)
+    }
+
+    internal fun waitLockedResult(): PrintResult<T> = outcome!!
+    internal fun hasLockedResult(): Boolean = when (outcome) {
+        case Some(_) -> true
+        case None -> false
+    }
+}

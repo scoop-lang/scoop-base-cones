@@ -1,0 +1,210 @@
+package scoop.printing
+
+internal fun platformBackend(): DeviceBackend = WindowsBackend()
+
+private class WindowsBackend : DeviceBackend {
+    public override val capabilities = PrintCapabilities(
+        enumerate = true, defaultPrinter = true, describe = true, directSubmit = true, queryJob =
+            true, cancelJob = true
+    )
+
+    public override fun printers(): PrintResult<Array<PrinterInfo>> = withQueues { ctx ->
+        val printers = ArrayList<PrinterInfo>()
+        @Unsafe {
+            for (i in 0..<winCount(ctx)) {
+                val info = readQueue(ctx, i) ?:
+                    return@withQueues PrintResult.Failed(winError(winStatus(ctx)))
+                printers.add(info)
+            }
+        }
+        PrintResult.Success(printers.toArray())
+    }
+
+    public override fun defaultPrinter(): PrintResult<PrinterInfo?> = withQueues { ctx ->
+        @Unsafe {
+            for (i in 0..<winCount(ctx)) {
+                if (winIsDefault(ctx, i) != 0) {
+                    val info = readQueue(ctx, i) ?:
+                        return@withQueues PrintResult.Failed(winError(winStatus(ctx)))
+                    return@withQueues PrintResult.Success(Some(info))
+                }
+            }
+            if (winHasDefault(ctx) != 0)
+                return@withQueues PrintResult
+                    .Failed(PrintError(PrintErrorKind.PrinterNotFound, "default queue unavailable"))
+        }
+        PrintResult.Success(None)
+    }
+
+    public override fun describe(id: PrinterId): PrintResult<PrinterCapabilities> = withWinQueue(
+        id
+    ) { queue -> queue.inspect() }
+
+    public override fun preflight(id: PrinterId, settings: PrintSettings): PrintResult<
+        PrinterCapabilities
+    > = withWinQueue(id) { queue ->
+        queue.configured(settings) { _, _, caps -> PrintResult.Success(caps) }
+    }
+
+    public override fun validate(plan: PrintPlan): PrintResult<Unit> = PrintResult.Success(Unit)
+
+    public override fun submit(
+        plan: PrintPlan,
+        operation: PrintOperation<PrintReceipt>
+    ): PrintResult<PrintReceipt> = withWinQueue(plan.printerId) { queue ->
+        queue
+            .configured(plan.settings) { dc, geometry, caps ->
+                val changed = validatePrintPlan(plan, caps)
+                if (changed != None)
+                    PrintResult.Failed(changed!!)
+                else
+                    sendToWindows(queue, dc, geometry, plan, operation)
+            }
+    }
+
+    public override fun query(job: PrintJobRef): PrintResult<PrintJobSnapshot> = withWinQueue(
+        job.printer
+    ) { queue -> queue.query(job) }
+
+    public override fun cancelJob(job: PrintJobRef): PrintResult<CancelDisposition> = withWinQueue(
+        job.printer
+    ) { queue -> queue.cancel(job) }
+}
+
+internal class WinQueue(val ctx: Ptr<Unit>, val index: Int, val info: PrinterInfo) {
+    fun inspect(): PrintResult<PrinterCapabilities> {
+        @Unsafe {
+            val error = winInspect(ctx, index)
+            if (error != 0) return PrintResult.Failed(winError(error))
+            return PrintResult.Success(readCapabilities(ctx, info))
+        }
+    }
+}
+
+internal fun <T> withWinQueue(id: PrinterId, read: (WinQueue) -> PrintResult<T>): PrintResult<T> {
+    if (id.backend != "winspool") return unsupportedPrintOperation()
+    return withQueues { ctx ->
+        @Unsafe {
+            for (i in 0..<winCount(ctx)) {
+                val info = readQueue(ctx, i) ?:
+                    return@withQueues PrintResult.Failed(winError(winStatus(ctx)))
+                if (info.id == id) return@withQueues read(WinQueue(ctx, i, info))
+            }
+        }
+        PrintResult
+            .Failed(PrintError(PrintErrorKind.PrinterNotFound, "queue is no longer configured"))
+    }
+}
+
+private fun <T> withQueues(read: (Ptr<Unit>) -> PrintResult<T>): PrintResult<T> {
+    @Unsafe {
+        val ctx = winOpen() ?:
+            return PrintResult
+                .Failed(PrintError(PrintErrorKind.Backend, "cannot allocate spooler context"))
+        try {
+            val error = winStatus(ctx)
+            if (error != 0) return PrintResult.Failed(winError(error))
+            return read(ctx)
+        } finally {
+            winClose(ctx)
+        }
+    }
+}
+
+private fun readQueue(ctx: Ptr<Unit>, index: Int): PrinterInfo? {
+    @Unsafe {
+        val name = String.fromCString(winName(ctx, index) ?: return None)
+        // UNC names already include the server and are unique in the connected list.
+        val id = PrinterId("winspool", "", name)
+        return Some(PrinterInfo(id, name, winIsDefault(ctx, index) != 0))
+    }
+}
+
+private fun readCapabilities(ctx: Ptr<Unit>, info: PrinterInfo): PrinterCapabilities {
+    @Unsafe {
+        val caps = winCaps(ctx)
+        val state = when (caps.state) {
+            3 -> PrinterStatus.Idle
+            4 -> PrinterStatus.Processing
+            5 -> PrinterStatus.Stopped
+            -1 -> PrinterStatus.Offline
+            else -> PrinterStatus.Unknown
+        }
+        val location = when (winLocation(ctx)) {
+            case Some(val text) -> Some(String.fromCString(text))
+            case None -> None
+        }
+        val media = ArrayList<PrintMedia>()
+        var defaultMedia: String? = None
+        for (i in 0..<caps.mediaCount) {
+            val item = winMedium(ctx, i)
+            if (item.id <= 0 || item.width <= 0 || item.height <= 0) continue
+            val id = item.id.toString()
+            // DC_PAPERSIZE is in tenths of a millimeter, always in portrait orientation.
+            media
+                .add(
+                    PrintMedia(
+                        id, item.width.toDouble() * 72.0 / 254.0,
+                        item.height.toDouble() * 72.0 / 254.0
+                    )
+                )
+            if (item.id == caps.paper) defaultMedia = Some(id)
+        }
+        val resolutions = ArrayList<PrintResolution>()
+        for (i in 0..<caps.resolutionCount) {
+            val dpi = winDpi(ctx, i)
+            if (dpi.x > 0 && dpi.y > 0) resolutions.add(PrintResolution(dpi.x, dpi.y))
+        }
+        val defaultOrientation = when (caps.direction) {
+            1 -> Some(PrintOrientation.Portrait)
+            2 -> Some(PrintOrientation.Landscape)
+            else -> None
+        }
+        return PrinterCapabilities(
+            info.{location: location, status: state},
+            maxCopies = if (caps.copies > 0) caps.copies else 1,
+            supportsCollate = caps.collate == 1,
+            media = media.toArray(),
+            orientations = when (caps.orientation) {
+                90, 270 -> [PrintOrientation.Portrait, PrintOrientation.Landscape]
+                0 -> [PrintOrientation.Portrait]
+                else -> []
+            },
+            sides = when (caps.duplex) {
+                1 -> [PrintSides.OneSided, PrintSides.LongEdge, PrintSides.ShortEdge]
+                0 -> [PrintSides.OneSided]
+                else -> []
+            },
+            colors = when (caps.color) {
+                1 -> [PrintColor.Color, PrintColor.Monochrome]
+                0 -> [PrintColor.Monochrome]
+                else -> []
+            },
+            resolutions = resolutions.toArray(),
+            defaultMedia = defaultMedia,
+            defaultOrientation = defaultOrientation, handlesPages = true,
+            supportsPageRanges = true, scales = [
+                PrintScale.ActualSize,
+                PrintScale.ShrinkToFit,
+                PrintScale.Fit
+            ]
+        )
+    }
+}
+
+internal fun winError(code: Int, job: Boolean = false): PrintError {
+    val kind = when (code) {
+        2, 1801, 3012 -> PrintErrorKind.PrinterNotFound
+        5 -> PrintErrorKind.PermissionDenied
+        86, 1326, 1459 -> PrintErrorKind.InteractionRequired
+        50 -> PrintErrorKind.UnsupportedSetting
+        87, 1168 -> if (job) PrintErrorKind.JobNotFound else PrintErrorKind.Backend
+        53, 1062, 1722, 1797 -> PrintErrorKind.Unavailable
+        170, 1237 -> PrintErrorKind.Busy
+        else -> PrintErrorKind.Backend
+    }
+    return PrintError(
+        kind, f"Winspool request failed (${code})",
+        nativeDomain = Some("Win32"), nativeCode = Some(code.toLong())
+    )
+}

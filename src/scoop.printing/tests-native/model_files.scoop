@@ -1,0 +1,40 @@
+package scoop.printing
+
+import scoop.pdf.reader.PdfReadLimits
+import scoop.platform.fs.*
+import scoop.test.*
+
+@Test
+private class PrintFileTests {
+    @Test
+    fun `reading a file enforces the byte limit and releases its original path`() {
+        val path = createTempFile()
+        try {
+            val bytes = modelPdf()
+            path.writeAllBytes(bytes)
+            val source = PrintSource.File(path)
+            val policy = PrintPolicy(PdfReadLimits(maxInputBytes = bytes.size - 1L))
+            when (loadPrintDocument(source, policy)) {
+                case PrintResult.Failed(val error) ->
+                    assertEquals(PrintErrorKind.LimitExceeded, error.kind)
+                else -> fail(Some("expected to reject an oversized input file"))
+            }
+            val exact = PrintPolicy(PdfReadLimits(maxInputBytes = bytes.size))
+            val document = when (loadPrintDocument(source, exact)) {
+                case PrintResult.Success(val value) -> value
+                else -> fail(Some("expected a complete file snapshot"))
+            }
+            path.writeText("replacement")
+            assertEquals(6L, document.pageCount)
+            assertEquals(bytes.size, document.bytes.size)
+            for (i in 0L..<bytes.size)
+                assertEquals(bytes[i], document.bytes[i])
+        } finally {
+            path.delete()
+        }
+        when (loadPrintDocument(PrintSource.File(path), PrintPolicy())) {
+            case PrintResult.Failed(val error) -> assertEquals(PrintErrorKind.Io, error.kind)
+            else -> fail(Some("expected to reject a missing input file"))
+        }
+    }
+}

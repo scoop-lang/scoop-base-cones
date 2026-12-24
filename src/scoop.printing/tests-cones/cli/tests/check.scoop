@@ -1,0 +1,11 @@
+package scoop.tests.printing
+
+import scoop.test.*
+
+@Test
+private class ConsumerTest {
+    @Test
+    fun `consumer with no UI or direct PDF dependency can validate input`() {
+        assertTrue(rejectsInvalidPdf())
+    }
+}

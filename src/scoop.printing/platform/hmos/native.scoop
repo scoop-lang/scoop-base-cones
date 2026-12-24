@@ -1,0 +1,71 @@
+package scoop.printing
+
+// Strings are borrowed until the next select() or close(). Copy them before either call.
+@CLayout
+internal struct HmosInfo(
+    val name: Ptr<Byte>?,
+    val location: Ptr<Byte>?,
+    val isDefault: Int,
+    val state: Int
+)
+
+@CLayout
+internal struct HmosCaps(
+    val medium: Ptr<Byte>?,
+    val source: Ptr<Byte>?,
+    val mediaType: Ptr<Byte>?,
+    val revision: Ptr<Byte>,
+    val copies: Int,
+    val orientations: Int,
+    val sides: Int,
+    val colors: Int,
+    val mediaCount: Int,
+    val orientation: Int
+)
+
+@CLayout
+internal struct HmosMedia(val id: Ptr<Byte>?, val width: Int, val height: Int)
+
+@CLayout
+internal struct HmosOptions(val copies: Int, val orientation: Int, val sides: Int, val color: Int)
+
+@Extern(name = "scoop_print_hmos_supported")
+internal fun hmosSupported(): Int
+
+@Extern(name = "scoop_print_hmos_open")
+internal fun hmosOpen(): Ptr<Unit>?
+
+@Extern(name = "scoop_print_hmos_close")
+internal fun hmosClose(ctx: Ptr<Unit>)
+
+@Extern(name = "scoop_print_hmos_error")
+internal fun hmosStatus(ctx: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_hmos_count")
+internal fun hmosCount(ctx: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_hmos_id")
+internal fun hmosId(ctx: Ptr<Unit>, index: Int): Ptr<Byte>?
+
+@Extern(name = "scoop_print_hmos_select")
+internal fun hmosSelect(ctx: Ptr<Unit>, index: Int): Int
+
+@Extern(name = "scoop_print_hmos_info")
+internal fun hmosInfo(ctx: Ptr<Unit>): HmosInfo
+
+@Extern(name = "scoop_print_hmos_caps")
+internal fun hmosCaps(ctx: Ptr<Unit>): HmosCaps
+
+@Extern(name = "scoop_print_hmos_media")
+internal fun hmosMedia(ctx: Ptr<Unit>, index: Int): HmosMedia
+
+@Extern(name = "scoop_print_hmos_write")
+internal fun hmosWrite(ctx: Ptr<Unit>, data: Ptr<Byte>, length: Long, offset: Long, size: Long): Int
+
+@Extern(name = "scoop_print_hmos_submit")
+internal fun hmosSubmit(
+    ctx: Ptr<Unit>,
+    title: Ptr<Byte>,
+    medium: Ptr<Byte>,
+    options: HmosOptions
+): Int

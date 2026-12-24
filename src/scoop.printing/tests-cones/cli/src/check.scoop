@@ -1,0 +1,11 @@
+package scoop.tests.printing
+
+import scoop.printing.*
+
+public fun rejectsInvalidPdf(): Boolean = openPrintService()
+    .use { service ->
+        when (service.load(PrintSource.Bytes([0.toByte()])).waitForResult()) {
+            case Failed(val error) -> error.kind == PrintErrorKind.InvalidDocument
+            else -> false
+        }
+    }

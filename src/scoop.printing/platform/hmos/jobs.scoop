@@ -1,0 +1,134 @@
+package scoop.printing
+
+/** API 26 specifies millimetres. OpenHarmony also reports thousandths of an inch.
+ * Only expose explicit media choices when the named size confirms the units.
+ * Unlisted defaults still pass through to the service unchanged.
+ */
+internal fun hmosPaper(id: String, width: Int, height: Int): PrintMedia? {
+    val mm = 72.0 / 25.4
+    val sheet = when (id) {
+        "ISO_A3" -> PrintMedia(id, 297.0 * mm, 420.0 * mm)
+        "ISO_A4" -> PrintMedia(id, 210.0 * mm, 297.0 * mm)
+        "ISO_A5" -> PrintMedia(id, 148.0 * mm, 210.0 * mm)
+        "NA_LETTER" -> PrintMedia(id, 612.0, 792.0)
+        "NA_LEGAL" -> PrintMedia(id, 612.0, 1008.0)
+        else -> return None
+    }
+    val scale = if (width > 1000) 72.0 / 1000.0 else mm
+    val dx = width.toDouble() * scale - sheet.width
+    val dy = height.toDouble() * scale - sheet.height
+    if (dx < -2.0 || dx > 2.0 || dy < -2.0 || dy > 2.0) return None
+    return Some(sheet)
+}
+
+internal fun hmosOptions(settings: PrintSettings): HmosOptions {
+    val orientation = when (settings.orientation) {
+        case Some(PrintOrientation.Portrait) -> 0
+        case Some(PrintOrientation.Landscape) -> 1
+        case None -> -1
+    }
+    val sides = when (settings.sides) {
+        case Some(PrintSides.OneSided) -> 0
+        case Some(PrintSides.LongEdge) -> 1
+        case Some(PrintSides.ShortEdge) -> 2
+        case None -> -1
+    }
+    val color = when (settings.color) {
+        case Some(PrintColor.Monochrome) -> 0
+        case Some(PrintColor.Color) -> 1
+        case None -> -1
+    }
+    return HmosOptions(settings.copies ?: 0, orientation, sides, color)
+}
+
+internal fun hmosError(code: Int): PrintError {
+    val kind = when (code) {
+        -1 -> PrintErrorKind.Unsupported
+        -2 -> PrintErrorKind.Unavailable
+        -4 -> PrintErrorKind.Io
+        201 -> PrintErrorKind.PermissionDenied
+        401 -> PrintErrorKind.InvalidSetting
+        24300002 -> PrintErrorKind.Unavailable
+        24300003 -> PrintErrorKind.Unavailable
+        24300004 -> PrintErrorKind.Unavailable
+        24300005 -> PrintErrorKind.PrinterNotFound
+        24300006 -> PrintErrorKind.InvalidSetting
+        24300007 -> PrintErrorKind.Io
+        else -> PrintErrorKind.Backend
+    }
+    val detail = when (code) {
+        -1 -> "print framework unavailable"
+        -2 -> "printer or print service unavailable"
+        -3 -> "invalid printer data"
+        -4 -> "could not stage PDF for printing"
+        201 -> "ohos.permission.PRINT is required"
+        24300005 -> "printer is not connected"
+        else -> "HarmonyOS print service error"
+    }
+    if (code < 0) return PrintError(kind, detail)
+    return PrintError(
+        kind,
+        detail,
+        nativeDomain = Some("OH_Print"),
+        nativeCode = Some(code.toLong())
+    )
+}
+
+internal fun hmosReceipt(id: PrinterId, status: Int): PrintResult<PrintReceipt> {
+    // No job ID is returned. A job-state callback without user context cannot
+    // be safely correlated with concurrent requests or late events.
+    if (status == 0) return PrintResult.Success(PrintReceipt(id, None, false, false))
+    val error = hmosError(status)
+    if (status < 0 || status == 201 || status == 401 || status == 24300005 || status == 24300006)
+        return PrintResult.Failed(error)
+    // Transport, server and unspecified errors may follow a successful handoff.
+    return PrintResult.Indeterminate(error, None)
+}
+
+private fun submitPdf(ctx: Ptr<Unit>, plan: PrintPlan): Int {
+    val options = hmosOptions(plan.settings)
+    val paper = plan.settings.media ?: ""
+    @Unsafe {
+        return plan
+            .jobName
+            .withCString { name ->
+                @Unsafe {
+                    return@withCString paper
+                        .withCString { medium ->
+                            @Unsafe {
+                                return@withCString hmosSubmit(ctx, name, medium, options)
+                            }
+                        }
+                }
+            }
+    }
+}
+
+internal fun sendHmosJob(
+    ctx: Ptr<Unit>,
+    plan: PrintPlan,
+    op: PrintOperation<PrintReceipt>
+): PrintResult<PrintReceipt> {
+    val bytes = plan.document.bytes
+    var sent = 0L
+    op.report(PrintPhase.Sending, sent, Some(bytes.size))
+    while (sent < bytes.size) {
+        if (op.isCancellationRequested) return PrintResult.Cancelled
+        val offset = sent
+        val size = if (bytes.size - offset > 65536L) 65536L else bytes.size - offset
+        @Unsafe {
+            val status = bytes
+                .withDataPointer { pointer, length ->
+                    @Unsafe {
+                        return@withDataPointer hmosWrite(ctx, pointer, length, offset, size)
+                    }
+                }
+            if (status != 0) return PrintResult.Failed(hmosError(status))
+        }
+        sent += size
+        op.report(PrintPhase.Sending, sent, Some(bytes.size))
+    }
+    op.report(PrintPhase.Finishing)
+    if (op.isCancellationRequested) return PrintResult.Cancelled
+    return hmosReceipt(plan.printerId, submitPdf(ctx, plan))
+}

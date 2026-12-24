@@ -1,0 +1,152 @@
+package scoop.printing
+
+import scoop.collections.any
+import scoop.text.toIntOrNone
+
+/** Zero means unspecified, except for DM_COLLATE where zero explicitly requests false. */
+private fun mode(settings: PrintSettings, paper: Int): WinOptions {
+    val collate = when (settings.collate) {
+        case Some(val enabled) -> if (enabled) 1 else 0
+        case None -> -1
+    }
+    val orientation = when (settings.orientation) {
+        case Some(PrintOrientation.Portrait) -> 1
+        case Some(PrintOrientation.Landscape) -> 2
+        case None -> 0
+    }
+    val sides = when (settings.sides) {
+        case Some(PrintSides.OneSided) -> 1
+        case Some(PrintSides.LongEdge) -> 2
+        case Some(PrintSides.ShortEdge) -> 3
+        case None -> 0
+    }
+    val color = when (settings.color) {
+        case Some(PrintColor.Monochrome) -> 1
+        case Some(PrintColor.Color) -> 2
+        case None -> 0
+    }
+    return WinOptions(
+        settings.copies ?: 0, collate, paper, orientation, sides, color,
+        settings.resolution?.x ?: 0, settings.resolution?.y ?: 0
+    )
+}
+
+/** The DC includes any driver-specific media, orientation and resolution adjustments. */
+internal fun WinGeometry.sheet(id: String): PrintMedia? {
+    if (width <=
+        0 ||
+        height <=
+        0 ||
+        xDpi <=
+        0 ||
+        yDpi <=
+        0 ||
+        printableWidth <=
+        0 ||
+        printableHeight <=
+        0 ||
+        left <
+        0 ||
+        top <
+        0 ||
+        left >
+        width -
+        printableWidth ||
+        top >
+        height -
+        printableHeight
+    )
+        return None
+    val x = 72.0 / xDpi.toDouble()
+    val y = 72.0 / yDpi.toDouble()
+    val area = PrintRect(
+        left.toDouble() * x,
+        top.toDouble() * y,
+        printableWidth.toDouble() * x,
+        printableHeight.toDouble() * y
+    )
+    // For a flush edge, use the same sum as the printable-area check. Multiplying
+    // the full width in one step can round a fraction of a point below that sum.
+    val w = if (left == width - printableWidth) area.x + area.width else width.toDouble() * x
+    val h = if (top == height - printableHeight) area.y + area.height else height.toDouble() * y
+    return Some(PrintMedia(id, w, h, Some(area)))
+}
+
+private fun WinOptions.configuration(geometry: WinGeometry): String = f"${copies}/${collate}/${
+    paper
+}/${orientation}/${sides}/${color}/${geometry.xDpi}/${geometry.yDpi}"
+
+internal fun <T> WinQueue.configured(
+    settings: PrintSettings,
+    useDC: (Ptr<Unit>, WinGeometry, PrinterCapabilities) -> PrintResult<T>
+): PrintResult<T> {
+    val queue = this
+    return inspect()
+        .andThen { capabilities ->
+            val invalid = checkSettings(settings, capabilities)
+            if (invalid != None) return@andThen PrintResult.Failed(invalid!!)
+            val medium = settings.media
+            if (medium != None && !capabilities.media.any { item -> Some(item.id) == medium })
+                return@andThen PrintResult
+                    .Failed(
+                        PrintError(
+                            PrintErrorKind.UnsupportedSetting,
+                            "unknown paper",
+                            Some("media")
+                        )
+                    )
+            val paper = when (medium) {
+                case None -> 0
+                case Some(val id) ->
+                    id.toIntOrNone() ?:
+                        return@andThen PrintResult
+                            .Failed(invalidPrintSetting("media", "invalid paper ID"))
+            }
+            @Unsafe {
+                val selected = winCreate(queue.ctx, queue.index, mode(settings, paper))
+                val dc = selected.dc ?:
+                    return@andThen PrintResult.Failed(winError(winStatus(queue.ctx)))
+                try {
+                    val actual = selected.actual
+                    val geometry = winGeometry(dc)
+                    val sheet = geometry.sheet(actual.paper.toString()) ?:
+                        return@andThen PrintResult
+                            .Failed(
+                                PrintError(PrintErrorKind.Backend, "invalid printer DC geometry")
+                            )
+                    if (settings.resolution !=
+                        None &&
+                        settings.resolution !=
+                        Some(PrintResolution(geometry.xDpi, geometry.yDpi))
+                    )
+                        return@andThen PrintResult
+                            .Failed(
+                                PrintError(
+                                    PrintErrorKind.UnsupportedSetting,
+                                    "driver changed print resolution", Some("resolution")
+                                )
+                            )
+                    // The driver has already applied its orientation to the DC.
+                    // Never rotate a device rectangle again to match a conflicting request.
+                    if (orientPrintMedia(sheet, settings.orientation) != sheet)
+                        return@andThen PrintResult
+                            .Failed(
+                                PrintError(
+                                    PrintErrorKind.UnsupportedSetting,
+                                    "printer DC orientation conflicts with the requested orientation",
+                                    Some("orientation")
+                                )
+                            )
+                    val effective = capabilities.{
+                        media: [sheet],
+                        defaultMedia: Some(sheet.id),
+                        defaultOrientation: None,
+                        configuration: Some(actual.configuration(geometry))
+                    }
+                    return@andThen useDC(dc, geometry, effective)
+                } finally {
+                    winDelete(dc)
+                }
+            }
+        }
+}
