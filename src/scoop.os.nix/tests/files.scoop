@@ -13,7 +13,22 @@ private class UnixFilesTest {
             val fifo = directory.resolve(Path.fromString("管道"))
             assertFailsWith<IllegalArgumentException> { fifo.createFifo(-1) }
             assertFalse(fifo.exists())
-            fifo.createFifo(0x180)
+            try {
+                fifo.createFifo(0x180)
+            } catch (failure: PlatformException) {
+                // The Android shell domain can create files but not FIFOs in /data/local/tmp.
+                if (operatingSystem !=
+                    OperatingSystem.Android ||
+                    failure.kind !=
+                    PlatformErrorKind.PermissionDenied
+                )
+                    throw failure
+                assertTrue(failure.nativeError!!.domain == NativeErrorDomain.PosixErrno)
+                assertEquals(13, failure.nativeError!!.code)
+                assertEquals(fifo.toOsString(), failure.context!!)
+                assertFalse(fifo.exists())
+                return
+            }
             val info = fifo.unixMetadata()
             assertTrue(info.basic.kind == FileKind.Fifo)
             assertEquals(fifo.metadata().permissions, info.basic.permissions)

@@ -7,8 +7,10 @@ import scoop.test.*
 @Test
 private class EpollBackendTest {
     @Test
-    fun `HMOS uses an independent target identity`() {
-        assertEquals(OperatingSystem.Hmos, operatingSystem)
+    fun `epoll targets use an independent OS identity`() {
+        assertTrue(
+            operatingSystem == OperatingSystem.Hmos || operatingSystem == OperatingSystem.Android
+        )
     }
 
     @Test

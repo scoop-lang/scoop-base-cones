@@ -5,6 +5,8 @@ int scoop_platform_operating_system(void) {
     return 0;
 #elif defined(SCOOP_TARGET_OS_HMOS) || defined(__OHOS__)
     return 3;
+#elif defined(SCOOP_TARGET_OS_ANDROID) || defined(__ANDROID__)
+    return 4;
 #else
     return 1;
 #endif

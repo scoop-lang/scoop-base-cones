@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.cli.readline"
-version = "0.1.0"
+version = "0.1.1"
 kind = "library"
 description = "在交互式行编辑器中补全和拆分 scoop.cli 参数"
 categories = ["base", "command-line", "terminal"]
@@ -20,7 +20,7 @@ path = "src"
 
 [[sources]]
 path = "platform/native"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [[sources]]
 path = "platform/wasm"
@@ -31,7 +31,7 @@ path = "tests"
 
 [[test.sources]]
 path = "test-platform/native"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"

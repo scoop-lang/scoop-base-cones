@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.readline"
-version = "0.1.5"
+version = "0.1.6"
 kind = "library"
 description = "交互式行编辑、历史记录、补全和语法高亮"
 categories = ["base", "terminal"]
@@ -20,7 +20,7 @@ path = "src"
 
 [[sources]]
 path = "platform/native"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [[sources]]
 path = "platform/wasm"
@@ -32,14 +32,14 @@ when = { os = ["darwin", "linux", "windows"] }
 
 [[sources]]
 path = "platform/mobile"
-when = { os = ["ios", "hmos"] }
+when = { os = ["ios", "hmos", "android"] }
 
 [[test.sources]]
 path = "tests"
 
 [[test.sources]]
 path = "test-platform/native"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [[test.sources]]
 path = "test-platform/wasm"

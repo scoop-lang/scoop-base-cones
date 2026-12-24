@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.http"
-version = "0.1.4"
+version = "0.1.5"
 kind = "library"
 description = "编解码 HTTP 报文，处理 HTTP/2 会话和 WebSocket 帧"
 categories = ["base", "network"]
@@ -13,10 +13,26 @@ repository = "https://github.com/scoop-lang/scoop-base-cones"
 homepage = "https://scoop-lang.org/"
 documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http/README.md"
 readme = "README.md"
+supported-targets = [
+    "aarch64-apple-darwin",
+    "aarch64-apple-ios",
+    "aarch64-apple-ios-sim",
+    "aarch64-linux-android",
+    "aarch64-unknown-linux-gnu",
+    "aarch64-unknown-linux-musl",
+    "aarch64-unknown-linux-ohos",
+    "armv7-unknown-linux-gnueabihf",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc-ucrt",
+    "x86_64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "x86_64-w64-windows-llvm-mingw-msvcrt",
+    "x86_64-w64-windows-llvm-mingw-ucrt",
+]
 
 [[sources]]
 path = "src"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"

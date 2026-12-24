@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.asyncio"
-version = "0.1.7"
+version = "0.1.8"
 kind = "library"
 description = "异步读写文件和网络数据，管理计时器与子进程"
 categories = ["base", "io"]
@@ -18,6 +18,7 @@ supported-targets = [
     "aarch64-apple-darwin",
     "aarch64-apple-ios",
     "aarch64-apple-ios-sim",
+    "aarch64-linux-android",
     "aarch64-unknown-linux-gnu",
     "aarch64-unknown-linux-musl",
     "aarch64-unknown-linux-ohos",
@@ -32,7 +33,7 @@ supported-targets = [
 
 [[sources]]
 path = "src"
-when = { os = ["darwin", "ios", "linux", "windows", "hmos"] }
+when = { os = ["darwin", "ios", "linux", "windows", "hmos", "android"] }
 
 [[sources]]
 path = "platform/desktop"
@@ -43,16 +44,16 @@ path = "platform/desktop_unix"
 when = { os = ["darwin", "linux"] }
 
 [[sources]]
-path = "platform/hmos"
-when = { os = "hmos" }
+path = "platform/epoll"
+when = { os = ["hmos", "android"] }
 
 [[sources]]
 path = "platform/mobile"
-when = { os = ["ios", "hmos"] }
+when = { os = ["ios", "hmos", "android"] }
 
 [[sources]]
 path = "platform/standalone"
-when = { os = ["darwin", "linux", "windows", "hmos"] }
+when = { os = ["darwin", "linux", "windows", "hmos", "android"] }
 
 [[sources]]
 path = "platform/ios"
@@ -60,7 +61,7 @@ when = { os = "ios" }
 
 [[sources]]
 path = "platform/unix"
-when = { os = ["darwin", "ios", "linux", "hmos"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android"] }
 
 [[sources]]
 path = "platform/darwin"
@@ -132,91 +133,91 @@ when = { os = ["darwin", "linux", "windows"] }
 
 [[test.sources]]
 path = "tests/loop"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "tests/files"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "tests/tcp"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "tests/udp"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "tests/dns"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "tests/socks5"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "tests/streams"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "tests/host"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "tests/native_errors.scoop"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "tests/consumer/cleanup-files"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "tests/consumer/directory"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "tests/consumer/file-control"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "tests/consumer/path-modify"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "tests/consumer/read-limit"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "tests/consumer/tcp-connect"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "tests/consumer/tcp-deadlines"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "tests/consumer/tcp-observation"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "tests/consumer/temporary-file"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
-path = "test-platform/hmos"
-when = { os = "hmos" }
+path = "test-platform/epoll"
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "test-platform/unix/host.scoop"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "test-platform/unix/tcp_signals.scoop"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test.sources]]
 path = "test-platform/runtime"
-when = { os = ["darwin", "linux", "windows", "hmos"] }
+when = { os = ["darwin", "linux", "windows", "hmos", "android"] }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
@@ -244,39 +245,39 @@ path = "native/common/batch.c"
 
 [[native.sources]]
 path = "native/common/tcp_batch.c"
-when = { os = ["darwin", "ios", "linux", "windows", "hmos"] }
+when = { os = ["darwin", "ios", "linux", "windows", "hmos", "android"] }
 
 [[native.sources]]
 path = "native/common/deadline.c"
-when = { os = ["darwin", "ios", "linux", "hmos"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android"] }
 
 [[native.sources]]
 path = "native/common/directory.c"
-when = { os = ["darwin", "ios", "linux", "windows", "hmos"] }
+when = { os = ["darwin", "ios", "linux", "windows", "hmos", "android"] }
 
 [[native.sources]]
 path = "native/common/directory_next.c"
-when = { os = ["darwin", "ios", "linux", "windows", "hmos"] }
+when = { os = ["darwin", "ios", "linux", "windows", "hmos", "android"] }
 
 [[native.sources]]
 path = "native/common/file_control.c"
-when = { os = ["darwin", "ios", "linux", "windows", "hmos"] }
+when = { os = ["darwin", "ios", "linux", "windows", "hmos", "android"] }
 
 [[native.sources]]
 path = "native/common/file_io.c"
-when = { os = ["darwin", "ios", "windows", "hmos"] }
+when = { os = ["darwin", "ios", "windows", "hmos", "android"] }
 
 [[native.sources]]
 path = "native/common/file_metadata.c"
-when = { os = ["darwin", "ios", "linux", "windows", "hmos"] }
+when = { os = ["darwin", "ios", "linux", "windows", "hmos", "android"] }
 
 [[native.sources]]
 path = "native/common/file_open.c"
-when = { os = ["darwin", "ios", "linux", "windows", "hmos"] }
+when = { os = ["darwin", "ios", "linux", "windows", "hmos", "android"] }
 
 [[native.sources]]
 path = "native/common/file_temporary.c"
-when = { os = ["darwin", "ios", "linux", "hmos"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android"] }
 
 [[native.sources]]
 path = "native/common/work.c"
@@ -343,19 +344,19 @@ when = { os = "windows" }
 
 [[native.sources]]
 path = "native/common/temporary.c"
-when = { os = ["darwin", "ios", "linux", "windows", "hmos"] }
+when = { os = ["darwin", "ios", "linux", "windows", "hmos", "android"] }
 
 [[native.sources]]
 path = "native/common/paths.c"
-when = { os = ["darwin", "ios", "linux", "windows", "hmos"] }
+when = { os = ["darwin", "ios", "linux", "windows", "hmos", "android"] }
 
 [[native.sources]]
 path = "native/common/resolve.c"
-when = { os = ["darwin", "ios", "linux", "windows", "hmos"] }
+when = { os = ["darwin", "ios", "linux", "windows", "hmos", "android"] }
 
 [[native.sources]]
 path = "native/common/strings.c"
-when = { os = ["darwin", "ios", "linux", "windows", "hmos"] }
+when = { os = ["darwin", "ios", "linux", "windows", "hmos", "android"] }
 
 [[native.sources]]
 path = "native/darwin/endpoint.c"
@@ -467,27 +468,27 @@ when = { os = "linux" }
 
 [[native.sources]]
 path = "native/epoll/endpoint.c"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[native.sources]]
 path = "native/epoll/loop.c"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[native.sources]]
 path = "native/epoll/request.c"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[native.sources]]
 path = "native/epoll/socket_create.c"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[native.sources]]
 path = "native/epoll/socket_io.c"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[native.sources]]
 path = "native/epoll/timer.c"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[test-cones]]
 name = "consumer"

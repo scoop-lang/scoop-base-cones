@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop.tests"
 name = "asyncio-native"
-version = "0.1.3"
+version = "0.1.4"
 kind = "library"
 description = "异步 I/O 的原生测试辅助工具"
 categories = ["tests", "io"]
@@ -14,10 +14,26 @@ repository = "https://github.com/scoop-lang/scoop-base-cones"
 homepage = "https://scoop-lang.org/"
 documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.asyncio/test-native/README.md"
 readme = "README.md"
+supported-targets = [
+    "aarch64-apple-darwin",
+    "aarch64-apple-ios",
+    "aarch64-apple-ios-sim",
+    "aarch64-linux-android",
+    "aarch64-unknown-linux-gnu",
+    "aarch64-unknown-linux-musl",
+    "aarch64-unknown-linux-ohos",
+    "armv7-unknown-linux-gnueabihf",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc-ucrt",
+    "x86_64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "x86_64-w64-windows-llvm-mingw-msvcrt",
+    "x86_64-w64-windows-llvm-mingw-ucrt",
+]
 
 [[sources]]
 path = "src"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
@@ -50,7 +66,7 @@ when = { os = "windows" }
 
 [[native.sources]]
 path = "native/host.c"
-when = { os = ["darwin", "linux", "hmos"] }
+when = { os = ["darwin", "linux", "hmos", "android"] }
 
 [[native.sources]]
 path = "native/host_windows.c"
@@ -123,12 +139,12 @@ when = { os = ["darwin", "linux", "windows"] }
 
 [[native.sources]]
 path = "native/epoll/loop.c"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[native.sources]]
 path = "native/epoll/sockets.c"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }
 
 [[native.sources]]
 path = "native/epoll/work.c"
-when = { os = "hmos" }
+when = { os = ["hmos", "android"] }

@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.terminal"
-version = "0.1.4"
+version = "0.1.5"
 kind = "library"
 description = "控制终端样式和光标，解析键盘与鼠标输入"
 categories = ["base", "terminal"]
@@ -20,7 +20,7 @@ path = "src"
 
 [[sources]]
 path = "platform/native"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [[sources]]
 path = "platform/wasm"

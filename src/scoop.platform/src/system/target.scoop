@@ -10,6 +10,8 @@ public enum OperatingSystem {
     Windows,
     /** HarmonyOS using the OHOS native ABI. */
     Hmos,
+    /** Android using the Bionic C library. */
+    Android,
     /** WASI Preview 1. */
     Wasi,
     /** The target does not select an operating system. */

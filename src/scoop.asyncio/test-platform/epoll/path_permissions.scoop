@@ -5,7 +5,7 @@ import scoop.platform.system.*
 import scoop.test.*
 
 @Test
-private class HmosPathPermissionsTest {
+private class EpollPathPermissionsTest {
     @Test
     fun `sandbox link restrictions retain native errors and leave the target intact`() {
         exerciseLinkPermissions(false)

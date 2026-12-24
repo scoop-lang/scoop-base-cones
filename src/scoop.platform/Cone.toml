@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.platform"
-version = "0.1.6"
+version = "0.1.7"
 kind = "library"
 description = "跨平台访问文件、进程、线程、时钟与网络"
 categories = ["base", "platform"]
@@ -18,6 +18,7 @@ supported-targets = [
     "aarch64-apple-darwin",
     "aarch64-apple-ios",
     "aarch64-apple-ios-sim",
+    "aarch64-linux-android",
     "aarch64-unknown-linux-gnu",
     "aarch64-unknown-linux-musl",
     "aarch64-unknown-linux-ohos",
@@ -34,42 +35,42 @@ supported-targets = [
 
 [[sources]]
 path = "src/concurrent"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [[sources]]
 path = "src/env"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [[sources]]
 path = "src/fs"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [[sources]]
 path = "src/io"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [[sources]]
 path = "src/memory"
 
 [[sources]]
 path = "platform/native"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows", "wasi"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows", "wasi"] }
 
 [[sources]]
 path = "src/native"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [[sources]]
 path = "src/system"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [[sources]]
 path = "src/time"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [[sources]]
 path = "src/net"
-when = {os = ["darwin", "ios", "linux", "windows", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "windows", "hmos", "android"]}
 
 [[sources]]
 path = "src/process"
@@ -77,7 +78,7 @@ when = {os = ["darwin", "linux", "windows"]}
 
 [[sources]]
 path = "src/random"
-when = {os = ["darwin", "ios", "linux", "windows", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "windows", "hmos", "android"]}
 
 [[sources]]
 path = "platform/windows"
@@ -93,23 +94,23 @@ when = {os = "ios"}
 
 [[sources]]
 path = "platform/posix/thread_attributes.scoop"
-when = {os = ["ios", "hmos"]}
+when = {os = ["ios", "hmos", "android"]}
 
 [[sources]]
 path = "platform/posix/files.scoop"
-when = {os = ["ios", "hmos"]}
+when = {os = ["ios", "hmos", "android"]}
 
 [[sources]]
 path = "platform/posix/system_version.scoop"
-when = {os = ["ios", "hmos"]}
+when = {os = ["ios", "hmos", "android"]}
 
 [[sources]]
 path = "platform/posix/temporary.scoop"
-when = {os = ["ios", "hmos"]}
+when = {os = ["ios", "hmos", "android"]}
 
 [[sources]]
 path = "platform/posix/resolve.scoop"
-when = {os = "hmos"}
+when = {os = ["hmos", "android"]}
 
 [[sources]]
 path = "shared"
@@ -172,15 +173,15 @@ when = {os = ["darwin", "linux", "windows"]}
 
 [[test.sources]]
 path = "tests/concurrent"
-when = {os = ["ios", "hmos"]}
+when = {os = ["ios", "hmos", "android"]}
 
 [[test.sources]]
 path = "tests/env"
-when = {os = ["ios", "hmos"]}
+when = {os = ["ios", "hmos", "android"]}
 
 [[test.sources]]
 path = "tests/fs"
-when = {os = ["ios", "hmos"]}
+when = {os = ["ios", "hmos", "android"]}
 
 [[test.sources]]
 path = "tests/net"
@@ -192,39 +193,39 @@ when = {os = "ios"}
 
 [[test.sources]]
 path = "tests/memory"
-when = {os = ["ios", "hmos"]}
+when = {os = ["ios", "hmos", "android"]}
 
 [[test.sources]]
 path = "tests/resources"
-when = {os = ["ios", "hmos"]}
+when = {os = ["ios", "hmos", "android"]}
 
 [[test.sources]]
 path = "tests/system"
-when = {os = ["ios", "hmos"]}
+when = {os = ["ios", "hmos", "android"]}
 
 [[test.sources]]
 path = "tests/time"
-when = {os = ["ios", "hmos"]}
+when = {os = ["ios", "hmos", "android"]}
 
 [[test.sources]]
 path = "tests/io/buffered.scoop"
-when = { os = ["ios", "hmos", "none", "wasi"] }
+when = { os = ["ios", "hmos", "android", "none", "wasi"] }
 
 [[test.sources]]
 path = "tests/io/pipes.scoop"
-when = {os = ["ios", "hmos"]}
+when = {os = ["ios", "hmos", "android"]}
 
 [[test.sources]]
 path = "tests/io/directory.scoop"
-when = {os = ["ios", "hmos"]}
+when = {os = ["ios", "hmos", "android"]}
 
 [[test.sources]]
 path = "tests/io/streams.scoop"
-when = { os = ["ios", "hmos", "none", "wasi"] }
+when = { os = ["ios", "hmos", "android", "none", "wasi"] }
 
 [[test.sources]]
 path = "tests/io/support.scoop"
-when = { os = ["ios", "hmos", "none", "wasi"] }
+when = { os = ["ios", "hmos", "android", "none", "wasi"] }
 
 [[test.sources]]
 path = "test-darwin"
@@ -256,15 +257,15 @@ when = {os = ["darwin", "linux"]}
 
 [[test.sources]]
 path = "tests/net"
-when = {os = "hmos"}
+when = {os = ["hmos", "android"]}
 
 [[test.sources]]
 path = "tests/random"
-when = {os = "hmos"}
+when = {os = ["hmos", "android"]}
 
 [[test.sources]]
 path = "test-posix/fs"
-when = {os = "hmos"}
+when = {os = ["hmos", "android"]}
 
 [native]
 c_flags = ["-Wextra", "-Werror", "-D_FILE_OFFSET_BITS=64"]
@@ -327,85 +328,85 @@ path = "native/memory.c"
 
 [[native.sources]]
 path = "native/io.c"
-when = {os = ["darwin", "ios", "linux", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "hmos", "android"]}
 [[native.sources]]
 path = "native/files.c"
-when = {os = ["darwin", "ios", "linux", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "hmos", "android"]}
 [[native.sources]]
 path = "native/file_metadata.c"
-when = {os = ["darwin", "ios", "linux", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "hmos", "android"]}
 [[native.sources]]
 path = "native/file_handles.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/file_handle_io.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/file_handle_metadata.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/path_operations.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/paths.c"
-when = {os = ["darwin", "ios", "linux", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "hmos", "android"]}
 [[native.sources]]
 path = "native/path_links.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/path_canonical.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/temporary_directory.c"
-when = {os = ["darwin", "linux", "windows", "hmos"]}
+when = {os = ["darwin", "linux", "windows", "hmos", "android"]}
 [[native.sources]]
 path = "native/strings.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/directory.c"
-when = {os = ["darwin", "ios", "linux", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "hmos", "android"]}
 [[native.sources]]
 path = "native/directory_owner.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/environment.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/environment_directories.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/environment_executable.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/system.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/target.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/time.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/random_ios.c"
 when = {os = "ios"}
 [[native.sources]]
 path = "native/random.c"
-when = {os = ["darwin", "linux", "windows", "hmos"]}
+when = {os = ["darwin", "linux", "windows", "hmos", "android"]}
 [[native.sources]]
 path = "native/thread_attributes.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/threads.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/mutex.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/condition.c"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/pipes.c"
-when = {os = ["darwin", "ios", "linux", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "hmos", "android"]}
 [[native.sources]]
 path = "native/process.c"
 when = {os = ["darwin", "linux"]}
@@ -432,16 +433,16 @@ path = "native/pty_windows.c"
 when = {os = "windows"}
 [[native.sources]]
 path = "native/socket_addresses.c"
-when = {os = ["darwin", "ios", "linux", "windows", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "windows", "hmos", "android"]}
 [[native.sources]]
 path = "native/socket_open.c"
-when = {os = ["darwin", "ios", "linux", "windows", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "windows", "hmos", "android"]}
 [[native.sources]]
 path = "native/socket_io.c"
-when = {os = ["darwin", "ios", "linux", "windows", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "windows", "hmos", "android"]}
 [[native.sources]]
 path = "native/resolve.c"
-when = {os = ["darwin", "ios", "linux", "windows", "hmos"]}
+when = {os = ["darwin", "ios", "linux", "windows", "hmos", "android"]}
 
 [[native.sources]]
 path = "native/tty/managed.c"

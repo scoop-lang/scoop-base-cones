@@ -37,7 +37,13 @@ ScoopPlatformString scoop_platform_temporary_directory_result(void) {
 
 ScoopPlatformString scoop_platform_temporary_directory_result(void) {
     const char *configured = getenv("TMPDIR");
+#if defined(__ANDROID__)
+    if (configured == NULL || configured[0] == 0)
+        return (ScoopPlatformString){NULL, 0, ENOENT};
+    const char *path = configured;
+#else
     const char *path = configured != NULL && configured[0] != '\0' ? configured : "/tmp";
+#endif
     char *copy = strdup(path);
     if (copy == NULL)
         return (ScoopPlatformString){NULL, 0, errno};

@@ -14,6 +14,8 @@ private class SystemInformationTest {
                 operatingSystem ==
                 OperatingSystem.Windows ||
                 operatingSystem ==
+                OperatingSystem.Android ||
+                operatingSystem ==
                 OperatingSystem.Hmos
         )
         assertTrue(
