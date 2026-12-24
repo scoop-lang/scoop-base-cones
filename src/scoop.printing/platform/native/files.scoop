@@ -1,0 +1,92 @@
+package scoop.printing
+
+import scoop.platform.fs.*
+import scoop.platform.memory.NativeByteBuffer
+import scoop.platform.system.NativeErrorDomain
+import scoop.platform.system.PlatformErrorKind
+import scoop.platform.system.PlatformException
+
+/** File content must remain stable until loading completes. No path is retained by the snapshot. */
+public enum PrintSource {
+    Bytes(Array<Byte>), File(Path)
+}
+
+internal fun readPrintSource(
+    source: PrintSource,
+    limit: Long,
+    cancelled: () -> Boolean
+): PrintResult<Array<Byte>> = when (source) {
+    case PrintSource.Bytes(val bytes) -> PrintResult.Success(bytes)
+    case PrintSource.File(val path) -> readPrintFile(path, limit, cancelled)
+}
+
+private fun readPrintFile(
+    path: Path,
+    limit: Long,
+    cancelled: () -> Boolean
+): PrintResult<Array<Byte>> {
+    try {
+        if (path.metadata().kind != FileKind.Regular)
+            return PrintResult.Failed(PrintError(PrintErrorKind.Io, "expected a regular PDF file"))
+        return File
+            .open(path)
+            .use { file ->
+                val metadata = file.metadata()
+                if (metadata.kind != FileKind.Regular || metadata.size < 0L)
+                    return@use PrintResult
+                        .Failed(PrintError(PrintErrorKind.Io, "expected a regular PDF file"))
+                if (metadata.size > limit)
+                    return@use PrintResult
+                        .Failed(PrintError(PrintErrorKind.LimitExceeded, "PDF exceeds input limit"))
+                if (metadata.size == 0L)
+                    return@use PrintResult
+                        .Failed(PrintError(PrintErrorKind.InvalidDocument, "empty PDF"))
+                NativeByteBuffer
+                    .allocate(metadata.size)
+                    .use fill@{ buffer ->
+                        while (buffer.writableBytes > 0L) {
+                            if (cancelled()) return@fill PrintResult.Cancelled
+                            val count = if (buffer.writableBytes > 65536L)
+                                65536L
+                            else
+                                buffer.writableBytes
+                            if (file.readInto(buffer, count) == 0L)
+                                return@fill PrintResult
+                                    .Failed(
+                                        PrintError(PrintErrorKind.Io, "PDF truncated while loading")
+                                    )
+                        }
+                        val now = file.metadata()
+                        if (now.size != metadata.size || now.modifiedAt != metadata.modifiedAt)
+                            return@fill PrintResult
+                                .Failed(PrintError(PrintErrorKind.Io, "PDF changed while loading"))
+                        PrintResult.Success(buffer.readBytes(metadata.size))
+                    }
+            }
+    } catch (error: PlatformException) {
+        val kind = if (error.kind == PlatformErrorKind.PermissionDenied)
+            PrintErrorKind.PermissionDenied
+        else
+            PrintErrorKind.Io
+        val domain = when (error.nativeError) {
+            case None -> None
+            case Some(val native) ->
+                Some(
+                    when (native.domain) {
+                        case NativeErrorDomain.PosixErrno -> "errno"
+                        case NativeErrorDomain.Win32 -> "Win32"
+                        case NativeErrorDomain.NtStatus -> "NTSTATUS"
+                        case NativeErrorDomain.Winsock -> "Winsock"
+                        case NativeErrorDomain.AddressResolution -> "getaddrinfo"
+                    }
+                )
+        }
+        return PrintResult
+            .Failed(
+                PrintError(
+                    kind, error.operation, nativeDomain = domain,
+                    nativeCode = error.nativeError?.code?.toLong()
+                )
+            )
+    }
+}

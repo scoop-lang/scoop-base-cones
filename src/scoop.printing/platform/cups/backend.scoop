@@ -1,0 +1,250 @@
+package scoop.printing
+
+internal fun platformBackend(): DeviceBackend = CupsBackend()
+
+/** A new CUPS operation for each call. Long uploads never hold the query/cancel connection. */
+internal class CupsBackend : DeviceBackend {
+    public override val capabilities = PrintCapabilities(true, true, true, true, true, true)
+
+    public override fun printers(): PrintResult<Array<PrinterInfo>> = cupsCall { call ->
+        PrintResult.Success(Array<PrinterInfo>(call.count.toLong()) { n -> call.info(n.toInt()) })
+    }
+
+    public override fun defaultPrinter(): PrintResult<PrinterInfo?> = cupsCall { call ->
+        for (i in 0..<call.count) {
+            val info = call.info(i)
+            if (info.isDefault) return@cupsCall PrintResult.Success(Some(info))
+        }
+        PrintResult.Success(None)
+    }
+
+    public override fun describe(id: PrinterId): PrintResult<PrinterCapabilities> = cupsCall(
+        Some(id)
+    ) { call -> call.describe() }
+
+    public override fun validate(plan: PrintPlan): PrintResult<Unit> = cupsCall(
+        Some(plan.printerId)
+    ) { call -> call.prepare(plan) }
+
+    public override fun submit(
+        plan: PrintPlan,
+        operation: PrintOperation<PrintReceipt>
+    ): PrintResult<PrintReceipt> = cupsCall(Some(plan.printerId)) { call ->
+        call.prepare(plan).andThen { _ -> call.send(plan, operation) }
+    }
+
+    public override fun query(job: PrintJobRef): PrintResult<PrintJobSnapshot> = cupsCall(
+        Some(job.printer)
+    ) { call -> call.query(job) }
+
+    public override fun cancelJob(job: PrintJobRef): PrintResult<CancelDisposition> = cupsCall(
+        Some(job.printer)
+    ) { call -> call.cancel(job) }
+}
+
+internal fun cupsString(value: Ptr<Byte>?): String? {
+    val p = value ?: return None
+    @Unsafe {
+        return Some(String.fromCString(p))
+    }
+}
+
+private fun <T> cupsCall(
+    id: PrinterId? = None,
+    run: (CupsCall) -> PrintResult<T>
+): PrintResult<T> {
+    if (id != None && id!!.backend != "cups") return unsupportedPrintOperation<T>()
+    @Unsafe {
+        val ctx = cupsOpen() ?:
+            return PrintResult
+                .Failed(
+                    PrintError(PrintErrorKind.Backend, "cannot allocate CUPS operation")
+                )
+        try {
+            val call = CupsCall(ctx)
+            val error = cupsError(ctx)
+            if (error != 0) return PrintResult.Failed(call.failure(error, "enumerate"))
+            if (id != None) {
+                val failure = call.select(id!!)
+                if (failure != None) return PrintResult.Failed(failure!!)
+            }
+            return run(call)
+        } finally {
+            cupsClose(ctx)
+        }
+    }
+}
+
+internal class CupsCall(val ctx: Ptr<Unit>) {
+    val count: Int
+        get() {
+            @Unsafe {
+                return cupsCount(ctx)
+            }
+        }
+    private var current: PrinterInfo? = None
+
+    fun info(index: Int): PrinterInfo {
+        @Unsafe {
+            val q = cupsQueue(ctx, index)
+            val id = PrinterId(
+                "cups", String.fromCString(cupsServer(ctx)), String.fromCString(q.queue),
+                cupsString(q.instance)
+            )
+            val state = when (q.state) {
+                3 -> PrinterStatus.Idle
+                4 -> PrinterStatus.Processing
+                5 -> PrinterStatus.Stopped
+                -1 -> PrinterStatus.Offline
+                else -> PrinterStatus.Unknown
+            }
+            val title = cupsString(q.display) ?: id.queue
+            val label = when (id.instance) {
+                case Some(val name) -> f"${title}/${name}"
+                case None -> title
+            }
+            return PrinterInfo(id, label, q.isDefault != 0, cupsString(q.location), state)
+        }
+    }
+
+    fun select(id: PrinterId): PrintError? {
+        for (i in 0..<count) {
+            val printer = info(i)
+            if (printer.id == id) {
+                @Unsafe {
+                    val status = cupsSelect(ctx, i)
+                    if (status != 0) return Some(failure(status, "connect"))
+                }
+                current = Some(printer)
+                return None
+            }
+        }
+        return Some(PrintError(PrintErrorKind.PrinterNotFound, "queue is no longer configured"))
+    }
+
+    fun describe(): PrintResult<PrinterCapabilities> {
+        @Unsafe {
+            val code = cupsInspect(ctx)
+            if (code != 0) return PrintResult.Failed(failure(code, "get printer attributes"))
+        }
+        return PrintResult.Success(readCapabilities(current!!))
+    }
+
+    /** RFC 8011 status codes, plus the libcups authentication-cancelled code. */
+    fun failure(code: Int, operation: String, job: Boolean = false): PrintError {
+        val kind = when (code) {
+            0x0402, 0x041c, 0x049c, 0x1000 -> PrintErrorKind.InteractionRequired
+            0x0401, 0x0403, 0x0419 -> PrintErrorKind.PermissionDenied
+            0x0406, 0x0407 ->
+                if (job) PrintErrorKind.JobNotFound else PrintErrorKind.PrinterNotFound
+            0x0408, 0x0409 -> PrintErrorKind.LimitExceeded
+            0x040a, 0x0501 -> PrintErrorKind.Unsupported
+            1, 2, 0x040b, 0x040e -> PrintErrorKind.UnsupportedSetting
+            0x0405, 0x0502, 0x0506 -> PrintErrorKind.Unavailable
+            0x0507 -> PrintErrorKind.Busy
+            else -> PrintErrorKind.Backend
+        }
+        @Unsafe {
+            return PrintError(
+                kind, f"CUPS ${operation} failed (IPP ${code})",
+                cupsString(cupsField(ctx)), nativeDomain = Some("IPP"), nativeCode = Some(
+                    code.toLong()
+                )
+            )
+        }
+    }
+}
+
+private fun CupsCall.option(key: String): String? {
+    val handle = ctx
+    @Unsafe {
+        return key
+            .withCString { pointer ->
+                @Unsafe {
+                    return@withCString cupsString(cupsValue(handle, pointer))
+                }
+            }
+    }
+}
+
+internal fun CupsCall.configuration(): String {
+    // Include only non-sensitive standard defaults. Length prefixes avoid ambiguous joins.
+    var revision = ""
+    for (
+        key in [
+            "printer-uuid",
+            "media",
+            "copies",
+            "multiple-document-handling",
+            "orientation-requested",
+            "sides",
+            "print-color-mode",
+            "print-scaling",
+            "printer-resolution"
+        ]
+    ) {
+        val value = option(key) ?: ""
+        revision += f"${value.byteLength}/${value}"
+    }
+    return revision
+}
+
+private fun <T> flags(mask: Int, choices: Array<T>): Array<T> {
+    val items = ArrayList<T>()
+    var bit = 1
+    for (choice in choices) {
+        if ((mask and bit) != 0) items.add(choice)
+        bit *= 2
+    }
+    return items.toArray()
+}
+
+private fun CupsCall.readCapabilities(printer: PrinterInfo): PrinterCapabilities {
+    @Unsafe {
+        val caps = cupsCaps(ctx)
+        val media = ArrayList<PrintMedia>()
+        for (i in 0..<caps.media) {
+            val raw = cupsMedium(ctx, i)
+            val name = cupsString(raw.name) ?: continue
+            if (raw.width > 0 && raw.height > 0)
+                media
+                    .add(
+                        PrintMedia(
+                            name, raw.width.toDouble() * 72.0 / 2540.0,
+                            raw.height.toDouble() * 72.0 / 2540.0
+                        )
+                    )
+        }
+        val resolutions = ArrayList<PrintResolution>()
+        for (i in 0..<caps.resolutions) {
+            val dpi = cupsDpi(ctx, i)
+            if (dpi.x > 0 && dpi.y > 0) resolutions.add(PrintResolution(dpi.x, dpi.y))
+        }
+        val orientation = when (option("orientation-requested") ?: "") {
+            "3", "portrait" -> Some(PrintOrientation.Portrait)
+            "4", "landscape" -> Some(PrintOrientation.Landscape)
+            else -> None
+        }
+        return PrinterCapabilities(
+            printer, acceptsPdf = caps.pdf != 0, supportsPageRanges = caps.ranges != 0,
+            maxCopies = caps.copies, supportsCollate = caps.collate != 0, media = media.toArray(),
+            orientations = flags(
+                caps.orientations,
+                [PrintOrientation.Portrait, PrintOrientation.Landscape]
+            ),
+            sides = flags(
+                caps.sides,
+                [PrintSides.OneSided, PrintSides.LongEdge, PrintSides.ShortEdge]
+            ),
+            colors = flags(caps.colors, [PrintColor.Color, PrintColor.Monochrome]),
+            resolutions = resolutions.toArray(),
+            scales = flags(
+                caps.scales,
+                [PrintScale.ActualSize, PrintScale.ShrinkToFit, PrintScale.Fit]
+            ),
+            defaultMedia = option("media"), defaultOrientation = orientation, configuration = Some(
+                configuration()
+            )
+        )
+    }
+}

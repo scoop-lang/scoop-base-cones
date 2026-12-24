@@ -1,0 +1,90 @@
+package scoop.printing
+
+import scoop.test.*
+
+@Test
+private class HarmonyPrintTests {
+    private val target = PrinterId("ohprint", "", "device-1")
+
+    @Test
+    fun `the service does not advertise uncorrelated job operations`() {
+        openPrintService()
+            .use { service ->
+                assertFalse(service.capabilities.queryJob)
+                assertFalse(service.capabilities.cancelJob)
+            }
+    }
+
+    @Test
+    fun `no ticket choice is confused with a zero valued native option`() {
+        val defaults = hmosOptions(PrintSettings())
+        assertEquals(0, defaults.copies)
+        assertEquals(-1, defaults.orientation)
+        assertEquals(-1, defaults.sides)
+        assertEquals(-1, defaults.color)
+        val ticket = hmosOptions(
+            PrintSettings(
+                copies = Some(3),
+                sides = Some(PrintSides.OneSided), orientation = Some(PrintOrientation.Portrait),
+                color = Some(PrintColor.Monochrome)
+            )
+        )
+        assertEquals(3, ticket.copies)
+        assertEquals(0, ticket.orientation)
+        assertEquals(0, ticket.sides)
+        assertEquals(0, ticket.color)
+    }
+
+    @Test
+    fun `paper dimensions have consistent units and no assumed printable area`() {
+        val metric = hmosPaper("ISO_A4", 210, 297)!!
+        assertEquals(metric, hmosPaper("ISO_A4", 8268, 11692)!!)
+        assertEquals(None, metric.printable)
+        assertEquals(None, hmosPaper("ISO_A4", 0, 0))
+        assertEquals(None, hmosPaper("ISO_A4", 297, 420))
+        assertEquals(612.0, hmosPaper("NA_LETTER", 8500, 11000)!!.width)
+    }
+
+    @Test
+    fun `permission denial is distinct from a missing printer or a lost response`() {
+        assertEquals(PrintErrorKind.Unsupported, hmosError(-1).kind)
+        assertEquals(PrintErrorKind.Unavailable, hmosError(-2).kind)
+        assertEquals(PrintErrorKind.PrinterNotFound, hmosError(24300005).kind)
+        when (hmosReceipt(target, 201)) {
+            case PrintResult.Failed(val error) -> {
+                assertEquals(PrintErrorKind.PermissionDenied, error.kind)
+                assertEquals(Some(201L), error.nativeCode)
+            }
+
+            else -> fail(Some("permission failure was not reported"))
+        }
+        when (hmosReceipt(target, 24300002)) {
+            case PrintResult.Indeterminate(val error, val job) -> {
+                assertEquals(PrintErrorKind.Unavailable, error.kind)
+                when (job) {
+                    case Some(_) -> fail(Some("unexpected job reference"))
+                    case None -> Unit
+                }
+            }
+
+            else -> fail(Some("transport failure must not allow automatic retry"))
+        }
+    }
+
+    @Test
+    fun `a successful handoff has no invented job identity`() {
+        when (hmosReceipt(target, 0)) {
+            case PrintResult.Success(val receipt) -> {
+                assertEquals(target, receipt.printer)
+                when (receipt.job) {
+                    case Some(_) -> fail(Some("unexpected job reference"))
+                    case None -> Unit
+                }
+                assertFalse(receipt.canQuery)
+                assertFalse(receipt.canCancel)
+            }
+
+            else -> fail(Some("missing receipt"))
+        }
+    }
+}

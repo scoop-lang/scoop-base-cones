@@ -1,0 +1,168 @@
+package scoop.printing
+
+import scoop.pdf.*
+import scoop.pdf.reader.*
+
+/** Application restrictions can only reduce the reader's limits and the file's permissions. */
+public struct PrintPolicy(
+    val limits: PdfReadLimits = PdfReadLimits(),
+    val permissions: PdfPermissions = PdfPermissions(true, true, true, true),
+    val allowExternal: Boolean = true
+)
+
+/**
+ * Immutable snapshot. No reader, path, window or native handle survives loading.
+ * Each load has its own revision, even for two snapshots read from the same path.
+ */
+public class PrintDocument internal constructor(
+    public val bytes: Array<Byte>,
+    public val pages: Array<PdfPageInfo>,
+    public val permissions: PdfPermissions,
+    /** Required by all current backends, which cannot enforce a reduced output quality. */
+    public val highQualityPrint: Boolean,
+    public val policy: PrintPolicy
+) {
+    public val revision: PdfDocumentId get() = pages[0L].documentId
+    public val pageCount: Long get() = pages.size
+    /** Reopen on the consuming thread using the same or stricter permissions. */
+    public val openOptions: PdfOpenOptions
+        get() = PdfOpenOptions(limits = policy.limits, permissions = Some(permissions))
+}
+
+private fun validLimits(requested: PdfReadLimits): Boolean {
+    val defaults = PdfReadLimits()
+    return requested.maxInputBytes in
+        1L..defaults.maxInputBytes &&
+        requested.maxPages in
+        1L..defaults.maxPages &&
+        requested.maxBitmapBytes in
+        1L..defaults.maxBitmapBytes &&
+        requested.maxPixels in
+        1L..defaults.maxPixels &&
+        requested.maxCharsPerPage in
+        1L..defaults.maxCharsPerPage &&
+        requested.maxTextBytesPerPage in
+        1L..defaults.maxTextBytesPerPage &&
+        requested.maxCopyBytes in
+        1L..defaults.maxCopyBytes
+}
+
+private fun pdfPrintFailure(error: PdfException): PrintError {
+    val kind = when (error.kind) {
+        case PasswordRequiredOrInvalid -> PrintErrorKind.PasswordRequired
+        case LimitExceeded -> PrintErrorKind.LimitExceeded
+        case PermissionDenied -> PrintErrorKind.PermissionDenied
+        case Unsupported -> PrintErrorKind.Unsupported
+        case InputFailure -> PrintErrorKind.Io
+        case OutputFailure -> PrintErrorKind.Io
+        case BackendFailure -> PrintErrorKind.Backend
+        else -> PrintErrorKind.InvalidDocument
+    }
+    return PrintError(
+        kind, error.operation, pageIndex = error.pageIndex,
+        nativeDomain = Some("PDFium"), nativeCode = error.backendCode
+    )
+}
+
+/** Single-threaded, resumable inspection for UI hosts with a cooperative event loop. */
+internal class PrintDocumentLoader(
+    private val source: PrintSource,
+    private val policy: PrintPolicy,
+    private val cancelled: () -> Boolean = { false }
+) : Closeable {
+    private var bytes: Array<Byte> = []
+    private var reader: PdfDocument? = None
+    private val pages = ArrayList<PdfPageInfo>()
+    private var closed = false
+
+    /** None requests another turn. A completed result closes the reader on this thread. */
+    fun readBatch(maxPages: Long): PrintResult<PrintDocument>? {
+        if (closed) throw IllegalStateException(Some("closed PDF loader"))
+        if (maxPages <= 0L) throw IllegalArgumentException(Some("page batch must be positive"))
+        try {
+            val result = inspect(maxPages) ?: return None
+            close()
+            return Some(result)
+        } catch (error: PdfException) {
+            close()
+            return Some(PrintResult.Failed(pdfPrintFailure(error)))
+        } catch (error: Throwable) {
+            close()
+            throw error
+        }
+    }
+
+    private fun inspect(maxPages: Long): PrintResult<PrintDocument>? {
+        if (cancelled()) return Some(PrintResult.Cancelled)
+        if (!validLimits(policy.limits))
+            return Some(
+                PrintResult
+                    .Failed(
+                        PrintError(
+                            PrintErrorKind.InvalidSetting,
+                            "limits must be positive and no larger than reader defaults", Some(
+                                "limits"
+                            )
+                        )
+                    )
+            )
+        val document = when (reader) {
+            case Some(val loaded) -> loaded
+
+            case None -> {
+                val snapshot = readPrintSource(source, policy.limits.maxInputBytes, cancelled)
+                when (snapshot) {
+                    case PrintResult.Success(val data) -> bytes = data
+                    case PrintResult.Failed(val error) -> return Some(PrintResult.Failed(error))
+                    case PrintResult.Cancelled -> return Some(PrintResult.Cancelled)
+                    case PrintResult.Indeterminate(val error, _) ->
+                        return Some(PrintResult.Failed(error))
+                }
+                if (cancelled()) return Some(PrintResult.Cancelled)
+                val opened = openPdf(
+                    bytes,
+                    PdfOpenOptions(limits = policy.limits, permissions = Some(policy.permissions))
+                )
+                reader = Some(opened)
+                opened
+            }
+        }
+        if (document.pageCount == 0L)
+            return Some(
+                PrintResult.Failed(PrintError(PrintErrorKind.InvalidDocument, "PDF has no pages"))
+            )
+        var remaining = maxPages
+        while (remaining > 0L && pages.size < document.pageCount) {
+            if (cancelled()) return Some(PrintResult.Cancelled)
+            pages.add(document.pageInfo(pages.size))
+            remaining -= 1L
+        }
+        if (cancelled()) return Some(PrintResult.Cancelled)
+        if (pages.size < document.pageCount) return None
+        return Some(
+            PrintResult
+                .Success(
+                    PrintDocument(
+                        bytes, pages.toArray(), document.permissions,
+                        document.highQualityPrint, policy
+                    )
+                )
+        )
+    }
+
+    public override fun close() {
+        if (closed) return
+        closed = true
+        reader?.close()
+        reader = None
+        pages.clear()
+        bytes = []
+    }
+}
+
+internal fun loadPrintDocument(
+    source: PrintSource,
+    policy: PrintPolicy,
+    cancelled: () -> Boolean = { false }
+): PrintResult<PrintDocument> = PrintDocumentLoader(source, policy, cancelled)
+    .use { loader -> loader.readBatch(Long.MAX_VALUE)!! }

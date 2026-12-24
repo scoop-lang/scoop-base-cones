@@ -1,0 +1,251 @@
+package scoop.printing
+
+import scoop.text.toIntOrNone
+
+private fun cupsOptions(s: PrintSettings): CupsOptions {
+    val collate = when (s.collate) {
+        case Some(val enabled) -> if (enabled) 2 else 1
+        case None -> 0
+    }
+    val orientation = when (s.orientation) {
+        case Some(PrintOrientation.Portrait) -> 3
+        case Some(PrintOrientation.Landscape) -> 4
+        case None -> 0
+    }
+    val sides = when (s.sides) {
+        case Some(PrintSides.OneSided) -> 1
+        case Some(PrintSides.LongEdge) -> 2
+        case Some(PrintSides.ShortEdge) -> 3
+        case None -> 0
+    }
+    val color = when (s.color) {
+        case Some(PrintColor.Color) -> 1
+        case Some(PrintColor.Monochrome) -> 2
+        case None -> 0
+    }
+    val scale = when (s.scale) {
+        case Default -> 0
+        case ActualSize -> 1
+        case ShrinkToFit -> 2
+        case Fit -> 3
+    }
+    return CupsOptions(
+        s.copies ?: 0, collate, orientation, sides, color, scale,
+        s.resolution?.x ?: 0, s.resolution?.y ?: 0
+    )
+}
+
+private fun CupsCall.checkTicket(name: String, create: Boolean): Int {
+    val handle = ctx
+    @Unsafe {
+        return name
+            .withCString { title ->
+                @Unsafe {
+                    return@withCString cupsCheck(handle, title, if (create) 1 else 0)
+                }
+            }
+    }
+}
+
+internal fun CupsCall.prepare(plan: PrintPlan): PrintResult<Unit> {
+    val handle = ctx
+    @Unsafe {
+        val inspection = cupsInspect(ctx)
+        if (inspection != 0)
+            return PrintResult.Failed(failure(inspection, "get printer attributes"))
+        if (Some(configuration()) != plan.capabilities.configuration)
+            return PrintResult
+                .Failed(PrintError(PrintErrorKind.PlanChanged, "CUPS queue defaults changed"))
+        val options = cupsOptions(plan.settings)
+        val ticket = (plan.settings.media ?: "")
+            .withCString { medium ->
+                @Unsafe {
+                    return@withCString cupsTicket(handle, options, medium)
+                }
+            }
+        if (ticket != 0) return PrintResult.Failed(failure(ticket, "encode settings"))
+        if (plan.selectedPageCount != plan.document.pageCount) {
+            val ranges = plan.ranges
+            if (ranges.size > Int.MAX_VALUE.toLong() / 2L)
+                return PrintResult
+                    .Failed(PrintError(PrintErrorKind.LimitExceeded, "too many page ranges"))
+            for (range in ranges) {
+                if (range.endExclusive > Int.MAX_VALUE.toLong())
+                    return PrintResult
+                        .Failed(
+                            PrintError(
+                                PrintErrorKind.LimitExceeded,
+                                "page number exceeds IPP limits"
+                            )
+                        )
+            }
+            // First half holds lower bounds. The second holds inclusive upper bounds.
+            val pairs = Array<Int>(ranges.size * 2L) { i ->
+                if (i < ranges.size)
+                    (ranges[i].start + 1L).toInt()
+                else
+                    ranges[i - ranges.size].endExclusive.toInt()
+            }
+            val code = pairs
+                .withDataPointer { ptr, size ->
+                    @Unsafe {
+                        return@withDataPointer cupsRanges(handle, ptr, size)
+                    }
+                }
+            if (code != 0) return PrintResult.Failed(failure(code, "encode page ranges"))
+        }
+        val result = checkTicket(plan.jobName, false)
+        if (result != 0) return PrintResult.Failed(failure(result, "validate job"))
+        return PrintResult.Success(Unit)
+    }
+}
+
+private fun CupsCall.verify(job: PrintJobRef): PrintError? {
+    val stale = PrintError(PrintErrorKind.JobNotFound, "cannot confirm CUPS job identity")
+    val number = job.id.toIntOrNone() ?: return Some(stale)
+    if (job.identity.byteLength == 0L) return Some(stale)
+    @Unsafe {
+        val code = cupsQuery(ctx, number)
+        if (code != 0) return Some(failure(code, "get job attributes", true))
+        if (String.fromCString(cupsIdentity(ctx)) != job.identity) return Some(stale)
+        return None
+    }
+}
+
+internal fun CupsCall.query(job: PrintJobRef): PrintResult<PrintJobSnapshot> {
+    val problem = verify(job)
+    if (problem != None) return PrintResult.Failed(problem!!)
+    @Unsafe {
+        val state = when (cupsState(ctx)) {
+            3 -> PrintJobState.Pending
+            4 -> PrintJobState.Held
+            5 -> PrintJobState.Processing
+            6 -> PrintJobState.Stopped
+            7 -> PrintJobState.Canceled
+            8 -> PrintJobState.Aborted
+            9 -> PrintJobState.Completed
+            else -> PrintJobState.Unknown
+        }
+        val reason = cupsString(cupsReason(ctx))
+        val count = cupsCompleted(ctx)
+        return PrintResult
+            .Success(
+                PrintJobSnapshot(
+                    job, state, reason,
+                    if (count >= 0) Some(count.toLong()) else None
+                )
+            )
+    }
+}
+
+internal fun CupsCall.cancel(job: PrintJobRef): PrintResult<CancelDisposition> {
+    val problem = verify(job)
+    if (problem != None) return PrintResult.Failed(problem!!)
+    @Unsafe {
+        val state = cupsState(ctx)
+        if (state >= 7 && state <= 9) return PrintResult.Success(CancelDisposition.AlreadyTerminal)
+        val code = cupsCancel(ctx)
+        if (code == 0) return PrintResult.Success(CancelDisposition.Requested)
+        val error = failure(code, "cancel job", true)
+        if (cupsUnknown(ctx) != 0) return PrintResult.Indeterminate(error, Some(job))
+        return PrintResult.Failed(error)
+    }
+}
+
+/** Never promote a request to cancel to a cancellation without proof from the scheduler. */
+private fun CupsCall.interrupt(
+    job: PrintJobRef,
+    op: PrintOperation<PrintReceipt>,
+    cause: PrintError?
+): PrintResult<PrintReceipt> {
+    op.report(PrintPhase.CleaningUp)
+    @Unsafe {
+        var code = cupsReconnect(ctx)
+        if (code == 0) {
+            val mismatch = verify(job)
+            if (mismatch != None) {
+                val problem = cause ?: mismatch!!
+                return PrintResult
+                    .Indeterminate(
+                        problem.{message: problem.message + " (cleanup could not verify job)"},
+                        Some(job)
+                    )
+            }
+            code = cupsCancel(ctx)
+            if (code == 0 && verify(job) == None && cupsState(ctx) == 7 && cupsCompleted(ctx) == 0
+            ) {
+                if (cause == None) return PrintResult.Cancelled
+                return PrintResult.Failed(cause!!)
+            }
+        }
+        val error = cause ?: PrintError(PrintErrorKind.Backend, "CUPS cancellation unconfirmed")
+        return PrintResult
+            .Indeterminate(
+                error.{message: f"${error.message} (cleanup IPP ${code}, check job state)"},
+                Some(job)
+            )
+    }
+}
+
+internal fun CupsCall.send(plan: PrintPlan, op: PrintOperation<PrintReceipt>): PrintResult<
+    PrintReceipt
+> {
+    if (op.isCancellationRequested) return PrintResult.Cancelled
+    val handle = ctx
+    val bytes = plan.document.bytes
+    @Unsafe {
+        val created = checkTicket(plan.jobName, true)
+        val number = cupsJobId(ctx)
+        if (number <= 0) {
+            val error = failure(created, "create job")
+            if (cupsUnknown(ctx) != 0) return PrintResult.Indeterminate(error, None)
+            return PrintResult.Failed(error)
+        }
+
+        // Obtain the scheduler identity before sending data, while the job still exists.
+        val verified = cupsQuery(ctx, number)
+        val identity = if (verified == 0) String.fromCString(cupsIdentity(ctx)) else ""
+        val tracked = identity.byteLength != 0L
+        val job = PrintJobRef(plan.printerId, number.toString(), identity)
+        if (created != 0) return interrupt(job, op, Some(failure(created, "create job")))
+        // A missing job or a mismatched queue is not a usable upload target. Do not send
+        // bytes or issue a blind cancellation against a potentially different user's job.
+        if (verified != 0)
+            return PrintResult.Indeterminate(failure(verified, "confirm new job", true), Some(job))
+        val initial = cupsState(ctx)
+        if (initial != 3 && initial != 4) {
+            val error = PrintError(PrintErrorKind.Backend, "created job is not awaiting data")
+            return PrintResult.Indeterminate(error, Some(job))
+        }
+        if (op.isCancellationRequested) return interrupt(job, op, None)
+
+        val started = cupsStart(ctx)
+        if (started != 0) return interrupt(job, op, Some(failure(started, "start document")))
+        var sent = 0L
+        op.report(PrintPhase.Sending, sent, Some(bytes.size))
+        while (sent < bytes.size) {
+            if (op.isCancellationRequested) return interrupt(job, op, None)
+            val offset = sent
+            val size = if (bytes.size - offset > 65536L) 65536L else bytes.size - offset
+            val code = bytes
+                .withDataPointer { ptr, length ->
+                    @Unsafe {
+                        return@withDataPointer cupsWrite(handle, ptr, length, offset, size)
+                    }
+                }
+            if (code != 0) return interrupt(job, op, Some(failure(code, "send document")))
+            sent += size
+            op.report(PrintPhase.Sending, sent, Some(bytes.size))
+        }
+        op.report(PrintPhase.Finishing)
+        if (op.isCancellationRequested) return interrupt(job, op, None)
+        val done = cupsFinish(ctx)
+        if (done != 0) {
+            val error = failure(done, "finish document")
+            if (cupsUnknown(ctx) != 0 || done < 0x0400)
+                return PrintResult.Indeterminate(error, Some(job))
+            return interrupt(job, op, Some(error))
+        }
+        return PrintResult.Success(PrintReceipt(plan.printerId, Some(job), tracked, tracked))
+    }
+}

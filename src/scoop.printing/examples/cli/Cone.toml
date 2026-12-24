@@ -1,0 +1,10 @@
+schema = 1
+[cone]
+group = "scoop.examples"
+name = "printing-cli"
+version = "0.1.0"
+kind = "executable"
+
+[dependencies]
+"scoop:scoop.printing" = { path = "../..", version = "0.1.0" }
+"scoop:scoop.platform" = "0.1.6"

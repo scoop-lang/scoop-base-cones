@@ -1,0 +1,196 @@
+package scoop.printing
+
+import scoop.platform.concurrent.*
+import scoop.test.*
+
+private fun <T> success(op: PrintOperation<T>): T = when (op.waitForResult()) {
+    case Success(val value) -> value
+    case Failed(val error) -> throw IllegalStateException(Some(error.message))
+    else -> throw IllegalStateException(Some("expected success"))
+}
+
+private class PrintGate {
+    private val lock = Mutex()
+    private val changed = ConditionVariable(lock)
+    private var arrived = false
+    private var released = false
+
+    fun arrive() {
+        lock
+            .withLock<Unit> {
+                arrived = true
+                changed.broadcast()
+                while (!released)
+                    changed.await()
+            }
+    }
+
+    fun waitUntilBlocked() {
+        lock
+            .withLock<Unit> {
+                while (!arrived)
+                    changed.await()
+            }
+    }
+
+    fun releaseWorker() {
+        lock
+            .withLock {
+                released = true
+                changed.broadcast()
+            }
+    }
+}
+
+private class TestPrinter : DeviceBackend {
+    public override val capabilities = PrintCapabilities(true, true, true, true, true, true)
+    val printer = PrinterInfo(PrinterId("test", "local", "queue"), "test printer")
+    var current: PrinterInfo? = Some(printer)
+    var copies = 3
+    var submissions = 0
+    var gate: PrintGate? = None
+    var dropReply = false
+    val job = PrintJobRef(printer.id, "17", "id-17")
+    public override fun printers(): PrintResult<Array<PrinterInfo>> = PrintResult.Success([printer])
+    public override fun defaultPrinter(): PrintResult<PrinterInfo?> = PrintResult.Success(current)
+    public override fun describe(id: PrinterId): PrintResult<PrinterCapabilities> {
+        if (id != printer.id)
+            return PrintResult.Failed(PrintError(PrintErrorKind.PrinterNotFound, "missing"))
+        return PrintResult
+            .Success(PrinterCapabilities(printer, acceptsPdf = true, maxCopies = copies))
+    }
+    public override fun validate(plan: PrintPlan): PrintResult<Unit> = PrintResult.Success(Unit)
+    public override fun submit(
+        plan: PrintPlan,
+        operation: PrintOperation<PrintReceipt>
+    ): PrintResult<PrintReceipt> {
+        submissions += 1
+        operation.report(PrintPhase.Sending, 1L, Some(2L))
+        gate?.arrive()
+        if (operation.isCancellationRequested) return PrintResult.Cancelled
+        operation.report(PrintPhase.Finishing)
+        if (dropReply) throw IllegalStateException(Some("lost response"))
+        return PrintResult.Success(PrintReceipt(plan.printerId, Some(job), true, true))
+    }
+    public override fun query(job: PrintJobRef): PrintResult<PrintJobSnapshot> = PrintResult
+        .Success(PrintJobSnapshot(job, PrintJobState.Processing))
+    public override fun cancelJob(job: PrintJobRef): PrintResult<CancelDisposition> = PrintResult
+        .Success(CancelDisposition.Requested)
+}
+
+private fun samplePlan(service: PrintService): PrintPlan {
+    val doc = success(service.load(PrintSource.Bytes(modelPdf())))
+    return success(service.prepare(PrintRequest(doc, settings = PrintSettings(copies = Some(2)))))
+}
+
+@Test
+private class PrintServiceTest {
+    @Test
+    fun `preflight pins the default, detects setting drift and forbids cross-service submission`() {
+        val printer = TestPrinter()
+        PrintService(printer)
+            .use { service ->
+                val plan = samplePlan(service)
+                assertEquals(0, printer.submissions)
+                printer.current = None
+                assertEquals(printer.printer.id, success(service.submit(plan)).printer)
+                assertEquals(1, printer.submissions)
+                printer.copies = 1
+                when (service.submit(plan).waitForResult()) {
+                    case Failed(val e) -> assertEquals(PrintErrorKind.PlanChanged, e.kind)
+                    else -> throw IllegalStateException(Some("stale plan was accepted"))
+                }
+                PrintService(printer)
+                    .use { other ->
+                        assertFailsWith<IllegalArgumentException> { other.submit(plan) }
+                    }
+                assertEquals(1, printer.submissions)
+            }
+    }
+
+    @Test
+    fun `control operations progress during upload and closing cancels queued work`() {
+        val printer = TestPrinter()
+        val gate = PrintGate()
+        printer.gate = Some(gate)
+        val service = PrintService(printer)
+        val plan = samplePlan(service)
+        val upload = service.submit(plan)
+        gate.waitUntilBlocked()
+        val queued = service.submit(plan)
+        val callbacks = AtomicInt(0)
+        try {
+            assertEquals(PrintJobState.Processing, success(service.query(printer.job)).state)
+            assertEquals(CancelDisposition.Requested, success(service.cancelJob(printer.job)))
+            upload.onComplete { _ -> callbacks.fetchAdd(100) }.close()
+            upload.onComplete { _ -> throw IllegalStateException(Some("observer")) }
+            upload.onComplete { _ -> callbacks.fetchAdd(1) }
+            upload.requestCancel()
+            service.requestClose()
+            assertFailsWith<IllegalStateException> { service.printers() }
+        } finally {
+            gate.releaseWorker()
+            service.close()
+        }
+        service.close()
+        assertEquals(1, printer.submissions)
+        assertEquals(1, callbacks.load())
+        when (upload.waitForResult()) {
+            case Cancelled -> {}
+            else -> throw IllegalStateException(Some("upload did not stop"))
+        }
+        when (queued.waitForResult()) {
+            case Cancelled -> {}
+            else -> throw IllegalStateException(Some("queued task did not stop"))
+        }
+        upload.onComplete { _ -> callbacks.fetchAdd(1) }
+        assertEquals(2, callbacks.load())
+    }
+
+    @Test
+    fun `queue limits apply without blocking control requests or creating extra jobs`() {
+        val printer = TestPrinter()
+        val gate = PrintGate()
+        printer.gate = Some(gate)
+        val service = PrintService(printer)
+        try {
+            val plan = samplePlan(service)
+            service.submit(plan)
+            gate.waitUntilBlocked()
+            var remaining = 64
+            while (remaining > 0) {
+                service.submit(plan)
+                remaining -= 1
+            }
+            val rejected = service.submit(plan)
+            when (rejected.result!!) {
+                case Failed(val error) -> assertEquals(PrintErrorKind.Busy, error.kind)
+                else -> fail(Some("full queue was accepted"))
+            }
+            assertEquals(PrintJobState.Processing, success(service.query(printer.job)).state)
+        } finally {
+            service.requestClose()
+            gate.releaseWorker()
+            service.close()
+        }
+        assertEquals(1, printer.submissions)
+    }
+
+    @Test
+    fun `a dropped end response is indeterminate and never retried`() {
+        val printer = TestPrinter()
+        printer.dropReply = true
+        PrintService(printer)
+            .use { service ->
+                val operation = service.submit(samplePlan(service))
+                when (operation.waitForResult()) {
+                    case Indeterminate(_, _) -> {}
+                    else -> throw IllegalStateException(Some("lost response hidden"))
+                }
+                operation.requestCancel()
+                assertFalse(operation.isCancellationRequested)
+                assertEquals(PrintPhase.Done, operation.phase)
+                assertEquals(1, printer.submissions)
+            }
+    }
+}

@@ -1,0 +1,120 @@
+package scoop.printing
+
+import scoop.platform.concurrent.*
+
+internal class PrintSignal(lock: Mutex) {
+    private val condition = ConditionVariable(lock)
+    fun broadcast() {
+        condition.broadcast()
+    }
+    fun await() {
+        condition.await()
+    }
+}
+
+/** Only native clients can block. A service callback must never wait on its own service. */
+public fun <T> PrintOperation<T>.waitForResult(): PrintResult<T> {
+    if (dispatch.isWorker() && phase != PrintPhase.Done)
+        throw IllegalStateException(Some("cannot wait for a print operation on its worker"))
+    return lock
+        .withLock {
+            while (!hasLockedResult())
+                ready.await()
+            return@withLock waitLockedResult()
+        }
+}
+
+private class PrintLane(lock: Mutex) {
+    val available = ConditionVariable(lock)
+    val queue = ArrayList<PrintWork>()
+    var thread: Thread? = None
+    var owner: ThreadId? = None
+    var running: PrintWork? = None
+}
+
+/** One service, two lazy FIFO workers. A blocked document upload cannot starve a cancel request. */
+internal class PrintDispatch {
+    private val lock = Mutex()
+    private val joinLock = Mutex()
+    private val submission = PrintLane(lock)
+    private val control = PrintLane(lock)
+    private var stopping = false
+
+    internal fun isWorker(): Boolean = lock
+        .withLock {
+            val caller = currentThreadId()
+            return@withLock submission.owner == Some(caller) || control.owner == Some(caller)
+        }
+
+    internal fun enqueue(work: PrintWork, priority: Boolean): Boolean = lock
+        .withLock {
+            if (stopping) throw IllegalStateException(Some("print service closed"))
+            val lane = if (priority) control else submission
+            if (lane.queue.size >= 64L) return@withLock false
+            when (lane.thread) {
+                case None -> lane.thread = Some(Thread.start { run(lane) })
+                case Some(_) -> {}
+            }
+            lane.queue.add(work)
+            lane.available.signal()
+            return@withLock true
+        }
+
+    private fun take(lane: PrintLane): PrintWork? = lock
+        .withLock {
+            lane.running = None
+            while (!stopping && lane.queue.size == 0L)
+                lane.available.await()
+            if (lane.queue.size == 0L) return@withLock None
+            val next = lane.queue[0L]
+            lane.queue.removeAt(0L)
+            lane.running = Some(next)
+            return@withLock Some(next)
+        }
+
+    private fun run(lane: PrintLane) {
+        lock.withLock { lane.owner = Some(currentThreadId()) }
+        try {
+            while (true) {
+                val work = take(lane) ?: break
+                work.run()
+            }
+        } finally {
+            lock.withLock { lane.owner = None }
+        }
+    }
+
+    private fun stop(lane: PrintLane) {
+        when (lane.running) {
+            case Some(val work) -> work.cancel()
+            case None -> {}
+        }
+        for (work in lane.queue)
+            work.cancel()
+        lane.available.broadcast()
+    }
+
+    internal fun requestClose() {
+        lock
+            .withLock<Unit> {
+                if (!stopping) {
+                    stopping = true
+                    stop(submission)
+                    stop(control)
+                }
+            }
+    }
+
+    internal fun close() {
+        if (isWorker()) throw IllegalStateException(Some("use requestClose on a print worker"))
+        requestClose()
+        joinLock
+            .withLock {
+                try {
+                    submission.thread?.join()
+                } finally {
+                    control.thread?.join()
+                }
+            }
+    }
+}

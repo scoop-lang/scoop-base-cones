@@ -62,6 +62,20 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: amd64
+      - if: runner.os == 'Linux'
+        name: Install CUPS headers and client library
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcups2-dev
+      - name: Check headless printing without a display or a physical queue
+        run: |
+          unset DISPLAY WAYLAND_DISPLAY
+          "$DRIVER" test src/scoop.printing --release
+          "$DRIVER" test src/scoop.printing --test-cone cli --release
+          "$DRIVER" check src/scoop.printing --example cli --release
+      - if: runner.os != 'Windows'
+        name: Verify IPP requests against the isolated loopback server
+        run: python src/scoop.printing/tests-cones/cups/run.py
       - name: Install host generators for Cone tests
         run: |
           for name in cli codec db; do
@@ -155,6 +169,8 @@ jobs:
             scoop install "scoop:scoop-$name-generator:0.1.0"
           done
       - uses: ./.github/actions/install-emscripten
+      - name: Test PDF loading and cancellation on WebAssembly
+        run: scoop test src/scoop.printing --target "$TARGET" --release
       - name: Test portable Cones with their WebAssembly release inputs
         run: |
           sudo apt-get update

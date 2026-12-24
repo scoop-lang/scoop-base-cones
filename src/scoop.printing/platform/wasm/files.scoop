@@ -1,0 +1,21 @@
+package scoop.printing
+
+/** Browser hosts supply immutable bytes. There is no implicit access to local paths. */
+public enum PrintSource {
+    Bytes(Array<Byte>)
+}
+
+internal fun readPrintSource(
+    source: PrintSource,
+    limit: Long,
+    cancelled: () -> Boolean
+): PrintResult<Array<Byte>> = when (source) {
+    case PrintSource.Bytes(val bytes) -> {
+        if (cancelled())
+            PrintResult.Cancelled
+        else if (bytes.size > limit)
+            PrintResult.Failed(PrintError(PrintErrorKind.LimitExceeded, "PDF exceeds input limit"))
+        else
+            PrintResult.Success(bytes)
+    }
+}

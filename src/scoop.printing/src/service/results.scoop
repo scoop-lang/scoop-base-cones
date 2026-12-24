@@ -1,0 +1,82 @@
+package scoop.printing
+
+/** Capabilities of the installed adapter. Queue-specific settings require describe. */
+public struct PrintCapabilities(
+    val enumerate: Boolean = false,
+    val defaultPrinter: Boolean = false,
+    val describe: Boolean = false,
+    val directSubmit: Boolean = false,
+    val queryJob: Boolean = false,
+    val cancelJob: Boolean = false
+)
+
+public enum PrintErrorKind {
+    Unsupported, Unavailable, InteractionRequired, PermissionDenied, NoDefaultPrinter,
+    PrinterNotFound, JobNotFound, InvalidDocument, PasswordRequired, LimitExceeded,
+    InvalidSetting, UnsupportedSetting, ClippingRequired, PlanChanged, Busy, Io, Render, Backend
+}
+
+public struct PrintError(
+    val kind: PrintErrorKind,
+    val message: String,
+    val field: String? = None,
+    val pageIndex: Long? = None,
+    val nativeDomain: String? = None,
+    val nativeCode: Long? = None
+)
+
+/** Indeterminate means the action may already have taken effect. Do not retry automatically. */
+public enum PrintResult<T> {
+    Success(T), Cancelled, Failed(PrintError), Indeterminate(PrintError, PrintJobRef?)
+}
+
+public enum PrintPhase {
+    Queued, Reading, Checking, Creating, Sending, Finishing, CleaningUp, Querying, Cancelling, Done
+}
+
+/** Progress measures local work only, never physical sheets delivered. */
+public struct PrintProgress(val phase: PrintPhase, val completed: Long, val total: Long? = None)
+
+/** In-process request identity, distinct from the spooler's reusable job number. */
+public class PrintOperationId internal constructor()
+
+/** A queue-scoped reference. Only the issuing backend knows how to verify its identity. */
+public class PrintJobRef internal constructor(
+    public val printer: PrinterId,
+    public val id: String,
+    internal val identity: String
+)
+
+public struct PrintReceipt(
+    val printer: PrinterId,
+    val job: PrintJobRef?,
+    val canQuery: Boolean,
+    val canCancel: Boolean
+)
+
+public enum PrintJobState {
+    Pending, Held, Processing, Stopped, Completed, Canceled, Aborted, Unknown
+}
+
+public struct PrintJobSnapshot(
+    val job: PrintJobRef,
+    val state: PrintJobState,
+    val reason: String? = None,
+    val completedPages: Long? = None
+)
+
+/** A request to cancel is not evidence of cancellation or absence of printed pages. */
+public enum CancelDisposition {
+    Requested, AlreadyTerminal
+}
+
+internal fun <T, R> PrintResult<T>.andThen(next: (T) -> PrintResult<R>): PrintResult<R> = when (this
+) {
+    case Success(val value) -> next(value)
+    case Failed(val error) -> PrintResult.Failed(error)
+    case Cancelled -> PrintResult.Cancelled
+    case Indeterminate(val error, val job) -> PrintResult.Indeterminate(error, job)
+}
+
+internal fun <T> unsupportedPrintOperation(): PrintResult<T> = PrintResult
+    .Failed(PrintError(PrintErrorKind.Unsupported, "unsupported print operation"))

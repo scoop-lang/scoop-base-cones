@@ -4,7 +4,10 @@
 
 ## 可用范围
 
-工作区的 46 个主包中有 42 个适用。仅 `scoop.os.ios`、`scoop.os.linux`、`scoop.os.macos` 和 `scoop.os.windows` 使用其他系统特有的接口。
+工作区的 47 个主包中有 42 个适用于 Android。以下五个包排除在 Android 构建和测试之外。
+
+- `scoop.os.ios`、`scoop.os.linux`、`scoop.os.macos` 和 `scoop.os.windows` 提供各自系统的专用接口。
+- [scoop.printing](../src/scoop.printing/README.md) 依赖 `scoop.pdf.reader` 和 PDFium 的目标构建，还需要对接 Android 的系统打印服务。该包保留原有的目标清单。
 
 | 领域 | 包名（省略 `scoop.` 前缀） |
 | --- | --- |

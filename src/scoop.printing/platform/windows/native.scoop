@@ -1,0 +1,141 @@
+package scoop.printing
+
+// Strings borrowed from the snapshot are copied before looking up the next queue.
+@CLayout
+internal struct WinCaps(
+    val state: Int,
+    val copies: Int,
+    val collate: Int,
+    val duplex: Int,
+    val color: Int,
+    val orientation: Int,
+    val paper: Int,
+    val direction: Int,
+    val mediaCount: Int,
+    val resolutionCount: Int
+)
+
+@CLayout
+internal struct WinMedia(val id: Int, val width: Int, val height: Int)
+
+@CLayout
+internal struct WinResolution(val x: Int, val y: Int)
+
+@Extern(name = "scoop_print_win_open")
+internal fun winOpen(): Ptr<Unit>?
+
+@Extern(name = "scoop_print_win_close")
+internal fun winClose(ctx: Ptr<Unit>)
+
+@Extern(name = "scoop_print_win_error")
+internal fun winStatus(ctx: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_win_count")
+internal fun winCount(ctx: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_win_name")
+internal fun winName(ctx: Ptr<Unit>, index: Int): Ptr<Byte>?
+
+@Extern(name = "scoop_print_win_has_default")
+internal fun winHasDefault(ctx: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_win_default")
+internal fun winIsDefault(ctx: Ptr<Unit>, index: Int): Int
+
+@Extern(name = "scoop_print_win_inspect")
+internal fun winInspect(ctx: Ptr<Unit>, index: Int): Int
+
+@Extern(name = "scoop_print_win_caps")
+internal fun winCaps(ctx: Ptr<Unit>): WinCaps
+
+@Extern(name = "scoop_print_win_location")
+internal fun winLocation(ctx: Ptr<Unit>): Ptr<Byte>?
+
+@Extern(name = "scoop_print_win_media")
+internal fun winMedium(ctx: Ptr<Unit>, index: Int): WinMedia
+
+@Extern(name = "scoop_print_win_resolution")
+internal fun winDpi(ctx: Ptr<Unit>, index: Int): WinResolution
+
+@CLayout
+internal struct WinOptions(
+    val copies: Int,
+    val collate: Int,
+    val paper: Int,
+    val orientation: Int,
+    val sides: Int,
+    val color: Int,
+    val xDpi: Int,
+    val yDpi: Int
+)
+
+@CLayout
+internal struct WinConfigured(val dc: Ptr<Unit>?, val actual: WinOptions)
+
+@CLayout
+internal struct WinGeometry(
+    val width: Int,
+    val height: Int,
+    val left: Int,
+    val top: Int,
+    val printableWidth: Int,
+    val printableHeight: Int,
+    val xDpi: Int,
+    val yDpi: Int
+)
+
+@CLayout
+internal struct WinStart(val id: Int, val error: Int)
+
+@CLayout
+internal struct WinStrip(
+    val x: Int,
+    val y: Int,
+    val width: Int,
+    val height: Int,
+    val columns: Int,
+    val rows: Int,
+    val skip: Int
+)
+
+@CLayout
+internal struct WinJob(
+    val submitted: Long,
+    val error: Int,
+    val status: Int,
+    val pages: Int,
+    val requested: Int
+)
+
+@Extern(name = "scoop_print_win_create")
+internal fun winCreate(ctx: Ptr<Unit>, index: Int, settings: WinOptions): WinConfigured
+
+@Extern(name = "scoop_print_win_delete")
+internal fun winDelete(dc: Ptr<Unit>)
+
+@Extern(name = "scoop_print_win_geometry")
+internal fun winGeometry(dc: Ptr<Unit>): WinGeometry
+
+@Extern(name = "scoop_print_win_start")
+internal fun winStart(dc: Ptr<Unit>, title: Ptr<Byte>): WinStart
+
+@Extern(name = "scoop_print_win_page_begin")
+internal fun winPageBegin(dc: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_win_page_end")
+internal fun winPageEnd(dc: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_win_end")
+internal fun winEnd(dc: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_win_abort")
+internal fun winAbort(dc: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_win_strip")
+internal fun winStrip(dc: Ptr<Unit>, tile: WinStrip, data: Ptr<Byte>, length: Long): Int
+
+@Extern(name = "scoop_print_win_job")
+internal fun winJob(ctx: Ptr<Unit>, index: Int, id: Int, expected: Long, remove: Int): WinJob
+
+@Extern(name = "scoop_print_win_guard")
+internal fun winGuard(ctx: Ptr<Unit>, index: Int): Int

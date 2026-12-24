@@ -1,0 +1,105 @@
+package scoop.printing
+
+import scoop.platform.concurrent.Mutex
+
+internal class PrintSignal(lock: Mutex) {
+    fun broadcast() {}
+}
+
+internal class PrintDispatch {
+    private var closed = false
+    private val pending = ArrayList<ScheduledLoad>()
+
+    fun requireOpen() {
+        if (closed) throw IllegalStateException(Some("print service closed"))
+    }
+
+    fun enqueue(work: PrintWork, priority: Boolean): Boolean {
+        requireOpen()
+        work.run()
+        return true
+    }
+
+    fun add(item: ScheduledLoad) {
+        requireOpen()
+        pending.add(item)
+    }
+
+    fun remove(item: ScheduledLoad) {
+        for (i in 0L..<pending.size) {
+            if (pending[i] === item) {
+                pending.removeAt(i)
+                break
+            }
+        }
+    }
+
+    fun requestClose() {
+        if (closed) return
+        closed = true
+        val items = pending.toArray()
+        pending.clear()
+        for (item in items)
+            item.finish(PrintResult.Cancelled)
+    }
+    fun close() {
+        requestClose()
+    }
+}
+
+internal class ScheduledLoad(
+    private val dispatch: PrintDispatch,
+    source: PrintSource,
+    policy: PrintPolicy,
+    private val schedule: (() -> Unit) -> Boolean
+) {
+    val operation = PrintOperation<PrintDocument>(dispatch)
+    private val reader = PrintDocumentLoader(source, policy) { operation.isCancellationRequested }
+    private var finished = false
+
+    fun finish(result: PrintResult<PrintDocument>) {
+        if (finished) return
+        finished = true
+        dispatch.remove(this)
+        reader.close()
+        operation.complete(result)
+    }
+
+    fun post() {
+        try {
+            val accepted = schedule { next() }
+            if (!accepted)
+                finish(PrintResult.Failed(PrintError(PrintErrorKind.Unavailable, "host stopped")))
+        } catch (_: Throwable) {
+            finish(PrintResult.Failed(PrintError(PrintErrorKind.Backend, "host scheduling failed")))
+        }
+    }
+
+    private fun next() {
+        if (finished) return
+        try {
+            operation.report(PrintPhase.Reading)
+            if (finished) return
+            val value = reader.readBatch(8L)
+            when (value) {
+                case Some(val result) -> finish(result)
+                case None -> post()
+            }
+        } catch (_: Throwable) {
+            finish(PrintResult.Failed(PrintError(PrintErrorKind.Backend, "PDF inspection failed")))
+        }
+    }
+}
+
+/** Schedule each page batch in a later host turn. Close the service when the host exits. */
+public fun PrintService.loadScheduled(
+    source: PrintSource,
+    policy: PrintPolicy,
+    schedule: (() -> Unit) -> Boolean
+): PrintOperation<PrintDocument> {
+    dispatch.requireOpen()
+    val item = ScheduledLoad(dispatch, source, policy, schedule)
+    dispatch.add(item)
+    item.post()
+    return item.operation
+}

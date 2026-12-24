@@ -1,0 +1,171 @@
+package scoop.printing
+
+import scoop.collections.firstOrNone
+
+internal fun platformBackend(): DeviceBackend = HarmonyBackend()
+
+private class HarmonyBackend : DeviceBackend {
+    // Permissions are checked for each operation, so a denied request produces PermissionDenied.
+    public override val capabilities: PrintCapabilities
+        get() {
+            @Unsafe {
+                if (hmosSupported() == 0) return PrintCapabilities()
+            }
+            return PrintCapabilities(
+                enumerate = true, defaultPrinter = true, describe = true,
+                directSubmit = true
+            )
+        }
+
+    public override fun printers(): PrintResult<Array<PrinterInfo>> = withClient { ctx ->
+        val queues = ArrayList<PrinterInfo>()
+        @Unsafe {
+            for (i in 0..<hmosCount(ctx)) {
+                val name = copyText(hmosId(ctx, i)) ?:
+                    return@withClient PrintResult.Failed(hmosError(-3))
+                val status = hmosSelect(ctx, i)
+                if (status != 0) return@withClient PrintResult.Failed(hmosError(status))
+                queues.add(queueInfo(name, hmosInfo(ctx)))
+            }
+        }
+        PrintResult.Success(queues.toArray())
+    }
+
+    public override fun defaultPrinter(): PrintResult<PrinterInfo?> = printers()
+        .andThen { queues -> PrintResult.Success(queues.firstOrNone { queue -> queue.isDefault }) }
+
+    public override fun describe(id: PrinterId): PrintResult<PrinterCapabilities> = withPrinter(
+        id
+    ) { _, caps -> PrintResult.Success(caps) }
+
+    public override fun validate(plan: PrintPlan): PrintResult<Unit> {
+        if (plan.capabilities.printer.status == PrinterStatus.Offline)
+            return PrintResult.Failed(hmosError(-2))
+        return PrintResult.Success(Unit)
+    }
+
+    public override fun submit(
+        plan: PrintPlan,
+        operation: PrintOperation<PrintReceipt>
+    ): PrintResult<PrintReceipt> = withPrinter(plan.printerId) { ctx, current ->
+        if (current.printer.status == PrinterStatus.Offline)
+            return@withPrinter PrintResult.Failed(hmosError(-2))
+        val changed = validatePrintPlan(plan, current)
+        if (changed != None) return@withPrinter PrintResult.Failed(changed!!)
+        sendHmosJob(ctx, plan, operation)
+    }
+
+    public override fun query(job: PrintJobRef): PrintResult<PrintJobSnapshot> =
+        unsupportedPrintOperation()
+    public override fun cancelJob(job: PrintJobRef): PrintResult<CancelDisposition> =
+        unsupportedPrintOperation()
+}
+
+private fun <T> withClient(read: (Ptr<Unit>) -> PrintResult<T>): PrintResult<T> {
+    @Unsafe {
+        val ctx = hmosOpen() ?: return PrintResult.Failed(hmosError(-2))
+        try {
+            val code = hmosStatus(ctx)
+            if (code != 0) return PrintResult.Failed(hmosError(code))
+            return read(ctx)
+        } finally {
+            hmosClose(ctx)
+        }
+    }
+}
+
+private fun <T> withPrinter(
+    id: PrinterId,
+    read: (Ptr<Unit>, PrinterCapabilities) -> PrintResult<T>
+): PrintResult<T> {
+    if (id.backend != "ohprint") return unsupportedPrintOperation()
+    return withClient { ctx ->
+        @Unsafe {
+            for (i in 0..<hmosCount(ctx)) {
+                val name = copyText(hmosId(ctx, i)) ?:
+                    return@withClient PrintResult.Failed(hmosError(-3))
+                if (id != PrinterId("ohprint", "", name)) continue
+                val code = hmosSelect(ctx, i)
+                if (code != 0) return@withClient PrintResult.Failed(hmosError(code))
+                val printer = queueInfo(name, hmosInfo(ctx))
+                return@withClient read(ctx, readHmosCaps(ctx, printer))
+            }
+        }
+        PrintResult.Failed(PrintError(PrintErrorKind.PrinterNotFound, "printer is not connected"))
+    }
+}
+
+private fun copyText(pointer: Ptr<Byte>?): String? {
+    val p = pointer ?: return None
+    @Unsafe {
+        return Some(String.fromCString(p))
+    }
+}
+
+private fun queueInfo(name: String, raw: HmosInfo): PrinterInfo {
+    val state = when (raw.state) {
+        0 -> PrinterStatus.Idle
+        1 -> PrinterStatus.Processing
+        2 -> PrinterStatus.Offline
+        else -> PrinterStatus.Unknown
+    }
+    return PrinterInfo(
+        PrinterId("ohprint", "", name), copyText(raw.name) ?: name,
+        raw.isDefault != 0, copyText(raw.location), state
+    )
+}
+
+private fun <T> choices(mask: Int, options: Array<T>): Array<T> {
+    val output = ArrayList<T>()
+    var bit = 1
+    for (option in options) {
+        if ((mask and bit) != 0) output.add(option)
+        bit *= 2
+    }
+    return output.toArray()
+}
+
+private fun revisionPart(raw: Ptr<Byte>?): String {
+    val value = copyText(raw) ?: return "-"
+    return f"${value.byteLength}/${value}"
+}
+
+private fun readHmosCaps(ctx: Ptr<Unit>, printer: PrinterInfo): PrinterCapabilities {
+    @Unsafe {
+        val raw = hmosCaps(ctx)
+        val orientation = when (raw.orientation) {
+            0 -> Some(PrintOrientation.Portrait)
+            1 -> Some(PrintOrientation.Landscape)
+            else -> None
+        }
+        val media = ArrayList<PrintMedia>()
+        for (i in 0..<raw.mediaCount) {
+            val item = hmosMedia(ctx, i)
+            val id = copyText(item.id) ?: continue
+            val paper = hmosPaper(id, item.width, item.height) ?: continue
+            media.add(paper)
+        }
+        val revision = String.fromCString(raw.revision) +
+            "/" +
+            revisionPart(raw.medium) +
+            revisionPart(raw.source) +
+            revisionPart(raw.mediaType)
+        // The native job has no range field. Some print services also discard the
+        // resolution field. Only expose settings known to reach the spooler.
+        return PrinterCapabilities(
+            printer, acceptsPdf = true, maxCopies = raw.copies,
+            media = media.toArray(),
+            orientations = choices(
+                raw.orientations,
+                [PrintOrientation.Portrait, PrintOrientation.Landscape]
+            ),
+            sides = choices(
+                raw.sides,
+                [PrintSides.OneSided, PrintSides.LongEdge, PrintSides.ShortEdge]
+            ),
+            colors = choices(raw.colors, [PrintColor.Monochrome, PrintColor.Color]),
+            defaultMedia = copyText(raw.medium), defaultOrientation = orientation,
+            configuration = Some(revision)
+        )
+    }
+}
