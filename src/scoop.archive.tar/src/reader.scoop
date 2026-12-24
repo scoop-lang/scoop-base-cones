@@ -1,0 +1,179 @@
+package scoop.archive.tar
+
+import scoop.archive.*
+import scoop.bytes.ByteArrayBuilder
+import scoop.platform.io.ByteSource
+import scoop.platform.memory.NativeByteBuffer
+
+/**
+ * Sequential reader over a borrowed source. next() skips the unread portion of the previous
+ * entry and stops just after two zero blocks. Read the current payload through readInto().
+ */
+public class TarReader internal constructor(
+    private val source: ByteSource,
+    private val options: TarReadOptions,
+    private val decoder: Closeable?
+) : ArchiveReader {
+    public constructor(source: ByteSource, options: TarReadOptions = TarReadOptions()) :
+    this(source, options, None) {}
+
+    init {
+        if (options.maxMetadataBytes < 0L)
+            throw IllegalArgumentException(Some("negative TAR metadata limit"))
+    }
+
+    private val budget = ArchiveBudget(options.limits)
+    private val scratch = NativeByteBuffer.allocate(8192L)
+    private val global = TarMetadata()
+    private var remaining = 0L
+    private var alignment = 0L
+    private var ended = false
+    private var active = false
+
+    private fun checkIdle() {
+        if (active || scratch.isClosed)
+            throw IllegalStateException(Some("TAR reader is busy or closed"))
+    }
+
+    public override fun next(): ArchiveEntry? {
+        checkIdle()
+        if (ended) return None
+        active = true
+        try {
+            discard(remaining)
+            remaining = 0L
+            discard(alignment)
+            alignment = 0L
+            return nextHeader()
+        } catch (error: Throwable) {
+            scratch.close()
+            throw error
+        } finally {
+            active = false
+        }
+    }
+
+    private fun nextHeader(): ArchiveEntry? {
+        var metadata = global
+        var metadataBytes = 0L
+        while (true) {
+            val block = readBytes(BLOCK_SIZE)
+            if (allZero(block)) {
+                if (metadata !== global) invalidTar("missing TAR entry after extension")
+                if (!allZero(readBytes(BLOCK_SIZE))) invalidTar("missing second TAR end block")
+                when (decoder) {
+                    case Some(_) -> drain()
+                    case None -> Unit
+                }
+                ended = true
+                return None
+            }
+            val header = TarHeader(block)
+            header.verify()
+            val type = header.type
+            if (type != 'x' && type != 'g' && type != 'L' && type != 'K') {
+                val entry = header.entry(metadata)
+                budget.accept(entry.size)
+                remaining = entry.size
+                alignment = padding(entry.size)
+                return Some(entry)
+            }
+            val size = header.size()
+            if (size == 0L) invalidTar("empty TAR extension")
+            if (size > options.maxMetadataBytes - metadataBytes)
+                throw ArchiveException(
+                    ArchiveFailureKind.LimitExceeded,
+                    "TAR metadata exceeds limit"
+                )
+            metadataBytes += size
+            // Global PAX values persist, while 'x', 'L' and 'K' apply to just one entry.
+            if (type == 'g') {
+                if (metadata !== global) invalidTar("global PAX header after local extension")
+            } else if (metadata === global) metadata = global.copy()
+            metadata.parse(type, readBytes(size))
+            discard(padding(size))
+        }
+    }
+
+    public override fun readInto(buffer: NativeByteBuffer, count: Long): Long {
+        checkIdle()
+        if (count < 0L) throw IllegalArgumentException(Some("negative byte count"))
+        if (count > buffer.writableBytes) throw IndexOutOfBoundsException()
+        if (count == 0L || remaining == 0L) return 0L
+        active = true
+        try {
+            val received = readTarChunk(source, buffer, if (count < remaining) count else remaining)
+            remaining -= received
+            return received
+        } catch (error: Throwable) {
+            scratch.close()
+            throw error
+        } finally {
+            active = false
+        }
+    }
+
+    private fun readBytes(size: Long): Array<Byte> {
+        if (size <= scratch.capacity) {
+            scratch.clear()
+            while (scratch.readableBytes < size)
+                readTarChunk(source, scratch, size - scratch.readableBytes)
+            return scratch.readBytes(size)
+        }
+        // Grow only as metadata arrives, even when a caller raises the metadata limit.
+        val bytes = ByteArrayBuilder()
+        while (bytes.size < size) {
+            val count = fill(size - bytes.size)
+            bytes.append(scratch.readBytes(count))
+        }
+        return bytes.toByteArray()
+    }
+
+    private fun fill(size: Long): Long {
+        scratch.clear()
+        return readTarChunk(
+            source,
+            scratch,
+            if (size < scratch.capacity) size else scratch.capacity
+        )
+    }
+
+    private fun discard(size: Long) {
+        var left = size
+        while (left > 0L)
+            left -= fill(left)
+    }
+
+    // Compressed archives must reach the codec's EOF so it can verify the trailer.
+    private fun drain() {
+        while (true) {
+            scratch.clear()
+            val count = source.readInto(scratch, scratch.capacity)
+            if (count < 0L || count != scratch.readableBytes)
+                throw IllegalStateException(Some("invalid TAR source progress"))
+            if (count == 0L) return
+            if (!allZero(scratch.readBytes(count))) invalidTar("data after TAR end blocks")
+        }
+    }
+
+    /** Releases the scratch buffer without draining or closing the source. */
+    public override fun close() {
+        if (active) throw IllegalStateException(Some("TAR reader is busy"))
+        try {
+            scratch.close()
+        } finally {
+            decoder?.close()
+        }
+    }
+}
+
+// All callers require at least one byte. Report EOF inside a record or payload as truncation.
+internal fun readTarChunk(source: ByteSource, buffer: NativeByteBuffer, count: Long): Long {
+    val before = buffer.writePosition
+    val received = source.readInto(buffer, count)
+    if (received < 0L || received > count || received != buffer.writePosition - before)
+        throw IllegalStateException(Some("invalid TAR source progress"))
+    if (received == 0L)
+        throw ArchiveException(ArchiveFailureKind.Truncated, "unexpected EOF in TAR stream")
+    return received
+}

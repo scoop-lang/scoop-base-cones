@@ -1,6 +1,6 @@
 # scoop-base-cones
 
-本仓库维护 41 个 Scoop Cone。每个库的源码、原生胶水、测试和示例位于同一 `src/scoop.*` 目录。根 `Cone.toml` 列出工作区成员。
+本仓库维护 45 个 Scoop Cone。每个库的源码、原生胶水、测试和示例位于同一 `src/scoop.*` 目录。根 `Cone.toml` 列出工作区成员。
 
 [基础库文档索引](docs/README.md)按主题列出各库规范、设计、平台移植记录和性能报告。
 
@@ -22,10 +22,13 @@ scoop install scoop:scoop-cli-generator:0.1.0
 scoop install scoop:scoop-db-generator:0.1.0
 scoop pm members
 scoop test src/scoop.json --release
+scoop test --release -p scoop:scoop.archive -p scoop:scoop.archive.tar -p scoop:scoop.archive.zip -p scoop:scoop.xml
 scoop test --release -p scoop:scoop.cbor -p scoop:scoop.semver
 scoop test --release -p scoop:scoop.cli -p scoop:scoop.cli.readline
 scoop pm package -p scoop:scoop.json --list
 ```
+
+[归档接口](src/scoop.archive/README.md) 可以从数组、原生字节缓冲区或同步流读取 [ZIP](src/scoop.archive.zip/README.md) 和 [TAR、tar.gz、tar.xz](src/scoop.archive.tar/README.md)。[XML](src/scoop.xml/README.md) 提供 DOM 和流式解析与生成，基础包仅依赖 core 和 std。
 
 库目录包含 [SemVer 2.0.0](src/scoop.semver/README.md)、[CBOR](src/scoop.cbor/README.md)、[TOML 1.1](src/scoop.toml/README.md)、[Handlebars 及 CLI](src/scoop.handlebars/README.md)、[数据库接口](src/scoop.db/README.md)、[SQL 会话](src/scoop.db.sql/README.md)、[SQLite 驱动与示例](src/scoop.db.sqlite/README.md)和[终端模拟器](src/scoop.terminal.emulator/README.md)。[CBOR 性能对比](tools/cbor-bench/README.md)可在本机复现。
 
@@ -59,8 +62,8 @@ python3 scripts/registry/test_target.py "$target" "$work" "$work/test-base"
 
 | 目标 | 库与使用范围 | 验证 |
 | --- | --- | --- |
-| `armv7-unknown-linux-gnueabihf` | 38 个适用于 Linux 的库，含平台接口、异步 I/O、SQLite、OpenSSL、HTTP 和音频 | 交叉编译并链接测试程序，在 ARMv7 Linux 上运行。异步 I/O 需要可用的 io_uring |
-| `wasm32-wasip1` | [25 个库](scripts/registry/test_target.py)，含同步字节流、时钟、内存缓冲、压缩、正则、SQL 参数和终端协议 | 在 PATH 中提供 Wasmtime，直接执行测试 |
+| `armv7-unknown-linux-gnueabihf` | 42 个适用于 Linux 的库，含平台接口、异步 I/O、SQLite、OpenSSL、HTTP 和音频 | 交叉编译并链接测试程序，在 ARMv7 Linux 上运行。异步 I/O 需要可用的 io_uring |
+| `wasm32-wasip1` | [29 个库](scripts/registry/test_target.py)，含同步字节流、时钟、内存缓冲、压缩、正则、SQL 参数和终端协议 | 在 PATH 中提供 Wasmtime，直接执行测试 |
 
 WASI 使用单线程命令模块。文件系统操作、套接字、子进程、系统线程、异步 I/O 和浏览器 Web Audio 不在这组接口中。`--web-resource` 属于浏览器目标。两种 WebAssembly 目标使用各自的 C ABI 和归档。
 
@@ -85,7 +88,7 @@ CI 使用 Ubuntu 26.04 的 `libc6-dev-armhf-cross` 和 `wasi-libc` 交叉编译�
 
 ## Wasm GC 验证
 
-CI 在 `wasm32-unknown-wasmgc` 上测试 [26 个 Cone](scripts/registry/test_target.py)。复现时准备与上节相同的编译器源码目录，安装对应目标 SDK、Node.js 26、Emscripten 7.0.5、Python 3.13、tomli-w、CMake 和 Ninja。
+CI 在 `wasm32-unknown-wasmgc` 上测试 [30 个 Cone](scripts/registry/test_target.py)。复现时准备与上节相同的编译器源码目录，安装对应目标 SDK、Node.js 26、Emscripten 7.0.5、Python 3.13、tomli-w、CMake 和 Ninja。
 
 ```sh
 compiler=../scoop
@@ -101,7 +104,7 @@ python3 scripts/registry/test_target.py "$target" "$work" "$work/test-base"
 
 ## CI 与 registry 发布
 
-PR 和 `main` 的 CI 在 Linux x86-64、Linux ARM64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行标准库、平台库、JSON、CBOR、SemVer、命令行、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
+PR 和 `main` 的 CI 在 Linux x86-64、Linux ARM64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行标准库、平台库、归档、XML、JSON、CBOR、SemVer、命令行、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
 
 在 Windows 上为 OpenSSL 准备原生输入时，MSVC 配方从 `PATH` 中选择自报平台为 `MSWin32` 的 Perl。LLVM-MinGW 配方使用 `MSYS2_ROOT` 指向的 MSYS2 安装中的 Perl、Make 和 shell。未配置时，脚本优先从 `PATH` 中的 `pacman.exe` 定位工具目录，再查找系统盘上的默认安装目录。
 

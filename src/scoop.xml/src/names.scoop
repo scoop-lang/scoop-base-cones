@@ -1,0 +1,127 @@
+package scoop.xml
+
+import scoop.collections.HashMap
+import scoop.collections.HashSet
+
+internal fun xmlCharacter(code: Int): Boolean {
+    if (code < 32) return code == 9 || code == 10 || code == 13
+    return code <=
+        0xd7ff ||
+        (code >= 0xe000 && code <= 0xfffd) ||
+        (code >= 0x10000 && code <= 0x10ffff)
+}
+
+internal fun xmlSpace(c: Char): Boolean = c == ' ' || c == '\n' || c == '\r' || c == '\t'
+
+// XML 1.0 (fifth edition), productions [4] and [4a], excluding the QName separator.
+private fun nameStart(c: Char): Boolean {
+    val n = c.code
+    if (n < 0xc0) return c == '_' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
+    return (n >= 0xc0 && n <= 0xd6) ||
+        (n >= 0xd8 && n <= 0xf6) ||
+        (n >= 0xf8 && n <= 0x2ff) ||
+        (n >= 0x370 && n <= 0x37d) ||
+        (n >= 0x37f && n <= 0x1fff) ||
+        (n >= 0x200c && n <= 0x200d) ||
+        (n >= 0x2070 && n <= 0x218f) ||
+        (n >= 0x2c00 && n <= 0x2fef) ||
+        (n >= 0x3001 && n <= 0xd7ff) ||
+        (n >= 0xf900 && n <= 0xfdcf) ||
+        (n >= 0xfdf0 && n <= 0xfffd) ||
+        (n >= 0x10000 && n <= 0xeffff)
+}
+
+internal fun namePart(c: Char): Boolean {
+    if (nameStart(c) || c == '-' || c == '.' || (c >= '0' && c <= '9')) return true
+    val n = c.code
+    return n == 0xb7 || (n >= 0x300 && n <= 0x36f) || (n >= 0x203f && n <= 0x2040)
+}
+
+internal fun validName(name: String, qualified: Boolean = true): Boolean {
+    var initial = true
+    var colon = false
+    for (c in name) {
+        if (c == ':') {
+            if (!qualified || initial || colon) return false
+            initial = true
+            colon = true
+        } else {
+            if (initial && !nameStart(c)) return false
+            if (!initial && !namePart(c)) return false
+            initial = false
+        }
+    }
+    return !initial
+}
+
+private const val XML_URI = "http://www.w3.org/XML/1998/namespace"
+
+private const val XMLNS_URI = "http://www.w3.org/2000/xmlns/"
+
+// Allocate one scope only for tags that actually introduce a binding.
+internal class XmlScope(private val outer: XmlScope?) {
+    private val bindings = HashMap<String, String>()
+
+    internal fun bind(prefix: String, uri: String): Boolean {
+        if (prefix == "xmlns" || uri == XMLNS_URI) return false
+        if ((prefix == "xml") != (uri == XML_URI)) return false
+        if (prefix != "" && uri == "") return false
+        return bindings.put(prefix, uri) == None
+    }
+
+    internal fun lookup(prefix: String): String? {
+        val value = bindings[prefix] ?: return outer?.lookup(prefix) ?: None
+        return if (value == "") None else Some(value)
+    }
+}
+
+internal struct XmlFrame(val tag: XmlTag, val scope: XmlScope?)
+
+private fun resolve(
+    scope: XmlScope?,
+    prefix: String,
+    specified: String?,
+    attribute: Boolean,
+    error: (String) -> XmlException
+): String? {
+    val uri: String? = if (prefix == "xml")
+        Some(XML_URI)
+    else if (prefix == "" && attribute)
+        None
+    else if (prefix == "xmlns" && attribute) Some(XMLNS_URI) else scope?.lookup(prefix) ?: None
+    if (prefix != "" && uri == None) throw error("undeclared namespace prefix " + prefix)
+    if (specified != None && specified != uri) throw error("inconsistent namespace URI")
+    return uri
+}
+
+internal fun resolveTag(tag: XmlTag, outer: XmlScope?, error: (String) -> XmlException): XmlFrame {
+    if (!validName(tag.name)) throw error("invalid element name " + tag.name)
+    var current: XmlScope? = None
+    // A declaration applies to the entire tag, including attributes written before it.
+    for (attribute in tag.attributes) {
+        if (!validName(attribute.name)) throw error("invalid attribute name " + attribute.name)
+        if (attribute.name == "xmlns" || attribute.prefix == "xmlns") {
+            current = Some(current ?: XmlScope(outer))
+            val prefix = if (attribute.name == "xmlns") "" else attribute.localName
+            if (!current!!.bind(prefix, attribute.value))
+                throw error("invalid or duplicate namespace binding")
+        }
+    }
+    val scope = when (current) {
+        case None -> outer
+        else -> current
+    }
+    val uri = resolve(scope, tag.prefix, tag.namespaceUri, false, error)
+    if (tag.attributes.size == 0L) return XmlFrame(XmlTag(tag.name, [], uri), scope)
+    val seen = HashSet<String>()
+    val attributes = ArrayList<XmlAttribute>()
+    for (attribute in tag.attributes) {
+        val prefix = if (attribute.name == "xmlns") "xmlns" else attribute.prefix
+        val namespace = resolve(scope, prefix, attribute.namespaceUri, true, error)
+        // NUL cannot occur in either component of an expanded name.
+        val key = (namespace ?: "") + "\u{0}" + attribute.localName
+        if (!seen.add(key)) throw error("duplicate attribute " + attribute.name)
+        attributes.add(XmlAttribute(attribute.name, attribute.value, namespace))
+    }
+    return XmlFrame(XmlTag(tag.name, attributes.toArray(), uri), scope)
+}

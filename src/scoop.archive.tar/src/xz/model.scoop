@@ -1,0 +1,50 @@
+package scoop.archive.tar
+
+import scoop.archive.*
+
+// XZ 1.2.1 §5.3.1. Each LZMA2 chunk has its own range coder. Dictionary,
+// properties, probability models and recent match distances have distinct reset rules.
+internal fun invalidXz(detail: String): Nothing = throw ArchiveException(
+    ArchiveFailureKind.InvalidData,
+    detail
+)
+
+internal fun unsupportedXz(detail: String): Nothing = throw ArchiveException(
+    ArchiveFailureKind.Unsupported,
+    detail
+)
+
+internal fun limitXz(detail: String): Nothing = throw ArchiveException(
+    ArchiveFailureKind.LimitExceeded,
+    detail
+)
+
+private fun probabilities(size: Long): MutableArray<UInt> = MutableArray<UInt>(size) { _ -> 1024U }
+
+internal class LengthModel {
+    val choice = probabilities(2L)
+    val low = probabilities(16L * 8L)
+    val middle = probabilities(16L * 8L)
+    val high = probabilities(256L)
+}
+
+internal class LzmaModels {
+    val match = probabilities(12L * 16L)
+    val repeated = probabilities(12L)
+    val group0 = probabilities(12L)
+    val group1 = probabilities(12L)
+    val group2 = probabilities(12L)
+    val shortRep = probabilities(12L * 16L)
+    val length = LengthModel()
+    val repeatLength = LengthModel()
+    val slots = probabilities(4L * 64L)
+    val distances = probabilities(128L)
+    val align = probabilities(16L)
+    val literals = probabilities(16L * 768L)
+}
+
+internal fun afterLiteral(state: Int): Int = if (state < 4)
+    0
+else if (state < 10) state - 3 else state - 6
+
+internal fun slotBase(length: Int): Int = if (length < 5) (length - 2) * 64 else 192

@@ -1,0 +1,262 @@
+package scoop.archive.tar
+
+import scoop.archive.*
+import scoop.platform.io.*
+import scoop.platform.memory.NativeByteBuffer
+import scoop.test.*
+import scoop.text.repeat
+
+internal class SmallInput(private val bytes: Array<Byte>) : ByteSource, Closeable {
+    var offset = 0L
+    var closed = false
+
+    public override fun readInto(buffer: NativeByteBuffer, count: Long): Long {
+        var size = if (count > 7L) 7L else count
+        if (size > bytes.size - offset) size = bytes.size - offset
+        buffer.writeBytes(bytes, offset, size)
+        offset += size
+        return size
+    }
+
+    public override fun close() {
+        closed = true
+    }
+}
+
+internal class SmallOutput : ByteSink, Closeable {
+    val data = ArchiveByteSink()
+    var closed = false
+    var flushes = 0
+
+    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long = data
+        .writeFrom(buffer, if (count > 5L) 5L else count)
+
+    public override fun flush() {
+        flushes += 1
+    }
+
+    public override fun close() {
+        closed = true
+    }
+}
+
+private fun createTar(block: (ArchiveWriter) -> Unit): Array<Byte> {
+    val output = ArchiveByteSink()
+    TarArchive
+        .create(output)
+        .use { writer ->
+            block(writer)
+            writer.finish()
+        }
+    return output.toByteArray()
+}
+
+@Test
+private class TarStreamTests {
+    @Test
+    fun `format adapters append to native buffers and preserve the input cursor`() {
+        val typed: ArchiveFormat<TarReadOptions, TarWriteOptions> = TarArchive
+        val generic: ArchiveProvider = typed
+        NativeByteBuffer
+            .allocate(1L)
+            .use { buffer ->
+                buffer.writeByte(42)
+                typed
+                    .create(buffer, TarWriteOptions(TarFormat.Ustar))
+                    .use { writer ->
+                        writer.addFile("payload", "abc".toByteArray())
+                        writer.finish()
+                    }
+                assertEquals(0L, buffer.readPosition)
+                assertEquals(42.toByte(), buffer.readByte())
+                generic
+                    .open(buffer)
+                    .use { reader ->
+                        assertEquals("payload", reader.next()!!.name)
+                        assertEquals("abc", reader.readText())
+                        assertEquals(None, reader.next())
+                    }
+                assertEquals(0L, buffer.readableBytes)
+            }
+    }
+
+    @Test
+    fun `short transfers respect entry boundaries and skip partial reads`() {
+        val format: ArchiveProvider = TarArchive
+        assertTrue(format.capabilities.read.streaming)
+        assertTrue(format.capabilities.write.streaming)
+        assertTrue(format.capabilities.write.supports(ArchiveEntryKind.HardLink))
+        assertFalse(format.capabilities.read.entryChecksum)
+        val contents = SmallInput("a".repeat(16386L).toByteArray())
+        val sink = SmallOutput()
+        format
+            .create(sink)
+            .use { writer ->
+                writer.add(ArchiveEntry("first", 16385L), contents)
+                assertEquals(16385L, contents.offset)
+                writer.addDirectory("sub")
+                writer.addFile("sub/data", "last".toByteArray())
+                writer.finish()
+                writer.finish()
+                assertFailsWith<IllegalStateException> { writer.addDirectory("late") }
+            }
+        assertFalse(contents.closed)
+        assertFalse(sink.closed)
+        assertEquals(1, sink.flushes)
+        val input = SmallInput(sink.data.toByteArray())
+        format
+            .open(input)
+            .use { reader ->
+                assertEquals(0L, input.offset)
+                assertEquals("first", reader.next()!!.name)
+                assertEquals(512L, input.offset)
+                NativeByteBuffer
+                    .allocate(10L)
+                    .use { scratch ->
+                        assertEquals(0L, reader.readInto(scratch, 0L))
+                        assertEquals(7L, reader.readInto(scratch))
+                        assertEquals("aaaaaaa", String.fromUtf8(scratch.readBytes(7L)))
+                    }
+                assertEquals(519L, input.offset)
+                val dir = reader.next()!!
+                assertEquals("sub/", dir.name)
+                assertEquals(ArchiveEntryKind.Directory, dir.kind)
+                assertEquals(0L, reader.readAllBytes().size)
+                assertEquals("sub/data", reader.next()!!.name)
+                assertEquals("last", String.fromUtf8(reader.readAllBytes()))
+                assertEquals(0L, reader.readAllBytes().size)
+                assertEquals(None, reader.next())
+                assertEquals(None, reader.next())
+            }
+        assertFalse(input.closed)
+    }
+
+    @Test
+    fun `native input consumes just the archive and keeps the buffer open`() {
+        val bytes = createTar { writer -> writer.addFile("empty", []) }
+        assertEquals(1536L, bytes.size)
+        NativeByteBuffer
+            .allocate(bytes.size + 2L)
+            .use { buffer ->
+                buffer.writeByte(9)
+                buffer.writeBytes(bytes)
+                buffer.writeByte(5)
+                buffer.skip(1L)
+                TarArchive
+                    .open(buffer)
+                    .use { reader ->
+                        assertEquals(0L, reader.next()!!.size)
+                        assertEquals(None, reader.next())
+                    }
+                assertEquals(1L, buffer.readableBytes)
+                assertEquals(5, buffer.readByte().toInt())
+            }
+        assertEquals(1024L, createTar { _ -> Unit }.size)
+    }
+
+    @Test
+    fun `PAX long paths links mode and time round trip`() {
+        val path = "目录/".repeat(1800L) + "文档"
+        val link = "target".repeat(30L)
+        val bytes = createTar { writer ->
+            writer
+                .add(ArchiveEntry(path, 0L, mode = Some(384), modifiedUnixSeconds = Some(-9L)), [])
+            writer.add(ArchiveEntry("alias", 0L, ArchiveEntryKind.SymbolicLink, Some(link)), [])
+            writer.add(ArchiveEntry("copy", 0L, ArchiveEntryKind.HardLink, Some(path)), [])
+        }
+        TarArchive
+            .open(bytes)
+            .use { reader ->
+                val first = reader.next()!!
+                assertEquals(path, first.name)
+                assertEquals(Some(384), first.mode)
+                assertEquals(Some(-9L), first.modifiedUnixSeconds)
+                val second = reader.next()!!
+                assertEquals("alias", second.name)
+                assertEquals(ArchiveEntryKind.SymbolicLink, second.kind)
+                assertEquals(Some(link), second.linkName)
+                val third = reader.next()!!
+                assertEquals(ArchiveEntryKind.HardLink, third.kind)
+                assertEquals(Some(path), third.linkName)
+                assertEquals(None, reader.next())
+            }
+    }
+
+    @Test
+    fun `Ustar splits UTF8 at a slash and rejects unrepresentable entries before writing`() {
+        val path = "界".repeat(51L) + "ab/" + "x".repeat(100L)
+        val sink = ArchiveByteSink()
+        TarArchive
+            .create(sink, TarWriteOptions(TarFormat.Ustar))
+            .use { writer ->
+                val error = assertFailsWith<ArchiveException> {
+                    writer.addFile("z".repeat(101L), [])
+                }
+                assertEquals(ArchiveFailureKind.Unsupported, error.kind)
+                assertFailsWith<IllegalArgumentException> { writer.addFile("bad\u0000name", []) }
+                assertFailsWith<IllegalArgumentException> {
+                    writer.add(ArchiveEntry("missing-link", 0L, ArchiveEntryKind.SymbolicLink), [])
+                }
+                writer.addFile(path, [])
+                writer.finish()
+            }
+        assertEquals(1536L, sink.toByteArray().size)
+        TarArchive
+            .open(sink.toByteArray())
+            .use { reader ->
+                assertEquals(path, reader.next()!!.name)
+                assertEquals(None, reader.next())
+            }
+    }
+
+    @Test
+    fun `limits include skipped entries and check declared sizes before reading payloads`() {
+        val bytes = createTar { writer ->
+            writer.addFile("first", "abc".toByteArray())
+            writer.addFile("second", "d".toByteArray())
+        }
+        for (limits in [ArchiveLimits(maxEntries = 1L), ArchiveLimits(maxTotalBytes = 3L)]) {
+            TarArchive
+                .open(bytes, TarReadOptions(limits))
+                .use { reader ->
+                    assertEquals("first", reader.next()!!.name)
+                    val failure = assertFailsWith<ArchiveException> { reader.next() }
+                    assertEquals(ArchiveFailureKind.LimitExceeded, failure.kind)
+                }
+        }
+        val input = SmallInput(bytes)
+        TarArchive
+            .open(input, TarReadOptions(ArchiveLimits(maxEntryBytes = 2L)))
+            .use { reader ->
+                val failure = assertFailsWith<ArchiveException> { reader.next() }
+                assertEquals(ArchiveFailureKind.LimitExceeded, failure.kind)
+                assertEquals(512L, input.offset)
+            }
+        val large = createTar { writer -> writer.addFile("x".repeat(101L), []) }
+        TarArchive
+            .open(large, TarReadOptions(maxMetadataBytes = 100L))
+            .use { reader ->
+                val failure = assertFailsWith<ArchiveException> { reader.next() }
+                assertEquals(ArchiveFailureKind.LimitExceeded, failure.kind)
+            }
+    }
+
+    @Test
+    fun `closing an aborted writer never emits end blocks`() {
+        val sink = ArchiveByteSink()
+        TarArchive
+            .create(sink)
+            .use { writer ->
+                val short = SmallInput("ab".toByteArray())
+                val error = assertFailsWith<ArchiveException> {
+                    writer.add(ArchiveEntry("short", 3L), short)
+                }
+                assertEquals(ArchiveFailureKind.Truncated, error.kind)
+                assertFailsWith<IllegalStateException> { writer.finish() }
+            }
+        assertEquals(514L, sink.toByteArray().size)
+        val idle = ArchiveByteSink()
+        TarArchive.create(idle).close()
+        assertEquals(0L, idle.toByteArray().size)
+    }
+}

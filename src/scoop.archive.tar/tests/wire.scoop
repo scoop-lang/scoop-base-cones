@@ -1,0 +1,169 @@
+package scoop.archive.tar
+
+import scoop.archive.*
+import scoop.platform.io.readAllBytes
+import scoop.test.*
+import scoop.text.repeat
+import scoop.text.toHexString
+
+// Fixed wire vectors from Python's tarfile.TarInfo.tobuf(), excluding the optional
+// extra zero blocks added to reach a 10 KiB tape record. Keep every checksum literal.
+private fun put(bytes: MutableArray<Byte>, offset: Long, text: String) {
+    text.toByteArray().copyInto(bytes, 0L, offset, text.byteLength)
+}
+
+private fun fileRecord(bytes: MutableArray<Byte>, offset: Long) {
+    put(bytes, offset, "docs/hello")
+    put(bytes, offset + 100L, "0000644")
+    put(bytes, offset + 108L, "0000000")
+    put(bytes, offset + 116L, "0000000")
+    put(bytes, offset + 124L, "00000000003")
+    put(bytes, offset + 136L, "00000000000")
+    put(bytes, offset + 148L, "007714")
+    put(bytes, offset + 155L, " 0")
+    put(bytes, offset + 257L, "ustar")
+    put(bytes, offset + 263L, "00")
+    put(bytes, offset + 512L, "abc")
+}
+
+private fun extension(bytes: MutableArray<Byte>, gnu: Boolean) {
+    put(bytes, 0L, if (gnu) "././@LongLink" else "././@PaxHeader")
+    put(bytes, 100L, "0000000")
+    put(bytes, 108L, "0000000")
+    put(bytes, 116L, "0000000")
+    put(bytes, 124L, if (gnu) "00000000171" else "00000000057")
+    put(bytes, 136L, "00000000000")
+    put(bytes, 148L, if (gnu) "007754" else "010217")
+    put(bytes, 155L, if (gnu) " L" else " x")
+    if (gnu) {
+        put(bytes, 257L, "ustar  ")
+        put(bytes, 512L, "A".repeat(120L))
+    } else {
+        put(bytes, 257L, "ustar")
+        put(bytes, 263L, "00")
+        put(bytes, 512L, "21 path=寄语/hello\n9 size=3\n17 mtime=167.250\n")
+    }
+}
+
+private fun readFailure(bytes: Array<Byte>, kind: ArchiveFailureKind) {
+    val failure = assertFailsWith<ArchiveException> {
+        TarArchive
+            .open(bytes)
+            .use { reader ->
+                while (reader.next() != None)
+                    reader.readAllBytes()
+            }
+    }
+    assertEquals(kind, failure.kind)
+}
+
+@Test
+private class TarWireTests {
+    @Test
+    fun `reads and writes the exact Ustar wire format`() {
+        val data = MutableArray<Byte>(2048L) { _ -> 0 }
+        fileRecord(data, 0L)
+        TarArchive
+            .open(data.toArray())
+            .use { reader ->
+                val entry = reader.next()!!
+                assertEquals("docs/hello", entry.name)
+                assertEquals(3L, entry.size)
+                assertEquals(Some(420), entry.mode)
+                assertEquals(Some(0L), entry.modifiedUnixSeconds)
+                assertEquals("abc", String.fromUtf8(reader.readAllBytes()))
+                assertEquals(None, reader.next())
+            }
+        val destination = ArchiveByteSink()
+        TarArchive
+            .create(destination, TarWriteOptions(TarFormat.Ustar))
+            .use { writer ->
+                writer.addFile("docs/hello", "abc".toByteArray())
+                writer.finish()
+            }
+        assertEquals(data.toHexString(), destination.toByteArray().toHexString())
+    }
+
+    @Test
+    fun `PAX lengths count UTF8 bytes and overrides expire after one entry`() {
+        val bytes = MutableArray<Byte>(4096L) { _ -> 0 }
+        extension(bytes, false)
+        fileRecord(bytes, 1024L)
+        fileRecord(bytes, 2048L)
+        TarArchive
+            .open(bytes.toArray())
+            .use { reader ->
+                val first = reader.next()!!
+                assertEquals("寄语/hello", first.name)
+                assertEquals(Some(167L), first.modifiedUnixSeconds)
+                assertEquals("abc", String.fromUtf8(reader.readAllBytes()))
+                val second = reader.next()!!
+                assertEquals("docs/hello", second.name)
+                assertEquals(Some(0L), second.modifiedUnixSeconds)
+                assertEquals(None, reader.next())
+            }
+        put(bytes, 512L, "22")
+        readFailure(bytes.toArray(), ArchiveFailureKind.InvalidData)
+        put(bytes, 512L, "21")
+        put(bytes, 540L, "9")
+        TarArchive.open(bytes.toArray()).use { reader -> assertEquals(9L, reader.next()!!.size) }
+        put(bytes, 540L, "x")
+        readFailure(bytes.toArray(), ArchiveFailureKind.InvalidData)
+    }
+
+    @Test
+    fun `global PAX metadata applies to later entries and sparse layouts are rejected`() {
+        val bytes = MutableArray<Byte>(4096L) { _ -> 0 }
+        extension(bytes, false)
+        put(bytes, 124L, "00000000017")
+        put(bytes, 148L, "010172")
+        put(bytes, 155L, " g")
+        put(bytes, 512L, "15 mtime=-1.25\n")
+        fileRecord(bytes, 1024L)
+        fileRecord(bytes, 2048L)
+        TarArchive
+            .open(bytes.toArray())
+            .use { reader ->
+                assertEquals(Some(-2L), reader.next()!!.modifiedUnixSeconds)
+                assertEquals(Some(-2L), reader.next()!!.modifiedUnixSeconds)
+                assertEquals(None, reader.next())
+            }
+        put(bytes, 124L, "00000000026")
+        put(bytes, 512L, "22 GNU.sparse.map=0,3\n")
+        readFailure(bytes.toArray(), ArchiveFailureKind.Unsupported)
+    }
+
+    @Test
+    fun `GNU long names and negative base256 timestamps`() {
+        val bytes = MutableArray<Byte>(3072L) { _ -> 0 }
+        extension(bytes, true)
+        fileRecord(bytes, 1024L)
+        put(bytes, 1024L, "A".repeat(100L))
+        for (i in 1160L until 1172L)
+            bytes[i] = 255.toByte()
+        put(bytes, 1172L, "027410")
+        put(bytes, 1281L, "ustar  ")
+        bytes[1288L] = 0
+        TarArchive
+            .open(bytes.toArray())
+            .use { reader ->
+                val entry = reader.next()!!
+                assertEquals("A".repeat(120L), entry.name)
+                assertEquals(Some(-1L), entry.modifiedUnixSeconds)
+                assertEquals("abc", String.fromUtf8(reader.readAllBytes()))
+                assertEquals(None, reader.next())
+            }
+    }
+
+    @Test
+    fun `rejects truncated headers payloads padding and end markers`() {
+        val bytes = MutableArray<Byte>(2048L) { _ -> 0 }
+        fileRecord(bytes, 0L)
+        for (count in [0L, 511L, 512L, 514L, 515L, 1023L, 1024L, 1536L, 2047L])
+            readFailure(bytes.copyOfPrefix(count), ArchiveFailureKind.Truncated)
+        bytes[2047L] = 1
+        readFailure(bytes.toArray(), ArchiveFailureKind.InvalidData)
+        bytes[0L] = 1
+        readFailure(bytes.toArray(), ArchiveFailureKind.ChecksumMismatch)
+    }
+}

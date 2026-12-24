@@ -1,0 +1,122 @@
+package scoop.xml
+
+import scoop.test.*
+import scoop.text.hexToByteArray
+
+private class ShortReads(private val bytes: Array<Byte>) {
+    var consumed = 0L
+    var ended = false
+
+    fun read(buffer: MutableArray<Byte>): Long {
+        if (ended) throw IllegalStateException(Some("read beyond EOF"))
+        if (consumed == bytes.size) {
+            ended = true
+            return 0L
+        }
+        buffer[0L] = bytes[consumed]
+        consumed += 1L
+        return 1L
+    }
+}
+
+@Test
+private class XmlStreamTests {
+    @Test
+    fun `events are lazy and can be forwarded from single-byte reads`() {
+        val source = ShortReads("<a>😊\r\n&#x4E66;<b/>tail</a>".toByteArray())
+        val reader = XmlReader { buffer -> source.read(buffer) }
+        assertEquals(0L, source.consumed)
+        val output = StringBuilder()
+        val writer = XmlWriter { part -> output.append(part) }
+        writer.write(reader.next()!!)
+        assertEquals(3L, source.consumed)
+        assertEquals("<a>", output.toString())
+        writer.write(reader.next()!!)
+        assertEquals("<a>😊\n书", output.toString())
+        writer.write(reader.next()!!)
+        val consumed = source.consumed
+        writer.write(reader.next()!!)
+        assertEquals(consumed, source.consumed)
+        while (true) {
+            val event = reader.next() ?: break
+            writer.write(event)
+        }
+        writer.finish()
+        assertTrue(source.ended)
+        reader.next()
+        assertEquals("<a>😊\n书<b></b>tail</a>", output.toString())
+        assertFailsWith<IllegalStateException> { writer.comment("after finish") }
+    }
+
+    @Test
+    fun `streaming generation validates structure and emits fragments immediately`() {
+        val output = StringBuilder()
+        val writer = XmlWriter { part -> output.append(part) }
+        writer.declaration()
+        writer.comment("start")
+        writer.startElement("a", [XmlAttribute("xmlns:p", "urn:p")])
+        writer.text("1 < 2")
+        assertEquals(
+            "<?xml version=\"1.0\"?><!--start--><a xmlns:p=\"urn:p\">1 &lt; 2",
+            output.toString()
+        )
+        writer.emptyElement("p:b")
+        writer.cdata("]]text]")
+        writer.processingInstruction("run")
+        writer.endElement()
+        writer.finish()
+        assertEquals("1 < 2]]text]", Xml.parse(output.toString()).root.textContent)
+    }
+
+    @Test
+    fun `UTF BOMs and UTF-16 surrogate pairs may cross every byte boundary`() {
+        for (
+            hex in [
+                "efbbbf3c723ef09f98803c2f723e",
+                "fffe3c0072003e003dd800de3c002f0072003e00",
+                "feff003c0072003ed83dde00003c002f0072003e"
+            ]
+        ) {
+            val bytes = hex.hexToByteArray()
+            val source = ShortReads(bytes)
+            assertEquals("😀", Xml.parse { buffer -> source.read(buffer) }.root.textContent)
+            assertEquals("😀", Xml.parse(bytes).root.textContent)
+        }
+    }
+
+    @Test
+    fun `long text chunks stream incrementally and coalesce in the DOM`() {
+        val text = StringBuilder()
+        for (_i in 0 until 8190)
+            text.append('x')
+        val prefix = text.toString() + "]]"
+        val xml = "<r>" + prefix + "&gt;tail</r>"
+        val source = ShortReads(xml.toByteArray())
+        val reader = XmlReader { buffer -> source.read(buffer) }
+        reader.next()
+        val first = when (reader.next()!!) {
+            case XmlEvent.Text(val value) -> value
+            else -> ""
+        }
+        assertEquals(prefix, first)
+        assertEquals(8195L, source.consumed)
+        val root = Xml.parse(xml).root
+        assertEquals(1L, root.children.size)
+        assertEquals(prefix + ">tail", root.textContent)
+        assertFailsWith<XmlException> { Xml.parse("<r>" + prefix + "></r>") }
+    }
+
+    @Test
+    fun `source errors and trailing garbage are observable when reading to the end`() {
+        val truncated = ShortReads("fffe3c0072003e0000d8".hexToByteArray())
+        assertFailsWith<XmlException> { Xml.parse { buffer -> truncated.read(buffer) } }
+        val reader = XmlReader("<a/>oops")
+        reader.next()
+        reader.next()
+        assertFailsWith<XmlException> { reader.next() }
+        assertFailsWith<IllegalStateException> { Xml.parse { buffer -> buffer.size + 1L } }
+        assertFailsWith<IllegalArgumentException> {
+            Xml.parse { _ -> throw IllegalArgumentException() }
+        }
+    }
+}

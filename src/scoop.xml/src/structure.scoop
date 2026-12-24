@@ -1,0 +1,80 @@
+package scoop.xml
+
+import scoop.text.contains
+import scoop.text.lowercaseAscii
+
+// Reader and writer use the same document, element stack, and namespace constraints.
+internal class XmlStructure(private val error: (String) -> XmlException) {
+    private val stack = ArrayList<XmlFrame>()
+    private var first = true
+    private var hasRoot = false
+    private var hasDocType = false
+    internal val inside: Boolean get() = stack.size != 0L
+
+    internal fun declaration(value: XmlDeclaration) {
+        if (!first) throw error("XML declaration must be first")
+        if (value.version != "1.0") throw error("unsupported XML version")
+        when (value.encoding?.lowercaseAscii()) {
+            case None -> Unit
+            case Some("utf-8") -> Unit
+            case Some("utf-16") -> Unit
+            case Some("utf-16be") -> Unit
+            case Some("utf-16le") -> Unit
+            else -> throw error("unsupported XML encoding")
+        }
+        first = false
+    }
+
+    internal fun misc() {
+        first = false
+    }
+
+    internal fun docType(value: XmlDocType) {
+        if (hasRoot || hasDocType) throw error("unexpected document type")
+        if (!validName(value.name)) throw error("invalid document type name")
+        when (value.publicId) {
+            case Some(val id) -> {
+                if (value.systemId == None)
+                    throw error("public identifier requires a system identifier")
+                for (c in id) {
+                    if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
+                        continue
+                    if (!" \n\r-'()+,./:=?;!*#@$_%".contains(c))
+                        throw error("invalid public identifier")
+                }
+            }
+
+            case None -> Unit
+        }
+        hasDocType = true
+        first = false
+    }
+
+    internal fun start(value: XmlTag): XmlTag {
+        if (!inside && hasRoot) throw error("multiple root elements")
+        if (stack.size >= 256L) throw error("XML depth exceeds 256")
+        val parent = if (inside) stack[stack.size - 1L].scope else None
+        val frame = resolveTag(value, parent, error)
+        first = false
+        hasRoot = true
+        stack.add(frame)
+        return frame.tag
+    }
+
+    internal fun end(name: String? = None): XmlTag {
+        if (!inside) throw error("unexpected closing tag")
+        val tag = stack[stack.size - 1L].tag
+        if (name != None && name != Some(tag.name)) throw error("expected </" + tag.name + ">")
+        stack.removeAt(stack.size - 1L)
+        return tag
+    }
+
+    internal fun content() {
+        if (!inside) throw error("content outside the root element")
+    }
+
+    internal fun finish() {
+        if (!hasRoot) throw error("missing root element")
+        if (inside) throw error("unclosed element " + stack[stack.size - 1L].tag.name)
+    }
+}

@@ -1,0 +1,260 @@
+package scoop.archive.tar
+
+import scoop.archive.*
+import scoop.platform.io.ByteSource
+import scoop.platform.memory.NativeByteBuffer
+
+private fun mismatch(detail: String): Nothing = throw ArchiveException(
+    ArchiveFailureKind.ChecksumMismatch,
+    detail
+)
+
+private class XzInput(private val source: ByteSource) : Closeable {
+    private val scratch = NativeByteBuffer.allocate(8192L)
+    var consumed = 0L
+
+    private fun fill(): Boolean {
+        scratch.clear()
+        val n = source.readInto(scratch, scratch.capacity)
+        if (n < 0L || n != scratch.readableBytes)
+            throw IllegalStateException(Some("invalid XZ source progress"))
+        return n != 0L
+    }
+
+    fun next(): Int {
+        if (scratch.readableBytes == 0L && !fill()) return -1
+        if (consumed == Long.MAX_VALUE) limitXz("oversized XZ stream")
+        consumed += 1L
+        return scratch.readUInt8().toInt()
+    }
+
+    fun byte(): Int {
+        val n = next()
+        if (n < 0) truncated()
+        return n
+    }
+
+    fun size16(): Long = byte().toLong() * 256L + byte().toLong() + 1L
+
+    fun take(size: Long): Array<Byte> {
+        if (size > Long.MAX_VALUE - consumed) limitXz("oversized XZ stream")
+        val result = MutableArray<Byte>(size) { _ -> 0 }
+        var at = 0L
+        while (at < size) {
+            if (scratch.readableBytes == 0L && !fill()) truncated()
+            val available = scratch.readableBytes
+            val sizeHere = if (available < size - at) available else size - at
+            scratch.readInto(result, at, sizeHere)
+            at += sizeHere
+        }
+        consumed += size
+        return result.toArray()
+    }
+
+    fun expect(bytes: Array<Byte>, error: String, start: Long = 0L) {
+        for (i in start until bytes.size) {
+            if (byte() != bytes[i].toUByte().toInt()) mismatch(error)
+        }
+    }
+
+    private fun truncated(): Nothing = throw ArchiveException(
+        ArchiveFailureKind.Truncated,
+        "short XZ stream"
+    )
+    public override fun close() {
+        scratch.close()
+    }
+}
+
+private class BlockHeader(private val bytes: Array<Byte>) {
+    private var offset = 1L
+
+    private fun read(): Int {
+        if (offset == bytes.size) invalidXz("short XZ block header")
+        val value = bytes[offset].toUByte().toInt()
+        offset += 1L
+        return value
+    }
+
+    private fun vli(): Long {
+        var result = 0L
+        for (i in 0L until 9L) {
+            val digit = read()
+            if (digit == 0 && i > 0L) invalidXz("non-canonical XZ integer")
+            result = result or ((digit and 127).toLong() shl (7L * i))
+            if (digit < 128) return result
+        }
+        invalidXz("oversized XZ integer")
+    }
+
+    private val flags = read()
+    init {
+        if ((flags and 0x3c) != 0) invalidXz("reserved XZ block flags")
+        if ((flags and 3) != 0) unsupportedXz("multiple XZ filters")
+    }
+    val packed = if ((flags and 64) != 0) vli() else -1L
+    val unpacked = if ((flags and 128) != 0) vli() else -1L
+
+    fun window(): LzmaWindow {
+        if (vli() != 33L) unsupportedXz("XZ filter other than LZMA2")
+        if (vli() != 1L) invalidXz("invalid LZMA2 filter properties")
+        val property = read()
+        if (property > 40) invalidXz("invalid LZMA2 dictionary size")
+        if (property > 28) limitXz("XZ dictionary exceeds 64 MiB")
+        while (offset < bytes.size) {
+            if (read() != 0) invalidXz("nonzero XZ header padding")
+        }
+        val size = (2L + (property and 1).toLong()) shl (11L + property.toLong() / 2L)
+        return LzmaWindow(size)
+    }
+}
+
+private class XzBlock(private val input: XzInput, sizeCode: Int, check: Int) {
+    private val headerSize = (sizeCode.toLong() + 1L) * 4L
+    private val fields = input.take(headerSize - 5L)
+    private val header = parseHeader()
+    private val start = input.consumed
+    private val window = header.window()
+    private val checksum = BlockCheck(check)
+    private var decoder: LzmaDecoder? = None
+    private var written = 0L
+
+    private fun parseHeader(): BlockHeader {
+        val data = Array<Byte>(headerSize - 4L) { i ->
+            if (i == 0L) (headerSize / 4L - 1L).toByte() else fields[i - 1L]
+        }
+        input.expect(xzCrc(data), "bad XZ block header CRC")
+        return BlockHeader(data)
+    }
+
+    /** Decode at most one LZMA2 chunk. An empty result indicates the block end marker. */
+    fun chunk(left: Long): Array<Byte> {
+        val control = input.byte()
+        if (control == 0) return []
+        if (control > 2 && control < 128) invalidXz("invalid LZMA2 control byte")
+        if (control == 1 || control >= 224) {
+            window.position = 0L
+            decoder = None
+        } else if (window.position == 0L) invalidXz("missing LZMA2 dictionary reset")
+        val compressed = control >= 128
+        val high = if (compressed) (control and 31).toLong() shl 16 else 0L
+        val length = high + input.size16()
+        if (length > left) limitXz("XZ decoded byte limit exceeded")
+        if (header.unpacked >= 0L && length > header.unpacked - written)
+            invalidXz("XZ block exceeds declared size")
+        window.reserve(length)
+        val result = if (compressed) {
+            val size = input.size16()
+            if (control >= 192) decoder = Some(LzmaDecoder(input.byte()))
+            val previous = decoder ?: invalidXz("missing LZMA2 properties")
+            if (control >= 160 && control < 192) decoder = Some(LzmaDecoder(previous.properties))
+            decoder!!.decode(window, input.take(size), length)
+        } else {
+            val raw = input.take(length)
+            for (value in raw)
+                window.append(value)
+            raw
+        }
+        written += length
+        checksum.update(result)
+        return result
+    }
+
+    fun end(index: XzIndex) {
+        val packed = input.consumed - start
+        if (header.packed >= 0L && header.packed != packed) invalidXz("XZ compressed size mismatch")
+        if (header.unpacked >= 0L && header.unpacked != written)
+            invalidXz("XZ decoded size mismatch")
+        for (_ in 0L until xzPadding(packed)) {
+            if (input.byte() != 0) invalidXz("nonzero XZ block padding")
+        }
+        val expected = checksum.value()
+        input.expect(expected, "bad XZ block checksum")
+        index.record(headerSize + packed + expected.size, written)
+    }
+}
+
+internal class XzSource(source: ByteSource, private val limit: Long) : ByteSource, Closeable {
+    init {
+        if (limit < 0L) throw IllegalArgumentException(Some("negative XZ output limit"))
+    }
+
+    private val input = XzInput(source)
+    private var total = 0L
+    private var check = -1
+    private var index = XzIndex()
+    private var block: XzBlock? = None
+    private var pending: Array<Byte> = []
+    private var offset = 0L
+    private var ended = false
+
+    private fun header(first: Int) {
+        if (first != 253) invalidXz("bad XZ signature")
+        for (i in 1L until xzMagic.size) {
+            if (input.byte() != xzMagic[i].toUByte().toInt()) invalidXz("bad XZ signature")
+        }
+        val flags = input.take(2L)
+        input.expect(xzCrc(flags), "bad XZ stream header CRC")
+        if (flags[0L].toInt() != 0) unsupportedXz("unsupported XZ flags")
+        check = flags[1L].toUByte().toInt()
+        if (check != 0 && check != 1 && check != 4) unsupportedXz("unsupported XZ integrity check")
+        index = XzIndex()
+    }
+
+    private fun advance(): Boolean {
+        if (ended) return false
+        if (check < 0) header(input.byte())
+        while (true) {
+            when (block) {
+                case Some(val current) -> {
+                    pending = current.chunk(limit - total)
+                    if (pending.size != 0L) {
+                        total += pending.size
+                        offset = 0L
+                        return true
+                    }
+                    current.end(index)
+                    block = None
+                }
+
+                case None -> {
+                    val code = input.byte()
+                    if (code != 0) {
+                        block = Some(XzBlock(input, code, check))
+                    } else {
+                        input.expect(index.trailer(check), "invalid XZ index or footer", 1L)
+                        var first = input.next()
+                        while (first == 0) {
+                            for (_ in 0 until 3) {
+                                if (input.byte() != 0) invalidXz("misaligned XZ stream padding")
+                            }
+                            first = input.next()
+                        }
+                        if (first < 0) {
+                            ended = true
+                            return false
+                        }
+                        header(first)
+                    }
+                }
+            }
+        }
+    }
+
+    public override fun readInto(buffer: NativeByteBuffer, count: Long): Long {
+        if (count < 0L) throw IllegalArgumentException(Some("negative XZ read count"))
+        if (count > buffer.writableBytes) throw IndexOutOfBoundsException()
+        if (count == 0L || (offset == pending.size && !advance())) return 0L
+        val available = pending.size - offset
+        val n = if (available < count) available else count
+        buffer.writeBytes(pending, offset, n)
+        offset += n
+        return n
+    }
+
+    public override fun close() {
+        block = None
+        pending = []
+        input.close()
+    }
+}

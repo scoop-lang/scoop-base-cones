@@ -102,8 +102,9 @@ jobs:
         run: |
           cd "${TEST_WORKSPACE:-$GITHUB_WORKSPACE}"
           "$DRIVER" test --release -p scoop:scoop.std -p scoop:scoop.platform
+          "$DRIVER" test --release -p scoop:scoop.archive -p scoop:scoop.archive.tar -p scoop:scoop.archive.zip
           "$DRIVER" test src/scoop.json --release
-          "$DRIVER" test --release -p scoop:scoop.cbor -p scoop:scoop.semver
+          "$DRIVER" test --release -p scoop:scoop.cbor -p scoop:scoop.semver -p scoop:scoop.xml
           "$DRIVER" test --release -p scoop:scoop.cli -p scoop:scoop.cli.readline
           "$DRIVER" check --examples --release -p scoop:scoop.cli -p scoop:scoop.cli.readline
           "$DRIVER" test src/scoop.concurrent --release

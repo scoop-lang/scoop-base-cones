@@ -1,0 +1,76 @@
+package scoop.archive
+
+import scoop.platform.io.*
+import scoop.platform.memory.NativeByteBuffer
+import scoop.test.*
+
+@Test
+private class ArchiveTest {
+    @Test
+    fun `slices stop at their boundary and borrowed buffers advance only on reads`() {
+        val bytes = "#abc!".toByteArray()
+        val source = ArchiveByteSource(bytes, 1L, 3L)
+        val sink = ArchiveByteSink()
+        assertEquals(3L, source.copyTo(sink, 2L))
+        assertEquals("abc", String.fromUtf8(sink.toByteArray()))
+        assertEquals(0L, source.copyTo(sink))
+        assertFailsWith<IndexOutOfBoundsException> { ArchiveByteSource(bytes, 1L, Long.MAX_VALUE) }
+        NativeByteBuffer
+            .allocate(8L)
+            .use { input ->
+                input.writeBytes(bytes)
+                input.skip(1L)
+                val borrowed = ArchiveBufferSource(input)
+                NativeByteBuffer
+                    .allocate(3L)
+                    .use { dst ->
+                        assertEquals(0L, borrowed.readInto(dst, 0L))
+                        assertFailsWith<IndexOutOfBoundsException> { borrowed.readInto(dst, 4L) }
+                        assertEquals(1L, input.readPosition)
+                        assertEquals(3L, borrowed.readInto(dst))
+                        assertEquals("abc", String.fromUtf8(dst.readBytes(3L)))
+                        assertEquals(4L, input.readPosition)
+                        dst.clear()
+                        assertEquals(1L, borrowed.readInto(dst))
+                        assertEquals('!'.code.toByte(), dst.readByte())
+                    }
+            }
+    }
+
+    @Test
+    fun `CRC32 matches the standard check vector across updates and preserves positions`() {
+        val checksum = ArchiveCrc32()
+        assertEquals(0U, checksum.value)
+        checksum.update("1234".toByteArray())
+        NativeByteBuffer
+            .allocate(8L)
+            .use { buffer ->
+                buffer.writeBytes("-56789+".toByteArray())
+                checksum.update(buffer, 1L, 5L)
+                assertEquals(0L, buffer.readPosition)
+                assertEquals(7L, buffer.writePosition)
+            }
+        assertEquals(0xcbf43926U, checksum.value)
+        checksum.update([0, -1])
+        assertEquals(0xf0003daaU, checksum.value)
+    }
+
+    @Test
+    fun `budget checks include empty entries and do not wrap at Long MAX_VALUE`() {
+        assertFailsWith<IllegalArgumentException> { ArchiveLimits(maxEntryBytes = -1L) }
+        val budget = ArchiveBudget(ArchiveLimits(2L, Long.MAX_VALUE, Long.MAX_VALUE))
+        budget.accept(Long.MAX_VALUE)
+        assertEquals(
+            ArchiveFailureKind.LimitExceeded,
+            assertFailsWith<ArchiveException> { budget.accept(1L) }.kind
+        )
+        budget.accept(0L)
+        assertFailsWith<ArchiveException> { budget.accept(0L) }
+        val small = ArchiveBudget(ArchiveLimits(maxEntryBytes = 1L))
+        assertFailsWith<ArchiveException> { small.accept(2L) }
+        assertEquals(
+            ArchiveFailureKind.InvalidData,
+            assertFailsWith<ArchiveException> { small.accept(-1L) }.kind
+        )
+    }
+}

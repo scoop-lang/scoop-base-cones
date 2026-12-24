@@ -24,6 +24,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # Keep portable coverage explicit. Browser audio requires Web Audio.
 PORTABLE = [
+    "archive",
+    "archive.tar",
+    "archive.zip",
     "cbor",
     "charset",
     "cli",
@@ -49,6 +52,7 @@ PORTABLE = [
     "text.backend",
     "toml",
     "url",
+    "xml",
 ]
 
 

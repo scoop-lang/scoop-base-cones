@@ -1,0 +1,90 @@
+package scoop.archive.tar
+
+import scoop.archive.*
+import scoop.compression.*
+import scoop.platform.io.ByteSink
+import scoop.platform.io.ByteSource
+
+/** Limits the entire decoded stream, including TAR headers, extended metadata and trailing padding. */
+public struct CompressedTarReadOptions(
+    val tar: TarReadOptions = TarReadOptions(),
+    val maxOutputBytes: Long = 8589934592L
+)
+
+public struct TarGzipWriteOptions(
+    val tar: TarWriteOptions = TarWriteOptions(),
+    val gzip: GzipOptions = GzipOptions()
+)
+
+/** Sequential TAR in a gzip stream. Only the internally created codec is owned. */
+public object TarGzip : ArchiveFormat<CompressedTarReadOptions, TarGzipWriteOptions> {
+    public override val name: String = "tar.gz"
+    public override val capabilities: ArchiveCapabilities get() = TarArchive.capabilities
+
+    public override fun open(source: ByteSource): ArchiveReader = open(
+        source,
+        CompressedTarReadOptions()
+    )
+
+    public override fun open(source: ByteSource, options: CompressedTarReadOptions): ArchiveReader {
+        val gzip = DecompressionOptions(
+            CompressionFormat.Gzip,
+            maxOutputBytes = Some(options.maxOutputBytes)
+        )
+        return decodedTar(DecompressionSource(source, gzip), options.tar)
+    }
+
+    public override fun create(sink: ByteSink): ArchiveWriter = create(sink, TarGzipWriteOptions())
+
+    public override fun create(sink: ByteSink, options: TarGzipWriteOptions): ArchiveWriter {
+        val encoder = CompressionSink(sink, CompressionOptions.Gzip(options.gzip))
+        return encodedTar(encoder, options.tar) {
+            encoder.finish()
+            sink.flush()
+        }
+    }
+}
+
+// Construction may reject the TAR options or fail to allocate scratch space after codec creation.
+internal fun <T> decodedTar(codec: T, options: TarReadOptions): ArchiveReader
+    where T : ByteSource,
+          T : Closeable {
+    try {
+        return TarReader(codec, options, Some(codec))
+    } catch (error: Throwable) {
+        codec.close()
+        throw error
+    }
+}
+
+internal fun <T> encodedTar(codec: T, options: TarWriteOptions, finish: () -> Unit): ArchiveWriter
+    where T : ByteSink,
+          T : Closeable {
+    try {
+        return TarWriter(codec, options, Some(codec), finish)
+    } catch (error: Throwable) {
+        codec.close()
+        throw error
+    }
+}
+
+/** Streaming TAR in XZ with an LZMA2 filter. No native XZ installation is needed. */
+public object TarXz : ArchiveFormat<CompressedTarReadOptions, TarWriteOptions> {
+    public override val name: String = "tar.xz"
+    public override val capabilities: ArchiveCapabilities get() = TarArchive.capabilities
+
+    public override fun open(source: ByteSource): ArchiveReader = open(
+        source,
+        CompressedTarReadOptions()
+    )
+
+    public override fun open(source: ByteSource, options: CompressedTarReadOptions): ArchiveReader =
+        decodedTar(XzSource(source, options.maxOutputBytes), options.tar)
+
+    public override fun create(sink: ByteSink): ArchiveWriter = create(sink, TarWriteOptions())
+
+    public override fun create(sink: ByteSink, options: TarWriteOptions): ArchiveWriter {
+        val encoder = XzSink(sink)
+        return encodedTar(encoder, options) { encoder.finish() }
+    }
+}

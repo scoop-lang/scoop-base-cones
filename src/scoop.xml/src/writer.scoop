@@ -1,0 +1,196 @@
+package scoop.xml
+
+import scoop.text.contains
+import scoop.text.endsWith
+import scoop.text.lowercaseAscii
+
+private fun checkCharacters(value: String) {
+    for (c in value) {
+        if (!xmlCharacter(c.code)) throw XmlException("illegal XML character")
+    }
+}
+
+private fun escaped(output: StringBuilder, value: String, attribute: Boolean) {
+    for (c in value) {
+        if (!xmlCharacter(c.code)) throw XmlException("illegal XML character")
+        if (c == '&')
+            output.append("&amp;")
+        else if (c == '<')
+            output.append("&lt;")
+        else if (c == '>')
+            output.append("&gt;")
+        else if (c == '\r')
+            output.append("&#xD;")
+        else if (attribute && c == '"')
+            output.append("&quot;")
+        else if (attribute && c == '\t')
+            output.append("&#x9;")
+        else if (attribute && c == '\n') output.append("&#xA;") else output.append(c)
+    }
+}
+
+private fun externalId(value: String): String {
+    checkCharacters(value)
+    if (!value.contains('"')) return "\"" + value + "\""
+    if (!value.contains('\'')) return "'" + value + "'"
+    throw XmlException("a system identifier cannot contain both quote characters")
+}
+
+/**
+ * Writes one XML document incrementally. The callback consumes each complete fragment.
+ * Call finish to check completeness. The writer does not flush or close the destination.
+ * After an error, discard the writer and any incomplete output.
+ */
+public class XmlWriter public constructor(private val emit: (String) -> Unit) {
+    private val structure = XmlStructure { reason -> XmlException(reason) }
+    private var finished = false
+
+    private fun active() {
+        if (finished) throw IllegalStateException(Some("XML writer already finished"))
+    }
+
+    /** An explicit encoding declaration is normalized to UTF-8 for output. */
+    public fun declaration(value: XmlDeclaration = XmlDeclaration()) {
+        active()
+        structure.declaration(value)
+        val output = StringBuilder().append("<?xml version=\"1.0\"")
+        if (value.encoding != None) output.append(" encoding=\"UTF-8\"")
+        when (value.standalone) {
+            case Some(val standalone) ->
+                output.append(if (standalone) " standalone=\"yes\"" else " standalone=\"no\"")
+            case None -> Unit
+        }
+        emit(output.append("?>").toString())
+    }
+
+    public fun docType(value: XmlDocType) {
+        active()
+        structure.docType(value)
+        val output = StringBuilder().append("<!DOCTYPE ").append(value.name)
+        when (value.systemId) {
+            case Some(val id) -> {
+                when (value.publicId) {
+                    case Some(val publicId) ->
+                        output.append(" PUBLIC ").append(externalId(publicId))
+                    case None -> output.append(" SYSTEM")
+                }
+                output.append(' ').append(externalId(id))
+            }
+
+            case None -> Unit
+        }
+        emit(output.append('>').toString())
+    }
+
+    public fun startElement(name: String, attributes: Array<XmlAttribute> = []) {
+        start(XmlTag(name, attributes), false)
+    }
+
+    public fun emptyElement(name: String, attributes: Array<XmlAttribute> = []) {
+        start(XmlTag(name, attributes), true)
+    }
+
+    private fun start(value: XmlTag, empty: Boolean) {
+        active()
+        val tag = structure.start(value)
+        val output = StringBuilder().append('<').append(tag.name)
+        for (attribute in tag.attributes) {
+            output.append(' ').append(attribute.name).append("=\"")
+            escaped(output, attribute.value, true)
+            output.append('"')
+        }
+        if (empty) {
+            structure.end()
+            output.append('/')
+        }
+        emit(output.append('>').toString())
+    }
+
+    public fun endElement() {
+        end(None)
+    }
+
+    private fun end(name: String?) {
+        active()
+        val tag = structure.end(name)
+        emit("</" + tag.name + ">")
+    }
+
+    public fun text(value: String) {
+        active()
+        structure.content()
+        val output = StringBuilder()
+        escaped(output, value, false)
+        emit(output.toString())
+    }
+
+    public fun cdata(value: String) {
+        active()
+        structure.content()
+        checkCharacters(value)
+        if (value.contains("]]>")) throw XmlException("unexpected ]]> in CDATA")
+        emit("<![CDATA[" + value + "]]>")
+    }
+
+    public fun comment(value: String) {
+        active()
+        checkCharacters(value)
+        if (value.contains("--") || value.endsWith('-')) throw XmlException("invalid XML comment")
+        structure.misc()
+        emit("<!--" + value + "-->")
+    }
+
+    public fun processingInstruction(target: String, data: String = "") {
+        active()
+        if (!validName(target, false) || target.lowercaseAscii() == "xml")
+            throw XmlException("invalid processing instruction target")
+        checkCharacters(data)
+        if (data.contains("?>")) throw XmlException("invalid processing instruction data")
+        structure.misc()
+        emit("<?" + target + (if (data == "") "" else " " + data) + "?>")
+    }
+
+    /** Forwards a pull event, checking the closing tag against the element stack. */
+    public fun write(event: XmlEvent) {
+        when (event) {
+            case XmlEvent.Declaration(val value) -> declaration(value)
+            case XmlEvent.DocType(val value) -> docType(value)
+            case XmlEvent.StartElement(val tag) -> start(tag, false)
+            case XmlEvent.EndElement(val tag) -> end(Some(tag.name))
+            case XmlEvent.Text(val value) -> text(value)
+            case XmlEvent.CData(val value) -> cdata(value)
+            case XmlEvent.Comment(val value) -> comment(value)
+            case XmlEvent.ProcessingInstruction(val target, val data) ->
+                processingInstruction(target, data)
+        }
+    }
+
+    /** Writes an existing subtree without serializing it into an intermediate string. */
+    public fun writeElement(element: XmlElement) {
+        val empty = element.children.size == 0L
+        start(element.tag, empty)
+        if (!empty) {
+            for (child in element.children)
+                writeNode(child)
+            endElement()
+        }
+    }
+
+    internal fun writeNode(node: XmlNode) {
+        when (node) {
+            case XmlNode.Element(val child) -> writeElement(child)
+            case XmlNode.Text(val value) -> text(value)
+            case XmlNode.CData(val value) -> cdata(value)
+            case XmlNode.Comment(val value) -> comment(value)
+            case XmlNode.ProcessingInstruction(val target, val data) ->
+                processingInstruction(target, data)
+            case XmlNode.DocType(val value) -> docType(value)
+        }
+    }
+
+    /** Validates that one root is complete. Subsequent writes are rejected. */
+    public fun finish() {
+        structure.finish()
+        finished = true
+    }
+}

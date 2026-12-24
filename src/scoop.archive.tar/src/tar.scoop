@@ -1,0 +1,70 @@
+package scoop.archive.tar
+
+import scoop.archive.*
+import scoop.platform.io.ByteSink
+import scoop.platform.io.ByteSource
+
+/** Limits for sequential TAR readers. */
+public struct TarReadOptions(
+    /** Logical entry and payload limits, including skipped entries. */
+    val limits: ArchiveLimits = ArchiveLimits(),
+    /** Maximum combined size of PAX and GNU extension payloads immediately before one entry. */
+    val maxMetadataBytes: Long = 1048576L
+)
+
+/** TAR writer formats. */
+public enum TarFormat {
+    /** Reject metadata that cannot be represented in a POSIX Ustar header. */
+    Ustar,
+    /** Precede the Ustar header with a PAX extended header when needed. */
+    Pax
+}
+
+/** Selects the wire format for entries whose metadata exceeds Ustar's field widths. */
+public struct TarWriteOptions(val format: TarFormat = TarFormat.Pax)
+
+/** Sequential TAR archives over borrowed streams, including already decompressed sources. */
+public object TarArchive : ArchiveFormat<TarReadOptions, TarWriteOptions> {
+    /** Uncompressed TAR. */
+    public override val name: String = "tar"
+    private val features: ArchiveFeatures = ArchiveFeatures(
+        streaming = true,
+        directories = true,
+        symbolicLinks = true,
+        hardLinks = true,
+        unixMode = true,
+        modificationTime = true
+    )
+    /** Sequential read and write, including links and Unix metadata. */
+    public override val capabilities: ArchiveCapabilities = ArchiveCapabilities(features, features)
+
+    /** Borrows the source. Limits apply while visiting or skipping entries. */
+    public override fun open(source: ByteSource, options: TarReadOptions): ArchiveReader =
+        TarReader(source, options)
+
+    /** Borrows the source and reads nothing until next() is called. */
+    public override fun open(source: ByteSource): ArchiveReader = open(source, TarReadOptions())
+
+    public override fun create(sink: ByteSink, options: TarWriteOptions): ArchiveWriter = TarWriter(
+        sink,
+        options
+    )
+
+    /** Borrows the sink. Call finish() to emit the two terminating blocks and flush it. */
+    public override fun create(sink: ByteSink): ArchiveWriter = create(sink, TarWriteOptions())
+}
+
+internal const val BLOCK_SIZE: Long = 512L
+
+// Avoid rounding the size up to a block boundary, which can overflow for a large PAX entry.
+internal fun padding(size: Long): Long = (BLOCK_SIZE - size % BLOCK_SIZE) % BLOCK_SIZE
+
+internal fun invalidTar(detail: String): Nothing = throw ArchiveException(
+    ArchiveFailureKind.InvalidData,
+    detail
+)
+
+internal fun unsupportedTar(detail: String): Nothing = throw ArchiveException(
+    ArchiveFailureKind.Unsupported,
+    detail
+)

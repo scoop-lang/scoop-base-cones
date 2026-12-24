@@ -1,0 +1,85 @@
+package scoop.archive.tar
+
+import scoop.archive.ArchiveCrc32
+import scoop.bytes.ByteArrayBuilder
+import scoop.bytes.ByteOrder
+import scoop.platform.io.ByteSink
+import scoop.platform.io.writeAllBytes
+import scoop.platform.memory.NativeByteBuffer
+
+/** Private to TarWriter. Its finish callback writes the XZ trailer before flushing the sink. */
+internal class XzSink(private val sink: ByteSink) : ByteSink, Closeable {
+    private val pending = ByteArrayBuilder()
+    private val checksum = ArchiveCrc32()
+    private var packed = 0L
+    private var unpacked = 0L
+
+    private fun begin() {
+        // CRC32, then a single LZMA2 block with a 64 KiB dictionary and no declared sizes.
+        val flags: Array<Byte> = [0, 1]
+        val header: Array<Byte> = [2, 0, 33, 1, 8, 0, 0, 0]
+        val bytes = ByteArrayBuilder()
+        bytes.append(xzMagic).append(flags).append(xzCrc(flags))
+        bytes.append(header).append(xzCrc(header))
+        sink.writeAllBytes(bytes.toByteArray())
+    }
+
+    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long {
+        if (count < 0L) throw IllegalArgumentException(Some("negative XZ write count"))
+        if (count > buffer.readableBytes) throw IndexOutOfBoundsException()
+        val space = 65536L - pending.size
+        val accepted = if (count < space) count else space
+        pending.append(buffer.readBytes(accepted))
+        if (pending.size == 65536L) chunk()
+        return accepted
+    }
+
+    private fun chunk() {
+        if (pending.size == 0L) return
+        if (packed == 0L) begin()
+        val raw = pending.toByteArray()
+        val encoded = LzmaEncoder(raw).encode()
+        val compress = encoded.size + 3L < raw.size
+        val data = ByteArrayBuilder()
+        data.append(if (compress) 0xe0.toByte() else 1.toByte())
+        data.writeUInt16((raw.size - 1L).toUShort(), ByteOrder.BigEndian)
+        if (compress) {
+            data.writeUInt16((encoded.size - 1L).toUShort(), ByteOrder.BigEndian)
+            data.append(93) // lc=3, lp=0, pb=2
+            data.append(encoded)
+        } else
+            data.append(raw)
+        if (packed > Long.MAX_VALUE - data.size - 17L || unpacked > Long.MAX_VALUE - raw.size)
+            limitXz("oversized XZ output")
+        sink.writeAllBytes(data.toByteArray())
+        checksum.update(raw)
+        packed += data.size
+        unpacked += raw.size
+        pending.clear()
+    }
+
+    public override fun flush() {
+        chunk()
+        sink.flush()
+    }
+
+    fun finish() {
+        chunk()
+        // A TAR writer always sends at least the two zero end records.
+        val tail = ByteArrayBuilder()
+        tail.append(0)
+        packed += 1L
+        for (_ in 0L until xzPadding(packed))
+            tail.append(0)
+        tail.writeUInt32(checksum.value, ByteOrder.LittleEndian)
+        val index = XzIndex()
+        index.record(12L + packed + 4L, unpacked)
+        tail.append(index.trailer(1))
+        sink.writeAllBytes(tail.toByteArray())
+        sink.flush()
+    }
+
+    public override fun close() {
+        pending.clear()
+    }
+}

@@ -2,6 +2,9 @@ schema = 1
 
 [workspace]
 members = [
+    "src/scoop.archive",
+    "src/scoop.archive.tar",
+    "src/scoop.archive.zip",
     "src/scoop.asyncio",
     "src/scoop.audio",
     "src/scoop.cbor",
@@ -43,12 +46,14 @@ members = [
     "src/scoop.tls.asyncio",
     "src/scoop.toml",
     "src/scoop.url",
+    "src/scoop.xml",
 ]
 
 [registry]
 default = "https://registry.scoop-lang.org/"
 
 [overrides]
+"scoop:scoop.archive" = { path = "src/scoop.archive" }
 "scoop:scoop.cli" = { path = "src/scoop.cli" }
 "scoop:scoop.readline" = { path = "src/scoop.readline" }
 "scoop:scoop.text.backend" = { path = "src/scoop.text.backend" }

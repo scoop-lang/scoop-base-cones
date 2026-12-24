@@ -1,0 +1,217 @@
+package scoop.archive.tar
+
+private class RangeDecoder(private val data: Array<Byte>) {
+    private var cursor = 0L
+    private var code = 0U
+    private var range = 0xffffffffU
+
+    init {
+        if (take() != 0U) invalidXz("invalid LZMA range header")
+        for (_ in 0 until 4)
+            code = (code shl 8) or take()
+        if (code == range) invalidXz("invalid LZMA initial code")
+    }
+
+    private fun take(): UInt {
+        if (cursor == data.size) invalidXz("short LZMA range stream")
+        val value = data[cursor].toUByte().toUInt()
+        cursor += 1L
+        return value
+    }
+
+    private fun normalize() {
+        if (range < 0x1000000U) {
+            range = range shl 8
+            code = (code shl 8) or take()
+        }
+    }
+
+    fun bit(model: MutableArray<UInt>, index: Int): Int {
+        val i = index.toLong()
+        val probability = model[i]
+        val bound = (range shr 11) * probability
+        val result = if (code < bound) {
+            range = bound
+            model[i] = probability + ((2048U - probability) shr 5)
+            0
+        } else {
+            range -= bound
+            code -= bound
+            model[i] = probability - (probability shr 5)
+            1
+        }
+        normalize()
+        return result
+    }
+
+    fun tree(model: MutableArray<UInt>, offset: Int, width: Int): Int {
+        var node = 1
+        for (_ in 0 until width)
+            node = 2 * node + bit(model, offset + node)
+        return node - (1 shl width.toLong())
+    }
+
+    private fun reverse(model: MutableArray<UInt>, offset: Int, width: Int): Long {
+        var node = 1
+        var value = 0L
+        for (i in 0 until width) {
+            val digit = bit(model, offset + node)
+            node = node * 2 + digit
+            value = value or (digit.toLong() shl i.toLong())
+        }
+        return value
+    }
+
+    fun distance(models: LzmaModels, length: Int): Long {
+        val slot = tree(models.slots, slotBase(length), 6)
+        if (slot < 4) return slot.toLong() + 1L
+        val width = slot / 2 - 1
+        val base = (2L + (slot and 1).toLong()) shl width.toLong()
+        if (slot < 14) return base + reverse(models.distances, base.toInt(), width) + 1L
+        var direct = 0L
+        for (_ in 4 until width) {
+            range = range shr 1
+            direct = direct shl 1
+            if (code >= range) {
+                code -= range
+                direct += 1L
+            }
+            if (code >= range) invalidXz("invalid LZMA distance code")
+            normalize()
+        }
+        return base + (direct shl 4) + reverse(models.align, 0, 4) + 1L
+    }
+
+    fun length(model: LengthModel, position: Int): Int {
+        if (bit(model.choice, 0) == 0) return 2 + tree(model.low, position * 8, 3)
+        if (bit(model.choice, 1) == 0) return 10 + tree(model.middle, position * 8, 3)
+        return 18 + tree(model.high, 0, 8)
+    }
+
+    fun finish() {
+        if (code != 0U || cursor != data.size) invalidXz("invalid LZMA chunk boundary")
+    }
+}
+
+// Grow the history only when actual output needs it. A match may overlap its own output.
+internal class LzmaWindow(private val capacity: Long) {
+    private var bytes = MutableArray<Byte>(0L) { _ -> 0 }
+    var position = 0L
+
+    fun reserve(length: Long) {
+        if (bytes.size == capacity || position + length <= bytes.size) return
+        var size = bytes.size * 2L
+        if (size < position + length) size = position + length
+        if (size > capacity) size = capacity
+        val expanded = MutableArray<Byte>(size) { _ -> 0 }
+        bytes.copyInto(expanded, 0L, 0L, position)
+        bytes = expanded
+    }
+
+    fun previous(distance: Long): Byte {
+        if (distance > position || distance > capacity) invalidXz("LZMA match exceeds dictionary")
+        return bytes[(position - distance) % bytes.size]
+    }
+
+    fun append(value: Byte) {
+        bytes[position % bytes.size] = value
+        position += 1L
+    }
+}
+
+internal class LzmaDecoder(val properties: Int) {
+    private val lc = properties % 9
+    private val lp = (properties / 9) % 5
+    private val pb = properties / 45
+
+    init {
+        if (pb > 4 || lp + lc > 4) invalidXz("invalid LZMA2 literal properties")
+    }
+
+    private val models = LzmaModels()
+    private var state = 0
+    private var rep0 = 1L
+    private var rep1 = 1L
+    private var rep2 = 1L
+    private var rep3 = 1L
+
+    private fun literal(input: RangeDecoder, window: LzmaWindow): Byte {
+        val last = if (window.position == 0L) 0 else window.previous(1L).toUByte().toInt()
+        val position = window.position.toInt() and ((1 shl lp.toLong()) - 1)
+        val offset = ((position shl lc.toLong()) + (last shr (8L - lc.toLong()))) * 768
+        var predicted = state >= 7
+        val matchByte = if (predicted) window.previous(rep0).toInt() else 0
+        var node = 1
+        for (shift in 7 downTo 0) {
+            val expected = (matchByte shr shift.toLong()) and 1
+            val context = if (predicted) 256 + expected * 256 else 0
+            val bit = input.bit(models.literals, offset + context + node)
+            if (bit != expected) predicted = false
+            node = node * 2 + bit
+        }
+        state = afterLiteral(state)
+        return node.toByte()
+    }
+
+    private fun matchLength(input: RangeDecoder, position: Int): Int {
+        if (input.bit(models.repeated, state) == 0) {
+            val length = input.length(models.length, position)
+            rep3 = rep2
+            rep2 = rep1
+            rep1 = rep0
+            rep0 = input.distance(models, length)
+            state = if (state < 7) 7 else 10
+            return length
+        }
+        if (input.bit(models.group0, state) == 0) {
+            if (input.bit(models.shortRep, state * 16 + position) == 0) {
+                state = if (state < 7) 9 else 11
+                return 1
+            }
+        } else {
+            val distance = if (input.bit(models.group1, state) == 0)
+                rep1
+            else {
+                val older = if (input.bit(models.group2, state) == 0)
+                    rep2
+                else {
+                    val oldest = rep3
+                    rep3 = rep2
+                    oldest
+                }
+                rep2 = rep1
+                older
+            }
+            rep1 = rep0
+            rep0 = distance
+        }
+        state = if (state < 7) 8 else 11
+        return input.length(models.repeatLength, position)
+    }
+
+    fun decode(window: LzmaWindow, compressed: Array<Byte>, length: Long): Array<Byte> {
+        val input = RangeDecoder(compressed)
+        val output = MutableArray<Byte>(length) { _ -> 0 }
+        var i = 0L
+        while (i < length) {
+            val position = window.position.toInt() and ((1 shl pb.toLong()) - 1)
+            if (input.bit(models.match, state * 16 + position) == 0) {
+                val value = literal(input, window)
+                window.append(value)
+                output[i] = value
+                i += 1L
+            } else {
+                val count = matchLength(input, position).toLong()
+                if (count > length - i) invalidXz("LZMA match crosses chunk boundary")
+                for (_ in 0L until count) {
+                    val value = window.previous(rep0)
+                    window.append(value)
+                    output[i] = value
+                    i += 1L
+                }
+            }
+        }
+        input.finish()
+        return output.toArray()
+    }
+}

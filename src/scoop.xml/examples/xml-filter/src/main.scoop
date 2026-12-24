@@ -1,0 +1,23 @@
+package scoop.examples.xml
+
+import scoop.platform.io.*
+import scoop.xml.*
+
+/** Copy a document without its comments, keeping only the current event and open elements. */
+private fun filter(source: ByteSource, sink: ByteSink) {
+    val reader = XmlReader { buffer -> source.readInto(buffer) }
+    val writer = XmlWriter { fragment -> sink.writeText(fragment) }
+    while (true) {
+        val event = reader.next() ?: break
+        when (event) {
+            case XmlEvent.Comment(_) -> Unit
+            else -> writer.write(event)
+        }
+    }
+    writer.finish()
+    sink.flush()
+}
+
+fun main() {
+    filter(standardInput, standardOutput)
+}

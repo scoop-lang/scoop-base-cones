@@ -11,7 +11,8 @@
 | 命令行 | [scoop.cli](../src/scoop.cli/README.md) · [scoop.cli.readline](../src/scoop.cli.readline/README.md) | [补全引擎与 Shell 接入设计](cli/SHELL-COMPLETION.md) |
 | 并发与异步 I/O | [并发](specs/SCOOP-CONCURRENT-SPEC.md) · [异步 I/O](specs/SCOOP-ASYNCIO-SPEC.md) | [协程执行器](coroutine-executors/DESIGN.md) · [事件循环后端](asyncio-backends/DESIGN.md) · [性能测量](asyncio-backends/PERFORMANCE.md) |
 | 文本处理 | [Unicode](specs/SCOOP-TEXT-BACKEND-SPEC.md) · [字符集](specs/SCOOP-CHARSET-SPEC.md) · [正则表达式](specs/SCOOP-REGEX-SPEC.md) · [Markdown](specs/SCOOP-MARKDOWN-SPEC.md) | [文本后端](text-backend/DESIGN.md) · [正则表达式](regex/INVESTIGATION.md) · [Markdown API](markdown/README.md) |
-| 数据与存储 | [JSON](specs/SCOOP-JSON-SPEC.md) · [压缩](specs/SCOOP-COMPRESSION-SPEC.md) · [数据库](../src/scoop.db/docs/specs/SCOOP-DB-SPEC.md) · [TOML](../src/scoop.toml/docs/SPEC.md) | [数据库设计](../src/scoop.db/docs/database/DESIGN.md) · [Handlebars 语义](../src/scoop.handlebars/docs/SEMANTICS.md) |
+| 归档 | [公共接口](../src/scoop.archive/README.md) · [ZIP](../src/scoop.archive.zip/README.md) · [TAR、tar.gz 和 tar.xz](../src/scoop.archive.tar/README.md) | [跨格式复制](../src/scoop.archive/README.md#跨格式复制) |
+| 数据与存储 | [XML](../src/scoop.xml/README.md) · [JSON](specs/SCOOP-JSON-SPEC.md) · [压缩](specs/SCOOP-COMPRESSION-SPEC.md) · [数据库](../src/scoop.db/docs/specs/SCOOP-DB-SPEC.md) · [TOML](../src/scoop.toml/docs/SPEC.md) | [数据库设计](../src/scoop.db/docs/database/DESIGN.md) · [Handlebars 语义](../src/scoop.handlebars/docs/SEMANTICS.md) |
 | 日志和音频 | [日志](specs/SCOOP-LOG-SPEC.md) · [音频](specs/SCOOP-AUDIO-SPEC.md) | [日志设计](log/DESIGN.md) · [音频设计](audio/DESIGN.md) |
 | 网络与安全 | [URL](specs/SCOOP-URL-SPEC.md) · [IDNA](specs/SCOOP-IDNA-SPEC.md) · [密码库](specs/SCOOP-CRYPTO-SPEC.md) · [TLS](specs/SCOOP-TLS-SPEC.md) | [TLS 示例](../src/scoop.tls/README.md) · [异步 TLS](../src/scoop.tls.asyncio/README.md) |
 

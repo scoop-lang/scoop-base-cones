@@ -1,0 +1,201 @@
+package scoop.archive.zip
+
+import scoop.archive.*
+import scoop.bytes.ByteArrayBuilder
+import scoop.bytes.ByteOrder
+import scoop.compression.*
+import scoop.datetime.UtcOffset
+import scoop.platform.io.*
+import scoop.platform.memory.NativeByteBuffer
+import scoop.text.contains
+import scoop.text.endsWith
+import scoop.time.Instant
+
+internal class ZipWriter(private val sink: ByteSink, private val options: ZipWriteOptions) :
+    ArchiveWriter {
+    private val directory = ArrayList<Array<Byte>>()
+    private var offset = 0L
+    private var active = false
+    private var closed = false
+    private var finished = false
+
+    private fun requireIdle() {
+        if (closed || active) throw IllegalStateException(Some("ZIP writer is closed or busy"))
+    }
+
+    public override fun add(entry: ArchiveEntry, source: ByteSource) {
+        requireIdle()
+        if (finished) throw IllegalStateException(Some("ZIP writer has finished"))
+        if (directory.size == 65535L) unsupportedZip("ZIP64 entry count")
+        val header = ZipHeader(entry, options.method)
+        active = true
+        try {
+            val start = offset
+            emit(header.encode(false, 0U, 0L, start))
+            val crc = ArchiveCrc32()
+            val size = entry.size
+            val packed = if (header.method == ZipMethod.Deflate) {
+                val config = CompressionOptions.RawDeflate(DeflateOptions(level = options.level))
+                CompressionSink(sink, config)
+                    .use { encoder ->
+                        copyEntry(source, encoder, size, crc)
+                        encoder.finish()
+                        encoder.totals.outputBytes
+                    }
+            } else {
+                if (size > 0L) copyEntry(source, sink, size, crc)
+                size
+            }
+            advance(packed)
+            if (size > 0L) {
+                val descriptor = ByteArrayBuilder(16L)
+                descriptor.put32(DATA_DESCRIPTOR)
+                descriptor.put32(crc.value.toLong())
+                descriptor.put32(packed)
+                descriptor.put32(size)
+                emit(descriptor.toByteArray())
+            }
+            directory.add(header.encode(true, crc.value, packed, start))
+        } catch (error: Throwable) {
+            closed = true
+            directory.clear()
+            throw error
+        } finally {
+            active = false
+        }
+    }
+
+    private fun advance(count: Long) {
+        if (count >= ZIP64_SENTINEL - offset) unsupportedZip("ZIP64 archive size")
+        offset += count
+    }
+
+    private fun emit(bytes: Array<Byte>) {
+        advance(bytes.size)
+        sink.writeAllBytes(bytes)
+    }
+
+    public override fun finish() {
+        requireIdle()
+        if (finished) return
+        active = true
+        try {
+            val start = offset
+            for (record in directory)
+                emit(record)
+            val end = ByteArrayBuilder(22L + options.comment.byteLength)
+            end.put32(DIRECTORY_END)
+            end.put32(0L)
+            end.put16(directory.size.toInt())
+            end.put16(directory.size.toInt())
+            end.put32(offset - start)
+            end.put32(start)
+            end.put16(options.comment.byteLength.toInt())
+            end.append(options.comment.toByteArray())
+            emit(end.toByteArray())
+            sink.flush()
+            finished = true
+        } catch (error: Throwable) {
+            closed = true
+            throw error
+        } finally {
+            active = false
+            directory.clear()
+        }
+    }
+
+    public override fun close() {
+        if (active) throw IllegalStateException(Some("ZIP writer is busy"))
+        closed = true
+        directory.clear()
+    }
+}
+
+private fun copyEntry(source: ByteSource, sink: ByteSink, size: Long, crc: ArchiveCrc32) {
+    NativeByteBuffer
+        .allocate(8192L)
+        .use { buffer ->
+            var left = size
+            while (left > 0L) {
+                buffer.clear()
+                val request = if (left < buffer.capacity) left else buffer.capacity
+                val got = source.readInto(buffer, request)
+                if (got < 0L || got > request || got != buffer.readableBytes)
+                    throw IllegalStateException(Some("invalid ZIP entry source progress"))
+                if (got == 0L) truncatedZip("unexpected EOF writing ZIP entry")
+                crc.update(buffer, buffer.readPosition, got)
+                sink.writeFully(buffer, got)
+                left -= got
+            }
+        }
+}
+
+private fun ByteArrayBuilder.put16(value: Int) {
+    writeUInt16(value.toUShort(), ByteOrder.LittleEndian)
+}
+
+private fun ByteArrayBuilder.put32(value: Long) {
+    writeUInt32(value.toUInt(), ByteOrder.LittleEndian)
+}
+
+// Local and central headers must agree on name, compression, flags and timestamps.
+private class ZipHeader(private val entry: ArchiveEntry, requested: ZipMethod) {
+    val method = if (entry.size == 0L) ZipMethod.Stored else requested
+    private val directory = entry.kind == ArchiveEntryKind.Directory
+    private val name = if (directory && !entry.name.endsWith('/')) entry.name + "/" else entry.name
+    private val mode = entry.mode ?: if (directory) 493 else 420
+    private val seconds = entry.modifiedUnixSeconds ?: 315532800L
+    private val timestamp = entry.modifiedUnixSeconds != None && seconds <= Int.MAX_VALUE.toLong()
+
+    init {
+        if (!ZipArchive.capabilities.write.supports(entry.kind)) unsupportedZip("ZIP link entry")
+        if (entry.linkName != None || entry.size < 0L || (directory && entry.size > 0L))
+            throw IllegalArgumentException(Some("invalid ZIP entry metadata"))
+        if (entry.name == "" || '\u{0}' in name || (!directory && name.endsWith('/')))
+            throw IllegalArgumentException(Some("invalid ZIP entry name"))
+        if (name.byteLength > 65535L) throw IllegalArgumentException(Some("ZIP name too long"))
+        if (mode < 0 || mode > 0xfff)
+            throw IllegalArgumentException(Some("invalid ZIP permissions"))
+        if (entry.size >= ZIP64_SENTINEL) unsupportedZip("ZIP64 entry size")
+        if (seconds < Int.MIN_VALUE.toLong() || seconds > 4354819199L)
+            unsupportedZip("ZIP modification time out of range")
+    }
+
+    fun encode(central: Boolean, crc: UInt, packed: Long, offset: Long): Array<Byte> {
+        val header = ByteArrayBuilder(55L + name.byteLength)
+        if (central) {
+            header.put32(CENTRAL_HEADER)
+            header.put16(0x0314) // UNIX, version 2.0
+        } else
+            header.put32(LOCAL_HEADER)
+        header.put16(20)
+        header.put16(if (entry.size > 0L) UTF8_FLAG or DESCRIPTOR_FLAG else UTF8_FLAG)
+        header.put16(if (method == ZipMethod.Deflate) 8 else 0)
+        val time = Instant
+            .fromEpochSeconds(if (seconds < 315532800L) 315532800L else seconds)
+            .toLocalDateTime(UtcOffset.ZERO)
+        header.put16((time.hour shl 11) or (time.minute shl 5) or (time.second shr 1))
+        header.put16(((time.year - 1980) shl 9) or (time.monthNumber shl 5) or time.dayOfMonth)
+        header.put32(crc.toLong())
+        header.put32(packed)
+        header.put32(if (central) entry.size else 0L)
+        header.put16(name.byteLength.toInt())
+        header.put16(if (timestamp) 9 else 0)
+        if (central) {
+            header.put16(0) // comment length
+            header.put16(0) // disk number
+            header.put16(0) // internal attributes
+            header.put16(if (directory) 16 else 0)
+            header.put16(mode or (if (directory) 0x4000 else 0x8000))
+            header.put32(offset)
+        }
+        header.append(name.toByteArray())
+        if (timestamp) {
+            header.put16(0x5455)
+            header.put16(5)
+            header.writeInt8(1)
+            header.put32(seconds)
+        }
+        return header.toByteArray()
+    }
+}

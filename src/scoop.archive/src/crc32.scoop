@@ -1,0 +1,32 @@
+package scoop.archive
+
+import scoop.platform.memory.NativeByteBuffer
+
+private val crcTable = Array<UInt>(256L) { index ->
+    var value = index.toUInt()
+    for (_ in 0 until 8) {
+        value = if ((value and 1U) == 0U) value shr 1 else (value shr 1) xor 0xedb88320U
+    }
+    value
+}
+
+/** Incremental CRC-32/ISO-HDLC as used by ZIP and XZ. */
+public class ArchiveCrc32 public constructor() {
+    private var state = 0xffffffffU
+
+    /** The checksum so far. Reading it does not reset the accumulator. */
+    public val value: UInt get() = state xor 0xffffffffU
+
+    public fun update(bytes: Array<Byte>) {
+        var crc = state
+        for (byte in bytes) {
+            crc = crcTable[((crc xor byte.toUInt()) and 255U).toLong()] xor (crc shr 8)
+        }
+        state = crc
+    }
+
+    /** Uses an absolute offset and preserves both buffer positions. */
+    public fun update(buffer: NativeByteBuffer, offset: Long, count: Long) {
+        update(buffer.getBytes(offset, count))
+    }
+}

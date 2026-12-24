@@ -1,0 +1,24 @@
+schema = 1
+
+[cone]
+group = "scoop"
+name = "scoop.archive"
+version = "0.1.0"
+kind = "library"
+description = "提供可扩展的归档读写接口、条目、格式能力与字节流适配器"
+categories = ["base", "compression"]
+keywords = ["归档", "archive", "字节流"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.archive/README.md"
+readme = "README.md"
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+"scoop:scoop.std" = "0.1.0"
+"scoop:scoop.platform" = "0.1.6"
+
+[test-dependencies]
+"scoop:scoop.test" = "0.1.0"

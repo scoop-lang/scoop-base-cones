@@ -1,0 +1,113 @@
+package scoop.archive
+
+import scoop.platform.io.ByteSink
+import scoop.platform.io.ByteSource
+import scoop.platform.memory.NativeByteBuffer
+import scoop.text.endsWith
+
+/** A format selected at run time. Both operations borrow their endpoints and use default options. */
+public interface ArchiveProvider {
+    public val name: String
+    public val capabilities: ArchiveCapabilities
+    public fun open(source: ByteSource): ArchiveReader
+    public fun create(sink: ByteSink): ArchiveWriter
+
+    /** Adapt memory to the stream operations unless the format has a faster direct path. */
+    public fun open(bytes: Array<Byte>): ArchiveReader = open(ArchiveByteSource(bytes))
+    public fun open(buffer: NativeByteBuffer): ArchiveReader = open(ArchiveBufferSource(buffer))
+    public fun create(buffer: NativeByteBuffer): ArchiveWriter = create(ArchiveBufferSink(buffer))
+}
+
+/** A format owns its read and write option types, independent of all other formats. */
+public interface ArchiveFormat<R, W> : ArchiveProvider {
+    public fun open(source: ByteSource, options: R): ArchiveReader
+    public fun create(sink: ByteSink, options: W): ArchiveWriter
+
+    public fun open(bytes: Array<Byte>, options: R): ArchiveReader = open(
+        ArchiveByteSource(bytes),
+        options
+    )
+    public fun open(buffer: NativeByteBuffer, options: R): ArchiveReader = open(
+        ArchiveBufferSource(buffer),
+        options
+    )
+    public fun create(buffer: NativeByteBuffer, options: W): ArchiveWriter = create(
+        ArchiveBufferSink(buffer),
+        options
+    )
+}
+
+/** The two directions can have different memory, metadata and integrity guarantees. */
+public struct ArchiveCapabilities(val read: ArchiveFeatures, val write: ArchiveFeatures)
+
+public struct ArchiveFeatures(
+    /** Processes the archive incrementally without buffering the entire input or output. */
+    val streaming: Boolean,
+    val directories: Boolean = false,
+    val symbolicLinks: Boolean = false,
+    val hardLinks: Boolean = false,
+    val unixMode: Boolean = false,
+    val modificationTime: Boolean = false,
+    /** Compression of individual entries, independent of any outer stream compression. */
+    val entryCompression: Boolean = false,
+    /** Covers file contents, not just the entry header. */
+    val entryChecksum: Boolean = false
+) {
+    public fun supports(kind: ArchiveEntryKind): Boolean = when (kind) {
+        case File -> true
+        case Directory -> directories
+        case SymbolicLink -> symbolicLinks
+        case HardLink -> hardLinks
+    }
+}
+
+public enum ArchiveEntryKind {
+    File, Directory, SymbolicLink, HardLink
+}
+
+/**
+ * The uncompressed byte length is known before reading or writing the payload. Archive names
+ * and link targets are metadata, never resolved against the local filesystem.
+ */
+public struct ArchiveEntry(
+    val name: String,
+    val size: Long,
+    val kind: ArchiveEntryKind = ArchiveEntryKind.File,
+    val linkName: String? = None,
+    val mode: Int? = None,
+    val modifiedUnixSeconds: Long? = None
+)
+
+/**
+ * A cursor and a byte source for its current entry. A positive-size read returning zero ends
+ * this entry only. Use next() through None for complete validation, then close the cursor.
+ */
+public interface ArchiveReader : ByteSource, Closeable {
+    /** Skips any unread payload and selects the next entry. None marks the archive end. */
+    public fun next(): ArchiveEntry?
+}
+
+/** A sequential writer. Closing releases resources without completing an unfinished archive. */
+public interface ArchiveWriter : Closeable {
+    /** Borrows source and consumes exactly entry.size bytes. */
+    public fun add(entry: ArchiveEntry, source: ByteSource)
+    /** Writes the end records and flushes the borrowed output. */
+    public fun finish()
+}
+
+/** Checks the payload length before passing the entry to the writer. */
+public fun ArchiveWriter.add(entry: ArchiveEntry, bytes: Array<Byte>) {
+    if (entry.size != bytes.size)
+        throw IllegalArgumentException(Some("entry size does not match payload"))
+    add(entry, ArchiveByteSource(bytes))
+}
+
+public fun ArchiveWriter.addFile(name: String, bytes: Array<Byte>) {
+    add(ArchiveEntry(name, bytes.size), bytes)
+}
+
+public fun ArchiveWriter.addDirectory(name: String) {
+    if (name == "") throw IllegalArgumentException(Some("empty directory name"))
+    val path = if (name.endsWith('/')) name else name + "/"
+    add(ArchiveEntry(path, 0L, ArchiveEntryKind.Directory), ArchiveByteSource([]))
+}
