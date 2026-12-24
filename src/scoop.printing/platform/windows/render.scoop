@@ -1,0 +1,139 @@
+package scoop.printing
+
+import scoop.pdf.reader.*
+
+internal struct WindowsPage(
+    val destination: PdfPixelRect,
+    val raster: PdfPixelRect,
+    val sample: Double,
+    val stripRows: Int
+)
+
+private fun deviceLength(points: Double, dpi: Int): Int? {
+    val length = points * dpi.toDouble() / 72.0
+    if (!length.isFinite() || length > 16777216.0 || length <= 0.0) return None
+    val rounded = (length + 0.5).toInt()
+    return Some(if (rounded < 1) 1 else rounded)
+}
+
+/** Convert once to a common device grid. A printer DC starts at the printable area origin. */
+internal fun windowsPage(plan: PrintPlan, index: Long, device: WinGeometry): WindowsPage? {
+    val placement = plan.placement(index) ?: return None
+    val w = deviceLength(placement.content.width, device.xDpi) ?: return None
+    val h = deviceLength(placement.content.height, device.yDpi) ?: return None
+    val destination = PdfPixelRect(
+        (device.printableWidth - w) / 2,
+        (device.printableHeight - h) / 2,
+        w,
+        h
+    )
+    val dpi = if (device.xDpi > device.yDpi) device.xDpi else device.yDpi
+    val sample = placement.scale * dpi.toDouble() / 72.0
+    if (!sample.isFinite() || !sample.toFloat().isFinite() || sample.toFloat() <= 0.0f) return None
+    val bounds = plan.document.pages[index].size.rasterBounds(sample) ?: return None
+    val limits = plan.document.policy.limits
+    val bytePixels = limits.maxBitmapBytes / 4L
+    val maxPixels = if (bytePixels < limits.maxPixels) bytePixels else limits.maxPixels
+    // Reserve two rows above and below the core, including on interior strips.
+    val rows = maxPixels / bounds.width.toLong()
+    val available = if (rows >= bounds.height.toLong()) rows else rows - 4L
+    if (available <= 0L) return None
+    val stripRows = if (available > 256L) 256 else available.toInt()
+    return Some(WindowsPage(destination, bounds, sample, stripRows))
+}
+
+internal fun checkWindowsPages(plan: PrintPlan, geometry: WinGeometry): PrintError? {
+    for (span in plan.ranges) {
+        for (index in span.start..<span.endExclusive) {
+            if (windowsPage(plan, index, geometry) == None)
+                return Some(
+                    PrintError(
+                        PrintErrorKind.LimitExceeded,
+                        "page exceeds raster budget",
+                        pageIndex = Some(index)
+                    )
+                )
+        }
+    }
+    return None
+}
+
+/** Consecutive strips share a boundary even when horizontal and vertical DPI differ. */
+private fun rowAt(row: Int, sourceRows: Int, height: Int): Int = (
+    row.toLong() * height.toLong() / sourceRows.toLong()
+)
+    .toInt()
+
+internal fun drawWindowsPage(
+    dc: Ptr<Unit>,
+    geometry: WinGeometry,
+    reader: PdfDocument,
+    index: Long,
+    page: WindowsPage,
+    operation: PrintOperation<PrintReceipt>
+): PrintError? {
+    @Unsafe {
+        if (reader.tryPrintPageToHdc(index, dc, page.destination)) return None
+    }
+    // False certifies that the HDC is untouched. Never redraw after a partial write.
+    val target = page.destination
+    val image = page.raster
+    var row = 0
+    while (row < image.height) {
+        if (operation.isCancellationRequested) return None
+        val remaining = image.height - row
+        val rows = if (remaining < page.stripRows) remaining else page.stripRows
+        val top = target.y + rowAt(row, image.height, target.height)
+        val bottom = target.y + rowAt(row + rows, image.height, target.height)
+        if (top < bottom && top < geometry.printableHeight && bottom > 0) {
+            val core = PdfPixelRect(0, row, image.width, rows)
+            val request = PdfRenderRequest(
+                page.sample,
+                region = Some(core),
+                annotations = true,
+                print = true
+            )
+            val tile = reader.renderTile(index, request, 2)
+            val raster = tile.raster
+            if (tile.source.x !=
+                0 ||
+                raster.rowBytes !=
+                image.width.toLong() *
+                4L ||
+                tile.source.width !=
+                image.width ||
+                tile.source.height !=
+                rows
+            )
+                return Some(
+                    PrintError(
+                        PrintErrorKind.Render,
+                        "unexpected PDF strip layout",
+                        pageIndex = Some(index)
+                    )
+                )
+            if (operation.isCancellationRequested) return None
+            val strip = WinStrip(
+                target.x,
+                top,
+                target.width,
+                bottom - top,
+                image.width,
+                rows,
+                tile.source.y
+            )
+            @Unsafe {
+                val status = raster
+                    .pixels
+                    .withDataPointer { data, size ->
+                        @Unsafe {
+                            return@withDataPointer winStrip(dc, strip, data, size)
+                        }
+                    }
+                if (status != 0) return Some(winError(status).{pageIndex: Some(index)})
+            }
+        }
+        row += rows
+    }
+    return None
+}

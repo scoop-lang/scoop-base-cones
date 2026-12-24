@@ -1,0 +1,262 @@
+package scoop.printing
+
+import scoop.pdf.PdfPageSize
+import scoop.pdf.reader.*
+import scoop.test.*
+import scoop.text.padStart
+
+/** Independent PDF fixture, including intrinsic rotation and a nonzero crop origin. */
+internal fun modelPdf(): Array<Byte> {
+    val objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Count 6 /Kids [3 0 R 4 0 R 5 0 R 6 0 R 7 0 R 8 0 R] /Resources << >> >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /CropBox [20 10 220 110] /Rotate 90 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 400] >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 500] >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 600] >>"
+    ]
+    var pdf = "%PDF-1.4\n"
+    var xref = "xref\n0 9\n0000000000 65535 f \n"
+    for (index in 0L..<objects.size) {
+        xref += pdf.byteLength.toString().padStart(10L, '0') + " 00000 n \n"
+        pdf += (index + 1L).toString() + " 0 obj\n" + objects[index] + "\nendobj\n"
+    }
+    val trailer = "trailer\n<< /Size 9 /Root 1 0 R >>\nstartxref\n" +
+        pdf.byteLength.toString() +
+        "\n%%EOF\n"
+    return (pdf + xref + trailer).toByteArray()
+}
+
+private fun <T> modelOk(result: PrintResult<T>): T = when (result) {
+    case PrintResult.Success(val value) -> value
+    case PrintResult.Failed(val error) -> throw IllegalStateException(Some(error.message))
+    else -> throw IllegalStateException(Some("missing success"))
+}
+
+private fun <T> modelError(result: PrintResult<T>): PrintError = when (result) {
+    case PrintResult.Failed(val error) -> error
+    else -> throw IllegalStateException(Some("missing failure"))
+}
+
+private fun expectMore(result: PrintResult<PrintDocument>?) {
+    when (result) {
+        case None -> Unit
+        case Some(_) -> fail(Some("expected more pages"))
+    }
+}
+
+private fun modelDocument(policy: PrintPolicy = PrintPolicy()): PrintDocument = modelOk(
+    loadPrintDocument(PrintSource.Bytes(modelPdf()), policy)
+)
+
+private fun modelQueue(): PrinterCapabilities = PrinterCapabilities(
+    PrinterInfo(PrinterId("test", "local", "queue"), "Queue"),
+    acceptsPdf = true, supportsPageRanges = true, maxCopies = 5,
+    supportsCollate = true, media = [
+        PrintMedia("paper", 300.0, 600.0, Some(PrintRect(15.0, 10.0, 260.0, 550.0)))
+    ],
+    orientations = [PrintOrientation.Portrait, PrintOrientation.Landscape],
+    sides = [PrintSides.OneSided],
+    colors = [PrintColor.Monochrome],
+    resolutions = [PrintResolution(300, 600)],
+    scales = [PrintScale.ActualSize, PrintScale.Fit],
+    defaultMedia = Some("paper")
+)
+
+@Test
+private class PrintDocumentTests {
+    @Test
+    fun `page metadata and permissions are frozen independently from the reader`() {
+        val policy = PrintPolicy(
+            permissions = PdfPermissions(false, true, false, false),
+            allowExternal = false
+        )
+        val document = modelDocument(policy)
+        assertEquals(6L, document.pageCount)
+        assertEquals(PdfPageSize(300.0, 200.0), document.pages[0L].size)
+        assertEquals(PdfPageSize(100.0, 200.0), document.pages[1L].size)
+        assertEquals(PdfTurn.R90, document.pages[1L].intrinsicRotation)
+        assertEquals(PdfPermissions(false, false, false, false), document.permissions)
+        assertFalse(document.highQualityPrint)
+        assertFalse(document.policy.allowExternal)
+        openPdf(document.bytes, document.openOptions)
+            .use { reopened ->
+                assertEquals(document.permissions, reopened.permissions)
+                assertTrue(reopened.id !== document.revision)
+            }
+        val result = preparePrintPlan(PrintRequest(document), modelQueue(), PrintPlanOwner())
+        assertEquals(PrintErrorKind.PermissionDenied, modelError(result).kind)
+    }
+
+    @Test
+    fun `invalid input and reader limits stay distinct`() {
+        val broken = PrintSource.Bytes([0.toByte()])
+        assertEquals(
+            PrintErrorKind.InvalidDocument,
+            modelError(loadPrintDocument(broken, PrintPolicy())).kind
+        )
+        val source = PrintSource.Bytes(modelPdf())
+        val pages = PrintPolicy(PdfReadLimits(maxPages = 5L))
+        val bytes = PrintPolicy(PdfReadLimits(maxInputBytes = 1L))
+        val invalid = PrintPolicy(PdfReadLimits(maxPages = 0L))
+        assertEquals(
+            PrintErrorKind.LimitExceeded,
+            modelError(loadPrintDocument(source, pages)).kind
+        )
+        assertEquals(
+            PrintErrorKind.LimitExceeded,
+            modelError(loadPrintDocument(source, bytes)).kind
+        )
+        assertEquals(
+            PrintErrorKind.InvalidSetting,
+            modelError(loadPrintDocument(source, invalid)).kind
+        )
+    }
+
+    @Test
+    fun `the same reader survives multiple cooperative batches and closes once`() {
+        PrintDocumentLoader(PrintSource.Bytes(modelPdf()), PrintPolicy())
+            .use { loader ->
+                expectMore(loader.readBatch(2L))
+                expectMore(loader.readBatch(3L))
+                assertEquals(6L, modelOk(loader.readBatch(1L)!!).pageCount)
+                assertFailsWith<IllegalStateException> { loader.readBatch(1L) }
+            }
+        val token = PdfCancellation()
+        PrintDocumentLoader(PrintSource.Bytes(modelPdf()), PrintPolicy()) { token.isCancelled }
+            .use { loader ->
+                expectMore(loader.readBatch(2L))
+                token.cancel()
+                when (loader.readBatch(2L)!!) {
+                    case PrintResult.Cancelled -> Unit
+                    else -> fail(Some("cancelled inspection must not publish a partial document"))
+                }
+            }
+    }
+}
+
+@Test
+private class PrintPreflightTests {
+    @Test
+    fun `normalization merges without enumerating the selected pages`() {
+        val pages = PrintPages
+            .Ranges(
+                [
+                    PrintPageRange(3L, 4L),
+                    PrintPageRange(1L, 2L),
+                    PrintPageRange(4L, 5L),
+                    PrintPageRange(3L, 4L)
+                ]
+            )
+        val settings = PrintSettings(pages, Some(2), Some(true))
+        val request = PrintRequest(modelDocument(), settings = settings)
+        val plan = modelOk(preparePrintPlan(request, modelQueue(), PrintPlanOwner()))
+        assertEquals(2L, plan.ranges.size)
+        assertEquals(PrintPageRange(1L, 2L), plan.ranges[0L])
+        assertEquals(PrintPageRange(3L, 5L), plan.ranges[1L])
+        assertEquals(3L, plan.selectedPageCount)
+        assertEquals(PrintExecutor.Device, plan.pageExecutor)
+        assertEquals(PrintExecutor.Device, plan.copiesExecutor)
+        val maximum = modelOk(normalizePrintPages(PrintPages.All, Long.MAX_VALUE))
+        assertEquals(1L, maximum.size)
+        assertEquals(PrintPageRange(0L, Long.MAX_VALUE), maximum[0L])
+        val invalid = [
+            PrintPageRange(-1L, 1L),
+            PrintPageRange(2L, 2L),
+            PrintPageRange(4L, 1L),
+            PrintPageRange(2L, Long.MAX_VALUE)
+        ]
+        for (range in invalid) {
+            val result = normalizePrintPages(PrintPages.Ranges([range]), 6L)
+            assertEquals(PrintErrorKind.InvalidSetting, modelError(result).kind)
+        }
+        assertEquals(
+            PrintErrorKind.InvalidSetting,
+            modelError(normalizePrintPages(PrintPages.Ranges([]), 6L)).kind
+        )
+    }
+
+    @Test
+    fun `preflight never silently relaxes explicit choices`() {
+        val doc = modelDocument()
+        val owner = PrintPlanOwner()
+        val caps = modelQueue()
+        val choices = [
+            PrintSettings(copies = Some(6)),
+            PrintSettings(media = Some("unknown")),
+            PrintSettings(sides = Some(PrintSides.LongEdge)),
+            PrintSettings(color = Some(PrintColor.Color)),
+            PrintSettings(resolution = Some(PrintResolution(600, 300))),
+            PrintSettings(scale = PrintScale.ShrinkToFit)
+        ]
+        for (settings in choices) {
+            val result = preparePrintPlan(PrintRequest(doc, settings = settings), caps, owner)
+            assertEquals(PrintErrorKind.UnsupportedSetting, modelError(result).kind)
+        }
+        val invalid = PrintSettings(copies = Some(0))
+        assertEquals(
+            PrintErrorKind.InvalidSetting,
+            modelError(preparePrintPlan(PrintRequest(doc, settings = invalid), caps, owner)).kind
+        )
+        val request = PrintRequest(
+            doc,
+            settings = PrintSettings(resolution = Some(PrintResolution(300, 600)))
+        )
+        val plan = modelOk(preparePrintPlan(request, caps, owner))
+        assertTrue(plan.owner === owner)
+        assertEquals(None, plan.placement(0L))
+        assertEquals(None, validatePrintPlan(plan, caps.{printer: caps.printer.{isDefault: true}}))
+        assertEquals(
+            PrintErrorKind.PlanChanged,
+            validatePrintPlan(plan, caps.{configuration: Some("new")})!!.kind
+        )
+        assertEquals(
+            PrintErrorKind.PlanChanged,
+            validatePrintPlan(plan, caps.{resolutions: []})!!.kind
+        )
+        assertEquals(
+            PrintErrorKind.PlanChanged,
+            validatePrintPlan(plan, caps.{defaultMedia: None})!!.kind
+        )
+    }
+
+    @Test
+    fun `fit uses rotated paper and cropped page independently of printer DPI`() {
+        val settings = PrintSettings(
+            orientation = Some(PrintOrientation.Landscape),
+            scale = PrintScale.Fit
+        )
+        val request = PrintRequest(modelDocument(), settings = settings)
+        val plan = modelOk(
+            preparePrintPlan(request, modelQueue().{handlesPages: true}, PrintPlanOwner())
+        )
+        val placement = plan.placement(1L)!!
+        assertEquals(PrintExecutor.Application, plan.pageExecutor)
+        assertEquals(PrintExecutor.Application, plan.scaleExecutor)
+        assertEquals(PrintRect(0.0, 0.0, 600.0, 300.0), placement.paper)
+        assertEquals(PrintRect(40.0, 15.0, 550.0, 260.0), placement.printable)
+        assertEquals(PrintRect(250.0, 15.0, 130.0, 260.0), placement.content)
+        assertFalse(placement.clipped)
+        assertFailsWith<IllegalArgumentException> { plan.placement(-1L) }
+    }
+
+    @Test
+    fun `actual size requires per request consent and checks only selected pages`() {
+        val doc = modelDocument()
+        val caps = modelQueue()
+        val owner = PrintPlanOwner()
+        val settings = PrintSettings(scale = PrintScale.ActualSize)
+        val request = PrintRequest(doc, settings = settings)
+        val error = modelError(preparePrintPlan(request, caps, owner))
+        assertEquals(PrintErrorKind.ClippingRequired, error.kind)
+        assertEquals(Some(0L), error.pageIndex)
+        val accepted = request.{settings: settings.{allowClipping: true}}
+        val plan = modelOk(preparePrintPlan(accepted, caps, owner))
+        assertTrue(plan.placement(0L)!!.clipped)
+        val page = PrintPages.Ranges([PrintPageRange(1L, 2L)])
+        val selected = request.{settings: settings.{pages: page}}
+        assertFalse(modelOk(preparePrintPlan(selected, caps, owner)).placement(1L)!!.clipped)
+    }
+}

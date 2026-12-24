@@ -34,6 +34,7 @@ members = [
     "src/scoop.os.nix",
     "src/scoop.os.windows",
     "src/scoop.platform",
+    "src/scoop.printing",
     "src/scoop.readline",
     "src/scoop.regex",
     "src/scoop.semver",

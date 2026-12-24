@@ -1,0 +1,78 @@
+package scoop.printing.native.windows
+
+import scoop.printing.*
+
+/**
+ * Transfers an exclusive printer HDC returned by PrintDlgExW. The caller must resolve
+ * PD_RESULT_PRINT, reject print-to-file, and delegate copies and collation to DEVMODE.
+ * Some transfers ownership even if completion is immediate. On None or a synchronous
+ * exception the caller retains ownership and must delete the DC.
+ */
+@Unsafe
+public fun PrintService.submitPrintDC(
+    document: PrintDocument,
+    printerId: PrinterId,
+    jobName: String,
+    pages: PrintPages,
+    dc: Ptr<Unit>
+): PrintOperation<PrintReceipt>? {
+    val request = PrintRequest(
+        document,
+        PrintTarget.Printer(printerId),
+        jobName,
+        PrintSettings(pages)
+    )
+    val operation = PrintOperation<PrintReceipt>(dispatch)
+    val work = PrintWork({ operation.requestCancel() }) {
+        val result: PrintResult<PrintReceipt> = try {
+            submitSelected(request, printerId, dc, operation)
+        } catch (_: Throwable) {
+            val error = PrintError(PrintErrorKind.Backend, "failed to submit dialog printer DC")
+            when (operation.phase) {
+                case Checking -> PrintResult.Failed(error)
+                case Queued -> PrintResult.Failed(error)
+                else -> PrintResult.Indeterminate(error, None)
+            }
+        } finally {
+            @Unsafe {
+                winDelete(dc)
+            }
+        }
+        operation.complete(result)
+    }
+    if (!dispatch.enqueue(work, false)) return None
+    return Some(operation)
+}
+
+private fun submitSelected(
+    request: PrintRequest,
+    printerId: PrinterId,
+    dc: Ptr<Unit>,
+    operation: PrintOperation<PrintReceipt>
+): PrintResult<PrintReceipt> {
+    operation.report(PrintPhase.Checking)
+    if (operation.isCancellationRequested) return PrintResult.Cancelled
+    if (!request.document.permissions.print || !request.document.highQualityPrint)
+        return PrintResult.Failed(PrintError(PrintErrorKind.PermissionDenied, "printing denied"))
+    return withWinQueue(printerId) { queue ->
+        @Unsafe {
+            val status = winGuard(queue.ctx, queue.index)
+            if (status != 0) return@withWinQueue PrintResult.Failed(winError(status))
+            val geometry = winGeometry(dc)
+            val sheet = geometry.sheet("selected") ?:
+                return@withWinQueue PrintResult
+                    .Failed(
+                        PrintError(PrintErrorKind.Backend, "invalid printer DC geometry")
+                    )
+            val caps = PrinterCapabilities(
+                queue.info, handlesPages = true, media = [sheet],
+                defaultMedia = Some(sheet.id)
+            )
+            return@withWinQueue preparePrintPlan(request, caps, PrintPlanOwner())
+                .andThen { plan ->
+                    operation.report(PrintPhase.Creating)
+                    sendToWindows(queue, dc, geometry, plan, operation)
+                }
+        }
+    }
+}

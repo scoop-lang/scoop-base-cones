@@ -1,0 +1,148 @@
+package scoop.printing
+
+/** Native names are scoped to one backend and server. A CUPS instance is part of the identity. */
+public struct PrinterId(
+    val backend: String,
+    val server: String,
+    val queue: String,
+    val instance: String? = None
+)
+
+public enum PrinterStatus {
+    Unknown, Idle, Processing, Stopped, Offline
+}
+
+public struct PrinterInfo(
+    val id: PrinterId,
+    val displayName: String,
+    val isDefault: Boolean = false,
+    val location: String? = None,
+    val status: PrinterStatus = PrinterStatus.Unknown
+)
+
+/** Geometry is in points (72 per inch), with its origin at the upper left of the sheet. */
+public struct PrintRect(val x: Double, val y: Double, val width: Double, val height: Double)
+
+/** A missing printable area means unknown margins. Never substitute the entire sheet. */
+public struct PrintMedia(
+    val id: String,
+    val width: Double,
+    val height: Double,
+    val printable: PrintRect? = None
+)
+
+public enum PrintOrientation {
+    Portrait, Landscape
+}
+
+public enum PrintSides {
+    OneSided, LongEdge, ShortEdge
+}
+
+public enum PrintColor {
+    Color, Monochrome
+}
+
+public enum PrintScale {
+    Default, ActualSize, ShrinkToFit, Fit
+}
+
+/** Horizontal and vertical dots per inch, respectively. */
+public struct PrintResolution(val x: Int, val y: Int)
+
+/** Who executes an explicit setting. DeviceDefault leaves the choice to the target. */
+public enum PrintExecutor {
+    DeviceDefault, Application, Device
+}
+
+/**
+ * Snapshot for a single queue. An empty list means no explicit choice has been confirmed.
+ * A backend that draws individual pages can implement selection and scaling itself.
+ */
+public struct PrinterCapabilities(
+    val printer: PrinterInfo,
+    val acceptsPdf: Boolean = false,
+    val supportsPageRanges: Boolean = false,
+    val maxCopies: Int = 1,
+    val supportsCollate: Boolean = false,
+    val media: Array<PrintMedia> = [],
+    val orientations: Array<PrintOrientation> = [],
+    val sides: Array<PrintSides> = [],
+    val colors: Array<PrintColor> = [],
+    val resolutions: Array<PrintResolution> = [],
+    val scales: Array<PrintScale> = [],
+    val defaultMedia: String? = None,
+    val handlesPages: Boolean = false,
+    val defaultOrientation: PrintOrientation? = None,
+    val defaultScale: PrintScale = PrintScale.Default,
+    /** Opaque backend revision for driver and instance defaults outside the portable model. */
+    val configuration: String? = None
+)
+
+public enum PrintTarget {
+    Default, Printer(PrinterId)
+}
+
+/** Zero-based source pages. The end index is excluded. */
+public struct PrintPageRange(val start: Long, val endExclusive: Long)
+
+public enum PrintPages {
+    All, Ranges(Array<PrintPageRange>)
+}
+
+/** None preserves the corresponding device default. All sizes are independent of screen DPI. */
+public struct PrintSettings(
+    val pages: PrintPages = PrintPages.All,
+    val copies: Int? = None,
+    val collate: Boolean? = None,
+    val media: String? = None,
+    val orientation: PrintOrientation? = None,
+    val sides: PrintSides? = None,
+    val color: PrintColor? = None,
+    val resolution: PrintResolution? = None,
+    val scale: PrintScale = PrintScale.Default,
+    val allowClipping: Boolean = false
+)
+
+public struct PrintRequest(
+    val document: PrintDocument,
+    val target: PrintTarget = PrintTarget.Default,
+    val jobName: String = "Document",
+    val settings: PrintSettings = PrintSettings()
+)
+
+/** Sheet, printable region, and unclipped content rectangles in points. */
+public struct PrintPlacement(
+    val paper: PrintRect,
+    val printable: PrintRect,
+    val content: PrintRect,
+    val scale: Double,
+    val clipped: Boolean
+)
+
+internal class PrintPlanOwner
+
+/** Frozen after preflight. Only the originating service can submit this plan. */
+public class PrintPlan internal constructor(
+    internal val owner: PrintPlanOwner,
+    public val document: PrintDocument,
+    public val printerId: PrinterId,
+    public val jobName: String,
+    public val settings: PrintSettings,
+    public val ranges: Array<PrintPageRange>,
+    public val selectedPageCount: Long,
+    public val pageExecutor: PrintExecutor,
+    public val scaleExecutor: PrintExecutor,
+    public val copiesExecutor: PrintExecutor,
+    internal val capabilities: PrinterCapabilities,
+    internal val sheet: PrintMedia?,
+    internal val effectiveScale: PrintScale
+) {
+    /** Returns None for a device-controlled layout whose exact geometry cannot be predicted. */
+    public fun placement(pageIndex: Long): PrintPlacement? {
+        if (pageIndex < 0L || pageIndex >= document.pageCount)
+            throw IllegalArgumentException(Some("invalid source page index"))
+        val medium = sheet ?: return None
+        return placePrintPage(medium, document.pages[pageIndex].size, effectiveScale)
+    }
+}

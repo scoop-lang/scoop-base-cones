@@ -1,0 +1,111 @@
+package scoop.printing
+
+import scoop.pdf.PdfPageSize
+import scoop.map
+
+private fun extent(value: Double): Boolean = value > 0.0 && value.isFinite()
+
+internal fun validPrintMedia(media: PrintMedia): Boolean {
+    if (!extent(media.width) || !extent(media.height)) return false
+    val area = media.printable ?: return true
+    return area.x >=
+        0.0 &&
+        area.y >=
+        0.0 &&
+        extent(area.width) &&
+        extent(area.height) &&
+        area.x +
+        area.width <=
+        media.width &&
+        area.y +
+        area.height <=
+        media.height
+}
+
+/** Rotate the printable rectangle with the paper. Keep asymmetric hardware margins intact. */
+internal fun orientPrintMedia(media: PrintMedia, orientation: PrintOrientation?): PrintMedia {
+    val direction = orientation ?: return media
+    val landscape = direction == PrintOrientation.Landscape
+    if (media.width == media.height || landscape == (media.width > media.height)) return media
+    val printable = media
+        .printable
+        .map { area ->
+            if (landscape)
+                PrintRect(media.height - (area.y + area.height), area.x, area.height, area.width)
+            else
+                PrintRect(area.y, media.width - (area.x + area.width), area.height, area.width)
+        }
+    return PrintMedia(media.id, media.height, media.width, printable)
+}
+
+/** Input already includes the PDF page's intrinsic rotation and effective crop. */
+internal fun placePrintPage(
+    sheet: PrintMedia,
+    source: PdfPageSize,
+    scale: PrintScale
+): PrintPlacement? {
+    val area = sheet.printable ?: return None
+    val widthFactor = area.width / source.width
+    val heightFactor = area.height / source.height
+    val fit = if (widthFactor < heightFactor) widthFactor else heightFactor
+    val factor = when (scale) {
+        case PrintScale.ActualSize -> 1.0
+        case PrintScale.ShrinkToFit -> if (fit < 1.0) fit else 1.0
+        case PrintScale.Fit -> fit
+        case PrintScale.Default -> return None
+    }
+    val w = source.width * factor
+    val h = source.height * factor
+    if (!extent(factor) || !extent(w) || !extent(h)) return None
+    val content = PrintRect(area.x + (area.width - w) / 2.0, area.y + (area.height - h) / 2.0, w, h)
+    val clipped = scale == PrintScale.ActualSize && (w > area.width || h > area.height)
+    return Some(
+        PrintPlacement(
+            PrintRect(0.0, 0.0, sheet.width, sheet.height),
+            area,
+            content,
+            factor,
+            clipped
+        )
+    )
+}
+
+internal fun printGeometryError(plan: PrintPlan): PrintError? {
+    if (plan.scaleExecutor !=
+        PrintExecutor.Application &&
+        plan.effectiveScale !=
+        PrintScale.ActualSize
+    )
+        return None
+    for (range in plan.ranges) {
+        for (page in range.start..<range.endExclusive) {
+            val placement = plan.placement(page) ?:
+                return Some(
+                    PrintError(
+                        PrintErrorKind.UnsupportedSetting,
+                        "cannot determine printable area or scale",
+                        Some("scale"), Some(page)
+                    )
+                )
+            if (placement.clipped && !plan.settings.allowClipping) {
+                val content = placement.content
+                val area = placement.printable
+                val dx = if (content.width > area.width) (content.width - area.width) / 2.0 else 0.0
+                val dy = if (content.height > area.height)
+                    (content.height - area.height) / 2.0
+                else
+                    0.0
+                return Some(
+                    PrintError(
+                        PrintErrorKind.ClippingRequired,
+                        f"each horizontal edge clips ${dy} pt and each vertical edge clips ${
+                            dx
+                        } pt",
+                        Some("allowClipping"), Some(page)
+                    )
+                )
+            }
+        }
+    }
+    return None
+}

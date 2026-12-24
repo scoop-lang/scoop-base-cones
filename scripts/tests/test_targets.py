@@ -49,7 +49,8 @@ class TargetTests(unittest.TestCase):
                 targets = supported_targets(doc, FACTS)
                 if doc.get("native"):
                     self.assertEqual(ARM in targets, name not in excluded)
-                    self.assertEqual(ARMV7 in targets, name not in excluded)
+                    # PDFium in scoop.pdf.reader ships for 64-bit Linux only.
+                    self.assertEqual(ARMV7 in targets, name not in excluded | {"scoop.printing"})
                     self.assertEqual(
                         WASI in targets,
                         name
@@ -58,6 +59,25 @@ class TargetTests(unittest.TestCase):
                 else:
                     self.assertEqual(targets, doc["cone"].get("supported-targets"))
                     self.assertFalse(recipes(doc, FACTS[ARM]))
+
+    def test_printing_matches_pdf_reader_0_1_2(self):
+        doc = read_manifest(ROOT / "src/scoop.printing")
+        self.assertCountEqual(
+            supported_targets(doc, FACTS),
+            [
+                "aarch64-apple-darwin",
+                "aarch64-apple-ios",
+                "aarch64-apple-ios-sim",
+                ARM,
+                "aarch64-unknown-linux-ohos",
+                "wasm32-unknown-wasmgc",
+                "x86_64-apple-darwin",
+                "x86_64-pc-windows-msvc-ucrt",
+                "x86_64-unknown-linux-gnu",
+                "x86_64-w64-windows-llvm-mingw-msvcrt",
+                "x86_64-w64-windows-llvm-mingw-ucrt",
+            ],
+        )
 
     def test_readline_helper_requires_a_pty_backend(self):
         doc = read_manifest(ROOT / "src/scoop.readline/test-native")

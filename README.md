@@ -1,6 +1,6 @@
 # scoop-base-cones
 
-本仓库维护 45 个 Scoop Cone。每个库的源码、原生胶水、测试和示例位于同一 `src/scoop.*` 目录。根 `Cone.toml` 列出工作区成员。
+本仓库维护 46 个 Scoop Cone。每个库的源码、原生胶水、测试和示例位于同一 `src/scoop.*` 目录。根 `Cone.toml` 列出工作区成员。
 
 [基础库文档索引](docs/README.md)按主题列出各库规范、设计、平台移植记录和性能报告。
 
@@ -31,6 +31,8 @@ scoop pm package -p scoop:scoop.json --list
 [归档接口](src/scoop.archive/README.md) 可以从数组、原生字节缓冲区或同步流读取 [ZIP](src/scoop.archive.zip/README.md) 和 [TAR、tar.gz、tar.xz](src/scoop.archive.tar/README.md)。[XML](src/scoop.xml/README.md) 提供 DOM 和流式解析与生成，基础包仅依赖 core 和 std。
 
 库目录包含 [SemVer 2.0.0](src/scoop.semver/README.md)、[CBOR](src/scoop.cbor/README.md)、[TOML 1.1](src/scoop.toml/README.md)、[Handlebars 及 CLI](src/scoop.handlebars/README.md)、[数据库接口](src/scoop.db/README.md)、[SQL 会话](src/scoop.db.sql/README.md)、[SQLite 驱动与示例](src/scoop.db.sqlite/README.md)和[终端模拟器](src/scoop.terminal.emulator/README.md)。[CBOR 性能对比](tools/cbor-bench/README.md)可在本机复现。
+
+[无界面打印](src/scoop.printing/README.md)提供 PDF 预检、打印队列和作业管理。Linux 上编译该库和整工作区前需安装 CUPS 开发包，如 `libcups2-dev`。首次运行 Linux ARM64 离线套件前执行 `scoop test src/scoop.printing --release`，让当前工具链缓存对应目标的 PDF 依赖。
 
 ## 第三方输入
 

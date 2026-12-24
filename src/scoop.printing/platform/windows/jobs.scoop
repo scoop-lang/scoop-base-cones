@@ -1,0 +1,242 @@
+package scoop.printing
+
+import scoop.text.toIntOrNone
+import scoop.text.toLongOrNone
+import scoop.pdf.*
+import scoop.pdf.reader.*
+
+internal fun winJobState(bits: Int): PrintJobState {
+    if ((bits and 0x80) != 0) return PrintJobState.Completed
+    if ((bits and 0x100) != 0) return PrintJobState.Unknown
+    if ((bits and 0x01) != 0) return PrintJobState.Held
+    if ((bits and 0x662) != 0) return PrintJobState.Stopped
+    if ((bits and 0x1810) != 0) return PrintJobState.Processing
+    if ((bits and 0x08) != 0) return PrintJobState.Pending
+    return PrintJobState.Unknown
+}
+
+internal fun WinQueue.query(job: PrintJobRef): PrintResult<PrintJobSnapshot> = readJob(job, false)
+    .andThen { raw ->
+        val bits = raw.status
+        // JOB_STATUS_COMPLETE reports transmission to the device, not physical delivery.
+        val state = winJobState(bits)
+        val pages = if (raw.pages > 0) Some(raw.pages.toLong()) else None
+        PrintResult.Success(PrintJobSnapshot(job, state, Some(f"Winspool status ${bits}"), pages))
+    }
+
+internal fun WinQueue.cancel(job: PrintJobRef): PrintResult<CancelDisposition> = readJob(job, true)
+    .andThen { raw ->
+        PrintResult
+            .Success(
+                if (raw.requested != 0)
+                    CancelDisposition.Requested
+                else
+                    CancelDisposition.AlreadyTerminal
+            )
+    }
+
+private fun WinQueue.readJob(job: PrintJobRef, remove: Boolean): PrintResult<WinJob> {
+    val stale = PrintError(PrintErrorKind.JobNotFound, "missing Winspool identity")
+    val id = job.id.toIntOrNone() ?: return PrintResult.Failed(stale)
+    val submitted = job.identity.toLongOrNone() ?: return PrintResult.Failed(stale)
+    if (submitted <= 0L || id <= 0 || job.printer != info.id) return PrintResult.Failed(stale)
+    @Unsafe {
+        val raw = winJob(ctx, index, id, submitted, if (remove) 1 else 0)
+        if (raw.error == 0) return PrintResult.Success(raw)
+        val error = winError(raw.error, true)
+        if (raw.requested != 0) return PrintResult.Indeterminate(error, Some(job))
+        return PrintResult.Failed(error)
+    }
+}
+
+internal fun sendToWindows(
+    queue: WinQueue,
+    dc: Ptr<Unit>,
+    geometry: WinGeometry,
+    plan: PrintPlan,
+    operation: PrintOperation<PrintReceipt>
+): PrintResult<PrintReceipt> {
+    if (operation.isCancellationRequested) return PrintResult.Cancelled
+    val issue = checkWindowsPages(plan, geometry)
+    if (issue != None) return PrintResult.Failed(issue!!)
+    val job = WindowsDocument(PrinterDC(queue, dc, geometry), geometry, plan, operation)
+    return job.run()
+}
+
+/** A narrow device boundary lets the transaction be exercised without any printer. */
+internal interface WindowsOutput {
+    fun begin(title: String): WinStart
+    fun submitted(id: Int): Long?
+    fun beginPage(): Int
+    fun draw(
+        reader: PdfDocument,
+        index: Long,
+        page: WindowsPage,
+        operation: PrintOperation<PrintReceipt>
+    ): PrintError?
+    fun endPage(): Int
+    fun finish(): Int
+    fun abort(): Int
+}
+
+private class PrinterDC(
+    private val queue: WinQueue,
+    private val dc: Ptr<Unit>,
+    private val geometry: WinGeometry
+) : WindowsOutput {
+    public override fun begin(title: String): WinStart {
+        val handle = dc
+        @Unsafe {
+            return title
+                .withCString { name ->
+                    @Unsafe {
+                        return@withCString winStart(handle, name)
+                    }
+                }
+        }
+    }
+    public override fun submitted(id: Int): Long? {
+        @Unsafe {
+            val current = winJob(queue.ctx, queue.index, id, 0L, 0)
+            if (current.error != 0 || current.submitted <= 0L) return None
+            return Some(current.submitted)
+        }
+    }
+    public override fun beginPage(): Int {
+        @Unsafe {
+            return winPageBegin(dc)
+        }
+    }
+    public override fun draw(
+        reader: PdfDocument,
+        index: Long,
+        page: WindowsPage,
+        operation: PrintOperation<PrintReceipt>
+    ): PrintError? = drawWindowsPage(dc, geometry, reader, index, page, operation)
+    public override fun endPage(): Int {
+        @Unsafe {
+            return winPageEnd(dc)
+        }
+    }
+    public override fun finish(): Int {
+        @Unsafe {
+            return winEnd(dc)
+        }
+    }
+    public override fun abort(): Int {
+        @Unsafe {
+            return winAbort(dc)
+        }
+    }
+}
+
+/** A started document always leaves through EndDoc or AbortDoc. */
+internal class WindowsDocument(
+    private val output: WindowsOutput,
+    private val geometry: WinGeometry,
+    private val plan: PrintPlan,
+    private val operation: PrintOperation<PrintReceipt>
+) {
+    private var active = false
+    private var outputPossible = false
+    private var reference: PrintJobRef? = None
+    private var pageIndex: Long? = None
+
+    fun run(): PrintResult<PrintReceipt> {
+        val result: PrintResult<PrintReceipt> = try {
+            val document = plan.document
+            openPdf(document.bytes, document.openOptions).use { reader -> print(reader) }
+        } catch (error: PdfException) {
+            val kind = when (error.kind) {
+                case PdfError.LimitExceeded -> PrintErrorKind.LimitExceeded
+                case PdfError.PermissionDenied -> PrintErrorKind.PermissionDenied
+                else -> PrintErrorKind.Render
+            }
+            PrintResult
+                .Failed(
+                    PrintError(
+                        kind, error.operation, pageIndex = pageIndex,
+                        nativeDomain = Some("PDFium"), nativeCode = error.backendCode
+                    )
+                )
+        } catch (_: Throwable) {
+            PrintResult
+                .Failed(
+                    PrintError(
+                        PrintErrorKind.Backend,
+                        "Windows print operation failed",
+                        pageIndex = pageIndex
+                    )
+                )
+        }
+        if (!active) return result
+        val cleanup = output.abort()
+        operation.report(PrintPhase.CleaningUp)
+        if (cleanup == 0 && !outputPossible) return result
+        val issue = when (result) {
+            case PrintResult.Failed(val error) -> error
+            else ->
+                PrintError(
+                    PrintErrorKind.Backend,
+                    "cancellation may have left partial output",
+                    pageIndex = pageIndex
+                )
+        }
+        val detail = if (cleanup == 0) issue.message else f"${issue.message} (AbortDoc ${cleanup})"
+        return PrintResult.Indeterminate(issue.{message: detail}, reference)
+    }
+
+    private fun print(reader: PdfDocument): PrintResult<PrintReceipt> {
+        if (!reader.permissions.print || !reader.highQualityPrint)
+            return PrintResult
+                .Failed(PrintError(PrintErrorKind.PermissionDenied, "printing denied"))
+        if (operation.isCancellationRequested) return PrintResult.Cancelled
+        val start = output.begin(plan.jobName)
+        if (start.error != 0) return PrintResult.Failed(winError(start.error))
+        active = true
+        val submitted = output.submitted(start.id)
+        if (submitted != None)
+            reference = Some(
+                PrintJobRef(plan.printerId, start.id.toString(), submitted!!.toString())
+            )
+        var sent = 0L
+        operation.report(PrintPhase.Sending, sent, Some(plan.selectedPageCount))
+        for (span in plan.ranges) {
+            for (index in span.start..<span.endExclusive) {
+                if (operation.isCancellationRequested) return PrintResult.Cancelled
+                pageIndex = Some(index)
+                val page = windowsPage(plan, index, geometry) ?:
+                    return PrintResult
+                        .Failed(
+                            PrintError(
+                                PrintErrorKind.LimitExceeded,
+                                "page exceeds raster budget",
+                                pageIndex = Some(index)
+                            )
+                        )
+                val begin = output.beginPage()
+                if (begin != 0) return PrintResult.Failed(winError(begin).{pageIndex: pageIndex})
+                if (operation.isCancellationRequested) return PrintResult.Cancelled
+                outputPossible = true
+                val error = output.draw(reader, index, page, operation)
+                if (error != None) return PrintResult.Failed(error!!)
+                if (operation.isCancellationRequested) return PrintResult.Cancelled
+                val end = output.endPage()
+                if (end != 0) return PrintResult.Failed(winError(end).{pageIndex: pageIndex})
+                sent += 1L
+                operation.report(PrintPhase.Sending, sent, Some(plan.selectedPageCount))
+            }
+        }
+        pageIndex = None
+        operation.report(PrintPhase.Finishing, sent, Some(sent))
+        if (operation.isCancellationRequested) return PrintResult.Cancelled
+        val status = output.finish()
+        if (status != 0) return PrintResult.Failed(winError(status))
+        active = false
+        val track = when (reference) {
+            case None -> false
+            case Some(_) -> true
+        }
+        return PrintResult.Success(PrintReceipt(plan.printerId, reference, track, track))
+    }
+}

@@ -1,0 +1,134 @@
+package scoop.printing
+
+// Borrowed strings stay valid only while their operation-local C context is alive.
+@CLayout
+internal struct CupsQueue(
+    val queue: Ptr<Byte>,
+    val instance: Ptr<Byte>?,
+    val display: Ptr<Byte>?,
+    val location: Ptr<Byte>?,
+    val isDefault: Int,
+    val state: Int
+)
+
+@CLayout
+internal struct CupsCapabilities(
+    val pdf: Int,
+    val ranges: Int,
+    val copies: Int,
+    val collate: Int,
+    val orientations: Int,
+    val sides: Int,
+    val colors: Int,
+    val scales: Int,
+    val media: Int,
+    val resolutions: Int
+)
+
+@CLayout
+internal struct CupsMedia(val name: Ptr<Byte>?, val width: Int, val height: Int)
+
+@CLayout
+internal struct CupsResolution(val x: Int, val y: Int)
+
+@CLayout
+internal struct CupsOptions(
+    val copies: Int,
+    val collate: Int,
+    val orientation: Int,
+    val sides: Int,
+    val color: Int,
+    val scale: Int,
+    val dpiX: Int,
+    val dpiY: Int
+)
+
+@Extern(name = "scoop_print_cups_open")
+internal fun cupsOpen(): Ptr<Unit>?
+
+@Extern(name = "scoop_print_cups_close")
+internal fun cupsClose(ctx: Ptr<Unit>)
+
+@Extern(name = "scoop_print_cups_server")
+internal fun cupsServer(ctx: Ptr<Unit>): Ptr<Byte>
+
+@Extern(name = "scoop_print_cups_error")
+internal fun cupsError(ctx: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_cups_unknown")
+internal fun cupsUnknown(ctx: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_cups_field")
+internal fun cupsField(ctx: Ptr<Unit>): Ptr<Byte>?
+
+@Extern(name = "scoop_print_cups_count")
+internal fun cupsCount(ctx: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_cups_queue")
+internal fun cupsQueue(ctx: Ptr<Unit>, index: Int): CupsQueue
+
+@Extern(name = "scoop_print_cups_select")
+internal fun cupsSelect(ctx: Ptr<Unit>, index: Int): Int
+
+@Extern(name = "scoop_print_cups_inspect")
+internal fun cupsInspect(ctx: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_cups_capabilities")
+internal fun cupsCaps(ctx: Ptr<Unit>): CupsCapabilities
+
+@Extern(name = "scoop_print_cups_media")
+internal fun cupsMedium(ctx: Ptr<Unit>, index: Int): CupsMedia
+
+@Extern(name = "scoop_print_cups_resolution")
+internal fun cupsDpi(ctx: Ptr<Unit>, index: Int): CupsResolution
+
+@Extern(name = "scoop_print_cups_value")
+internal fun cupsValue(ctx: Ptr<Unit>, key: Ptr<Byte>): Ptr<Byte>?
+
+@Extern(name = "scoop_print_cups_ticket")
+internal fun cupsTicket(ctx: Ptr<Unit>, options: CupsOptions, media: Ptr<Byte>): Int
+
+@Extern(name = "scoop_print_cups_ranges")
+internal fun cupsRanges(ctx: Ptr<Unit>, ranges: Ptr<Int>, size: Long): Int
+
+@Extern(name = "scoop_print_cups_check")
+internal fun cupsCheck(ctx: Ptr<Unit>, title: Ptr<Byte>, create: Int): Int
+
+@Extern(name = "scoop_print_cups_job_id")
+internal fun cupsJobId(ctx: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_cups_query")
+internal fun cupsQuery(ctx: Ptr<Unit>, jobId: Int): Int
+
+@Extern(name = "scoop_print_cups_identity")
+internal fun cupsIdentity(ctx: Ptr<Unit>): Ptr<Byte>
+
+@Extern(name = "scoop_print_cups_state")
+internal fun cupsState(ctx: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_cups_completed")
+internal fun cupsCompleted(ctx: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_cups_reason")
+internal fun cupsReason(ctx: Ptr<Unit>): Ptr<Byte>?
+
+@Extern(name = "scoop_print_cups_cancel")
+internal fun cupsCancel(ctx: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_cups_start")
+internal fun cupsStart(ctx: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_cups_write")
+internal fun cupsWrite(
+    ctx: Ptr<Unit>,
+    bytes: Ptr<Byte>,
+    length: Long,
+    offset: Long,
+    size: Long
+): Int
+
+@Extern(name = "scoop_print_cups_finish")
+internal fun cupsFinish(ctx: Ptr<Unit>): Int
+
+@Extern(name = "scoop_print_cups_reconnect")
+internal fun cupsReconnect(ctx: Ptr<Unit>): Int

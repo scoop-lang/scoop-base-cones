@@ -1,0 +1,21 @@
+package scoop.printing
+
+/** Hosts with document support but no unattended spooler adapter. */
+internal fun platformBackend(): DeviceBackend = DocumentOnlyBackend()
+
+private class DocumentOnlyBackend : DeviceBackend {
+    public override val capabilities = PrintCapabilities()
+    public override fun printers(): PrintResult<Array<PrinterInfo>> = unsupportedPrintOperation()
+    public override fun defaultPrinter(): PrintResult<PrinterInfo?> = unsupportedPrintOperation()
+    public override fun describe(id: PrinterId): PrintResult<PrinterCapabilities> =
+        unsupportedPrintOperation()
+    public override fun validate(plan: PrintPlan): PrintResult<Unit> = unsupportedPrintOperation()
+    public override fun submit(
+        plan: PrintPlan,
+        operation: PrintOperation<PrintReceipt>
+    ): PrintResult<PrintReceipt> = unsupportedPrintOperation()
+    public override fun query(job: PrintJobRef): PrintResult<PrintJobSnapshot> =
+        unsupportedPrintOperation()
+    public override fun cancelJob(job: PrintJobRef): PrintResult<CancelDisposition> =
+        unsupportedPrintOperation()
+}
