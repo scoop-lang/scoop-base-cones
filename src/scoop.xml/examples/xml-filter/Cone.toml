@@ -1,0 +1,11 @@
+schema = 1
+
+[cone]
+group = "scoop.examples"
+name = "xml-filter"
+version = "0.1.0"
+kind = "executable"
+
+[dependencies]
+"scoop:scoop.xml" = { path = "../.." }
+"scoop:scoop.platform" = "0.1.1"

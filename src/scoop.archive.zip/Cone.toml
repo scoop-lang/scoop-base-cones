@@ -1,0 +1,26 @@
+schema = 1
+
+[cone]
+group = "scoop"
+name = "scoop.archive.zip"
+version = "0.1.0"
+kind = "library"
+description = "从缓冲区和字节流读取 ZIP 归档并向字节流写入 ZIP"
+categories = ["base", "compression"]
+keywords = ["归档", "ZIP", "DEFLATE", "CRC32"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.archive.zip/README.md"
+readme = "README.md"
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+"scoop:scoop.std" = "0.1.0"
+"scoop:scoop.platform" = "0.1.6"
+"scoop:scoop.archive" = "0.1.0"
+"scoop:scoop.compression" = "0.1.4"
+
+[test-dependencies]
+"scoop:scoop.test" = "0.1.0"

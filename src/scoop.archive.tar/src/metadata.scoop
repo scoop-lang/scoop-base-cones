@@ -1,0 +1,109 @@
+package scoop.archive.tar
+
+import scoop.text.contains
+import scoop.text.startsWith
+import scoop.text.substringAfter
+import scoop.text.substringBefore
+import scoop.text.toLongOrNone
+
+/** Keep only supported metadata. Unknown attributes may be binary or very large. */
+internal class TarMetadata {
+    var path: String? = None
+    var linkPath: String? = None
+    var size: Long? = None
+    var modified: Long? = None
+
+    fun copy(): TarMetadata {
+        val result = TarMetadata()
+        result.path = path
+        result.linkPath = linkPath
+        result.size = size
+        result.modified = modified
+        return result
+    }
+
+    fun parse(type: Char, bytes: Array<Byte>) {
+        if (type == 'L' || type == 'K') {
+            val text = tarField(bytes, 0L, bytes.size)
+            if (text == "") invalidTar("empty GNU long name")
+            var i = text.byteLength
+            while (i < bytes.size) {
+                if (bytes[i].toInt() != 0) invalidTar("embedded NUL in GNU long name")
+                i += 1L
+            }
+            if (type == 'L') path = Some(text) else linkPath = Some(text)
+            return
+        }
+
+        // PAX length includes the decimal digits themselves, the space and final LF.
+        var index = 0L
+        while (index < bytes.size) {
+            val start = index
+            var length = 0L
+            while (index < bytes.size && bytes[index].toInt() != 32) {
+                val digit = bytes[index].toLong() - 48L
+                if (digit < 0L || digit > 9L || length > (Long.MAX_VALUE - digit) / 10L)
+                    invalidTar("invalid PAX record length")
+                length = length * 10L + digit
+                index += 1L
+            }
+            if (length > bytes.size - start || length <= index - start + 3L)
+                invalidTar("inconsistent PAX record length")
+            val end = start + length - 1L
+            if (bytes[end].toInt() != 10) invalidTar("missing PAX newline")
+            val keyStart = index + 1L
+            index = keyStart
+            while (index < end && bytes[index].toInt() != 61)
+                index += 1L
+            if (index == keyStart || index == end) invalidTar("invalid PAX field")
+            val key = tarText(bytes, keyStart, index)
+            val value = index + 1L
+            when (key) {
+                case "path" -> path = pathField(bytes, value, end)
+                case "linkpath" -> linkPath = pathField(bytes, value, end)
+                case "size" -> size = sizeField(tarText(bytes, value, end))
+                case "mtime" -> modified = timeField(tarText(bytes, value, end))
+
+                else -> {
+                    if (key.startsWith("GNU.sparse.") || key == "SCHILY.realsize")
+                        unsupportedTar("sparse TAR entries are not supported")
+                }
+            }
+            index = end + 1L
+        }
+    }
+}
+
+// An empty PAX value removes a previously inherited override.
+private fun pathField(bytes: Array<Byte>, start: Long, end: Long): String? {
+    if (start == end) return None
+    val value = tarText(bytes, start, end)
+    if ('\u0000' in value) invalidTar("embedded NUL in PAX path")
+    return Some(value)
+}
+
+private fun sizeField(value: String): Long? {
+    if (value == "") return None
+    val size = value.toLongOrNone() ?: invalidTar("invalid PAX size")
+    if (size < 0L) invalidTar("negative PAX size")
+    return Some(size)
+}
+
+private fun timeField(value: String): Long? {
+    if (value == "") return None
+    val seconds = value.substringBefore('.').toLongOrNone() ?: invalidTar("invalid PAX mtime")
+    if ('.' !in value) return Some(seconds)
+    val fraction = value.substringAfter('.')
+    if (fraction == "") invalidTar("empty PAX mtime fraction")
+    var nonzero = false
+    for (digit in fraction) {
+        if (digit < '0' || digit > '9') invalidTar("invalid PAX mtime fraction")
+        if (digit != '0') nonzero = true
+    }
+    // ArchiveEntry stores whole seconds, including for times before the Unix epoch.
+    if (value.startsWith('-') && nonzero) {
+        if (seconds == Long.MIN_VALUE) invalidTar("PAX mtime underflow")
+        return Some(seconds - 1L)
+    }
+    return Some(seconds)
+}

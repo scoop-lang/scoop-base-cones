@@ -1,0 +1,87 @@
+package scoop.archive.tar
+
+import scoop.archive.*
+import scoop.bytes.ByteArrayBuilder
+import scoop.bytes.ByteOrder
+
+// Layout and check values follow The .xz File Format, version 1.2.1.
+internal val xzMagic: Array<Byte> = [-3, 55, 122, 88, 90, 0]
+
+private val crc64Table = Array<ULong>(256L) { index ->
+    var value = index.toULong()
+    for (_ in 0 until 8) {
+        value = if ((value and 1uL) == 0uL) value shr 1 else (value shr 1) xor 0xc96c5795d7870f42uL
+    }
+    value
+}
+
+internal class BlockCheck(private val check: Int) {
+    private val crc32 = ArchiveCrc32()
+    private var crc64 = 0xffffffffffffffffuL
+
+    fun update(bytes: Array<Byte>) {
+        if (check == 1) crc32.update(bytes)
+        if (check == 4) {
+            var crc = crc64
+            for (byte in bytes) {
+                val index = ((crc xor byte.toULong()) and 255uL).toLong()
+                crc = crc64Table[index] xor (crc shr 8)
+            }
+            crc64 = crc
+        }
+    }
+
+    fun value(): Array<Byte> {
+        val result = ByteArrayBuilder()
+        if (check == 1) result.writeUInt32(crc32.value, ByteOrder.LittleEndian)
+        if (check == 4) result.writeUInt64(crc64 xor 0xffffffffffffffffuL, ByteOrder.LittleEndian)
+        return result.toByteArray()
+    }
+}
+
+internal fun xzCrc(bytes: Array<Byte>): Array<Byte> {
+    val check = BlockCheck(1)
+    check.update(bytes)
+    return check.value()
+}
+
+internal fun xzPadding(size: Long): Long = (4L - size % 4L) % 4L
+
+internal fun putVli(output: ByteArrayBuilder, number: Long) {
+    var n = number
+    while (n >= 128L) {
+        output.append((n or 128L).toByte())
+        n = n shr 7
+    }
+    output.append(n.toByte())
+}
+
+// Canonical encodings are unique. Generate the expected index from the observed blocks
+// so readers never allocate based on an untrusted count, VLI or backward size.
+internal class XzIndex {
+    private val records = ByteArrayBuilder()
+    private var count = 0L
+
+    fun record(unpadded: Long, unpacked: Long) {
+        if (count >= 1048576L) limitXz("too many XZ blocks in one stream")
+        putVli(records, unpadded)
+        putVli(records, unpacked)
+        count += 1L
+    }
+
+    fun trailer(check: Int): Array<Byte> {
+        val index = ByteArrayBuilder()
+        index.append(0)
+        putVli(index, count)
+        index.append(records.toByteArray())
+        while (index.size % 4L != 0L)
+            index.append(0)
+        val footer = ByteArrayBuilder()
+        footer.writeUInt32((index.size / 4L).toUInt(), ByteOrder.LittleEndian)
+        footer.append(0).append(check.toByte())
+        index.append(xzCrc(index.toByteArray()))
+        index.append(xzCrc(footer.toByteArray()))
+        index.append(footer.toByteArray()).append(89).append(90)
+        return index.toByteArray()
+    }
+}

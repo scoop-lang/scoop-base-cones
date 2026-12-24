@@ -1,0 +1,148 @@
+package scoop.archive.zip
+
+import scoop.archive.*
+import scoop.bytes.ByteArrayBuilder
+import scoop.platform.io.ByteSink
+import scoop.platform.io.ByteSource
+import scoop.platform.memory.NativeByteBuffer
+
+/** Limits are applied before the first entry is returned. */
+public struct ZipReadOptions(
+    /** Maximum compressed archive size in bytes, including all headers and comments. */
+    val maxArchiveBytes: Long = 268435456L,
+    /** Entry count, individual and aggregate uncompressed byte limits. */
+    val limits: ArchiveLimits = ArchiveLimits()
+)
+
+/** ZIP compression methods supported by this implementation. */
+public enum ZipMethod {
+    /** Store the bytes verbatim. */
+    Stored,
+    /** Compress using raw DEFLATE. */
+    Deflate
+}
+
+/** Options for a single-disk ZIP writer. */
+public struct ZipWriteOptions(
+    /** Compression used for nonempty files. */
+    val method: ZipMethod = ZipMethod.Deflate,
+    /** DEFLATE level from 0 to 9. */
+    val level: Int = 6,
+    /** Optional archive comment written as UTF-8. */
+    val comment: String = ""
+)
+
+/**
+ * Single-disk ZIP with a central directory. Reads buffer the compressed archive and
+ * decode entry data incrementally. Writers only retain the directory between entries.
+ * Sources and sinks are borrowed. Call finish on successful writes.
+ */
+public object ZipArchive : ArchiveFormat<ZipReadOptions, ZipWriteOptions> {
+    /** The format name. */
+    public override val name: String = "zip"
+
+    /** Readers need the whole input. Writers can use a non-seekable sink. */
+    public override val capabilities: ArchiveCapabilities = ArchiveCapabilities(
+        zipFeatures(false), zipFeatures(true)
+    )
+
+    /** Reads a borrowed stream to EOF, subject to the default limits. */
+    public override fun open(source: ByteSource): ArchiveReader = open(source, ZipReadOptions())
+
+    /** Collects a borrowed stream and checks the central and local headers. */
+    public override fun open(source: ByteSource, options: ZipReadOptions): ArchiveReader {
+        checkSize(0L, options.maxArchiveBytes)
+        val bytes = ByteArrayBuilder()
+        NativeByteBuffer
+            .allocate(8192L)
+            .use { chunk ->
+                while (true) {
+                    chunk.clear()
+                    val left = options.maxArchiveBytes - bytes.size
+                    val request = if (left < chunk.capacity) left + 1L else chunk.capacity
+                    val got = source.readInto(chunk, request)
+                    if (got < 0L || got > request || got != chunk.writePosition)
+                        throw IllegalStateException(Some("invalid ZIP source progress"))
+                    if (got == 0L) break
+                    checkSize(got, left)
+                    bytes.append(chunk.readBytes(got))
+                }
+            }
+        return open(bytes.toByteArray(), options)
+    }
+
+    public override fun open(bytes: Array<Byte>): ArchiveReader = open(bytes, ZipReadOptions())
+
+    public override fun open(buffer: NativeByteBuffer): ArchiveReader = open(
+        buffer,
+        ZipReadOptions()
+    )
+
+    /** Opens an immutable array without copying or expanding the whole archive. */
+    public override fun open(bytes: Array<Byte>, options: ZipReadOptions): ArchiveReader {
+        checkSize(bytes.size, options.maxArchiveBytes)
+        return ZipReader(bytes, readDirectory(bytes, options.limits))
+    }
+
+    /** Consumes only the readable region, leaving the borrowed buffer open. */
+    public override fun open(
+        buffer: NativeByteBuffer,
+        options: ZipReadOptions
+    ): ArchiveReader {
+        val count = buffer.readableBytes
+        checkSize(count, options.maxArchiveBytes)
+        return open(buffer.readBytes(count), options)
+    }
+
+    /** Creates a writer using DEFLATE by default. */
+    public override fun create(sink: ByteSink): ArchiveWriter = create(sink, ZipWriteOptions())
+
+    /** Creates a writer borrowing the destination. */
+    public override fun create(sink: ByteSink, options: ZipWriteOptions): ArchiveWriter {
+        if (options.level < 0 || options.level > 9)
+            throw IllegalArgumentException(Some("ZIP DEFLATE level must be 0..9"))
+        if (options.comment.byteLength > 65535L)
+            throw IllegalArgumentException(Some("ZIP comment exceeds 65535 bytes"))
+        return ZipWriter(sink, options)
+    }
+}
+
+private fun zipFeatures(streaming: Boolean): ArchiveFeatures = ArchiveFeatures(
+    streaming = streaming, directories = true, unixMode = true, modificationTime = true,
+    entryCompression = true, entryChecksum = true
+)
+
+private fun checkSize(count: Long, limit: Long) {
+    if (limit < 0L) throw IllegalArgumentException(Some("negative ZIP input limit"))
+    if (count > limit)
+        throw ArchiveException(ArchiveFailureKind.LimitExceeded, "ZIP input exceeds limit")
+}
+
+internal fun badZip(detail: String): Nothing = throw ArchiveException(
+    ArchiveFailureKind.InvalidData,
+    detail
+)
+
+internal fun unsupportedZip(detail: String): Nothing = throw ArchiveException(
+    ArchiveFailureKind.Unsupported,
+    detail
+)
+
+internal fun truncatedZip(detail: String): Nothing = throw ArchiveException(
+    ArchiveFailureKind.Truncated,
+    detail
+)
+
+internal const val LOCAL_HEADER: Long = 0x04034b50L
+
+internal const val CENTRAL_HEADER: Long = 0x02014b50L
+
+internal const val DATA_DESCRIPTOR: Long = 0x08074b50L
+
+internal const val DIRECTORY_END: Long = 0x06054b50L
+
+internal const val ZIP64_SENTINEL: Long = 0xffffffffL
+
+internal const val DESCRIPTOR_FLAG: Int = 8
+
+internal const val UTF8_FLAG: Int = 0x800

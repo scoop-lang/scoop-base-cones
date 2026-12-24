@@ -1,0 +1,102 @@
+package scoop.archive.tar
+
+import scoop.archive.*
+import scoop.platform.io.ByteSink
+import scoop.platform.io.ByteSource
+import scoop.platform.io.writeFully
+import scoop.platform.memory.NativeByteBuffer
+
+private val endBlocks = Array<Byte>(2L * BLOCK_SIZE) { _ -> 0 }
+
+/**
+ * Sequential TAR writer. Each add() borrows its input for exactly entry.size bytes.
+ * Call finish() before close() for a complete archive. The sink remains open.
+ */
+public class TarWriter internal constructor(
+    private val sink: ByteSink,
+    private val options: TarWriteOptions,
+    private val encoder: Closeable?,
+    private val finishStream: () -> Unit
+) : ArchiveWriter {
+    public constructor(sink: ByteSink, options: TarWriteOptions = TarWriteOptions()) :
+    this(sink, options, None, { sink.flush() }) {}
+
+    private val scratch = NativeByteBuffer.allocate(8192L)
+    private var finished = false
+    private var active = false
+
+    private fun checkIdle() {
+        if (active || scratch.isClosed)
+            throw IllegalStateException(Some("TAR writer is busy or closed"))
+    }
+
+    public override fun add(entry: ArchiveEntry, source: ByteSource) {
+        checkIdle()
+        if (finished) throw IllegalStateException(Some("TAR writer is finished"))
+        // Complete metadata validation before emitting even a partial header.
+        val record = encodeTarEntry(entry, options.format)
+        active = true
+        try {
+            val extension = record.extension
+            if (extension.size > 0L) {
+                write(paxHeader(extension.size))
+                write(extension)
+                write(endBlocks, padding(extension.size))
+            }
+            write(record.header)
+            var left = entry.size
+            while (left > 0L) {
+                scratch.clear()
+                val count = if (left < scratch.capacity) left else scratch.capacity
+                val received = readTarChunk(source, scratch, count)
+                sink.writeFully(scratch)
+                left -= received
+            }
+            write(endBlocks, padding(entry.size))
+        } catch (error: Throwable) {
+            scratch.close()
+            throw error
+        } finally {
+            active = false
+        }
+    }
+
+    private fun write(bytes: Array<Byte>, size: Long = bytes.size) {
+        var offset = 0L
+        while (offset < size) {
+            scratch.clear()
+            val left = size - offset
+            val count = if (left < scratch.capacity) left else scratch.capacity
+            scratch.writeBytes(bytes, offset, count)
+            sink.writeFully(scratch)
+            offset += count
+        }
+    }
+
+    /** Writes two zero blocks and flushes the sink once. */
+    public override fun finish() {
+        checkIdle()
+        if (finished) return
+        active = true
+        try {
+            write(endBlocks)
+            finishStream()
+            finished = true
+        } catch (error: Throwable) {
+            scratch.close()
+            throw error
+        } finally {
+            active = false
+        }
+    }
+
+    /** Discards scratch storage, including after a failed or aborted write. */
+    public override fun close() {
+        if (active) throw IllegalStateException(Some("TAR writer is busy"))
+        try {
+            scratch.close()
+        } finally {
+            encoder?.close()
+        }
+    }
+}

@@ -1,0 +1,92 @@
+package scoop.xml
+
+/** XML 1.0 DOM operations backed by the incremental reader and writer. */
+public object Xml {
+    public fun parse(text: String): XmlDocument = read(XmlReader(text))
+    public fun parse(bytes: Array<Byte>): XmlDocument = read(XmlReader(bytes))
+    public fun parse(readInto: (MutableArray<Byte>) -> Long): XmlDocument = read(
+        XmlReader(readInto)
+    )
+
+    private fun read(reader: XmlReader): XmlDocument {
+        val before = ArrayList<XmlNode>()
+        val after = ArrayList<XmlNode>()
+        var outside = before
+        var root: XmlElement? = None
+        var declaration: XmlDeclaration? = None
+        while (true) {
+            val event = reader.next() ?: break
+            when (event) {
+                case XmlEvent.Declaration(val value) -> declaration = Some(value)
+
+                case XmlEvent.StartElement(val tag) -> {
+                    root = Some(readElement(reader, tag))
+                    outside = after
+                }
+
+                else -> outside.add(node(event))
+            }
+        }
+        return XmlDocument(root!!, declaration, before.toArray(), after.toArray())
+    }
+
+    private fun node(event: XmlEvent): XmlNode = when (event) {
+        case XmlEvent.DocType(val value) -> XmlNode.DocType(value)
+        case XmlEvent.Comment(val value) -> XmlNode.Comment(value)
+        case XmlEvent.CData(val value) -> XmlNode.CData(value)
+        case XmlEvent.ProcessingInstruction(val target, val data) ->
+            XmlNode.ProcessingInstruction(target, data)
+        else -> throw IllegalStateException(Some("unexpected XML event"))
+    }
+
+    private fun readElement(reader: XmlReader, tag: XmlTag): XmlElement {
+        val children = ArrayList<XmlNode>()
+        var text: StringBuilder? = None
+        while (true) {
+            val event = reader.next()!!
+            when (event) {
+                case XmlEvent.Text(val chunk) -> {
+                    text = Some((text ?: StringBuilder()).append(chunk))
+                    continue
+                }
+
+                else -> Unit
+            }
+            when (text) {
+                case Some(val content) -> {
+                    children.add(XmlNode.Text(content.toString()))
+                    text = None
+                }
+
+                case None -> Unit
+            }
+            when (event) {
+                case XmlEvent.EndElement(_) -> return XmlElement(tag, children.toArray())
+                case XmlEvent.StartElement(val child) ->
+                    children.add(XmlNode.Element(readElement(reader, child)))
+                else -> children.add(node(event))
+            }
+        }
+    }
+
+    /** Writes directly to the supplied destination. No implicit flush or close. */
+    public fun write(document: XmlDocument, emit: (String) -> Unit) {
+        val writer = XmlWriter(emit)
+        when (document.declaration) {
+            case Some(val declaration) -> writer.declaration(declaration)
+            case None -> Unit
+        }
+        for (node in document.beforeRoot)
+            writer.writeNode(node)
+        writer.writeElement(document.root)
+        for (node in document.afterRoot)
+            writer.writeNode(node)
+        writer.finish()
+    }
+
+    public fun stringify(document: XmlDocument): String {
+        val output = StringBuilder()
+        write(document) { fragment -> output.append(fragment) }
+        return output.toString()
+    }
+}

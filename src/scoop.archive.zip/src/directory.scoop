@@ -1,0 +1,199 @@
+package scoop.archive.zip
+
+import scoop.archive.*
+import scoop.collections.sortedBy
+import scoop.datetime.LocalDateTime
+import scoop.datetime.UtcOffset
+import scoop.orElse
+import scoop.text.contains
+import scoop.text.endsWith
+
+// Offsets refer to the immutable archive. Descriptor bytes belong to the record,
+// but are never passed to the inflater.
+internal class ZipRecord(
+    val entry: ArchiveEntry,
+    val method: ZipMethod,
+    val crc: UInt,
+    val header: Long,
+    val data: Long,
+    val compressedSize: Long,
+    val end: Long
+)
+
+// Check the entire enclosing fixed or variable length field before indexing it.
+// All offsets are sums of unsigned 16- and 32-bit fields, promoted to Long.
+private fun Array<Byte>.u16(at: Long): Int = (this[at].toInt() and 255) or
+    ((this[at + 1L].toInt() and 255) shl 8)
+
+private fun Array<Byte>.u32(at: Long): Long = u16(at).toLong() or (u16(at + 2L).toLong() shl 16L)
+
+private fun findDirectoryEnd(bytes: Array<Byte>): Long {
+    var pos = bytes.size - 22L
+    while (pos >= 0L && bytes.size - pos <= 65557L) {
+        val comment = bytes.size - pos - 22L
+        if (bytes.u32(pos) == DIRECTORY_END && bytes.u16(pos + 20L).toLong() == comment) {
+            // Require a consistent directory span. The signature can also occur in the comment.
+            val start = bytes.u32(pos + 16L)
+            val size = bytes.u32(pos + 12L)
+            if (start == ZIP64_SENTINEL || size == ZIP64_SENTINEL) unsupportedZip("ZIP64 directory")
+            if (start + size == pos) return pos
+            if (pos >= 20L && bytes.u32(pos - 20L) == 0x07064b50L) unsupportedZip("ZIP64 locator")
+        }
+        pos -= 1L
+    }
+    if (bytes.size < 22L) truncatedZip("missing ZIP directory end")
+    badZip("invalid ZIP directory end")
+}
+
+internal fun readDirectory(bytes: Array<Byte>, limits: ArchiveLimits): Array<ZipRecord> {
+    val budget = ArchiveBudget(limits)
+    val end = findDirectoryEnd(bytes)
+    val count = bytes.u16(end + 10L)
+    if (bytes.u32(end + 4L) != 0L || bytes.u16(end + 8L) != count) unsupportedZip("multi-disk ZIP")
+    val start = bytes.u32(end + 16L)
+    if (count.toLong() > (end - start) / 46L) truncatedZip("incomplete ZIP directory")
+    val records = ArrayList<ZipRecord>()
+    var pos = start
+    while (records.size < count.toLong()) {
+        if (pos + 46L > end) truncatedZip("short ZIP central header")
+        if (bytes.u32(pos) != CENTRAL_HEADER) badZip("invalid ZIP central header")
+        val nameLength = bytes.u16(pos + 28L).toLong()
+        val extraLength = bytes.u16(pos + 30L).toLong()
+        val next = pos + 46L + nameLength + extraLength + bytes.u16(pos + 32L).toLong()
+        if (next > end) truncatedZip("short ZIP central record")
+        val size = bytes.u32(pos + 24L)
+        val packed = bytes.u32(pos + 20L)
+        val local = bytes.u32(pos + 42L)
+        if (size == ZIP64_SENTINEL || packed == ZIP64_SENTINEL || local == ZIP64_SENTINEL)
+            unsupportedZip("ZIP64 entry")
+        if (bytes.u16(pos + 34L) != 0) unsupportedZip("multi-disk ZIP entry")
+        budget.accept(size)
+        val flags = bytes.u16(pos + 8L)
+        // Bits 1 and 2 are DEFLATE compression-level hints.
+        val accepted = UTF8_FLAG or DESCRIPTOR_FLAG or 6
+        if ((flags and accepted) != flags)
+            unsupportedZip("encrypted entry or unsupported ZIP flags")
+        val method = when (bytes.u16(pos + 10L)) {
+            case 0 -> ZipMethod.Stored
+            case 8 -> ZipMethod.Deflate
+            else -> unsupportedZip("unsupported ZIP compression method")
+        }
+        if (method == ZipMethod.Stored && packed != size) badZip("inconsistent stored entry size")
+        val entry = bytes.metadata(pos, size, nameLength, extraLength)
+        val crc = bytes.u32(pos + 16L).toUInt()
+        val data = bytes.localData(local, start, pos, nameLength, flags)
+        val dataEnd = data + packed
+        if (dataEnd > start) truncatedZip("short ZIP entry data")
+        val recordEnd = if ((flags and DESCRIPTOR_FLAG) != 0)
+            bytes.afterDescriptor(dataEnd, start, crc, packed, size)
+        else
+            dataEnd
+        records.add(ZipRecord(entry, method, crc, local, data, packed, recordEnd))
+        pos = next
+    }
+    if (pos != end) badZip("inconsistent ZIP directory length")
+    // Central directory order is independent of the order on disk.
+    var previous = 0L
+    for (record in records.sortedBy { item -> item.header }) {
+        if (record.header < previous) badZip("overlapping ZIP entries")
+        previous = record.end
+    }
+    return records.toArray()
+}
+
+private fun Array<Byte>.localData(
+    local: Long,
+    limit: Long,
+    central: Long,
+    nameLength: Long,
+    flags: Int
+): Long {
+    if (local + 30L > limit) truncatedZip("short ZIP local header")
+    if (u32(local) != LOCAL_HEADER) badZip("invalid ZIP local header")
+    if (u16(local + 6L) != flags || u16(local + 8L) != u16(central + 10L))
+        badZip("ZIP local and central flags or compression methods disagree")
+    if (u16(local + 26L).toLong() != nameLength) badZip("ZIP name lengths disagree")
+    val data = local + 30L + nameLength + u16(local + 28L).toLong()
+    if (data > limit) truncatedZip("short ZIP local fields")
+    for (i in 0L until nameLength) {
+        if (this[local + 30L + i] != this[central + 46L + i])
+            badZip("ZIP local and central names disagree")
+    }
+    for (field in [0L, 4L, 8L]) {
+        val value = u32(local + 14L + field)
+        if (field != 0L && value == ZIP64_SENTINEL) unsupportedZip("ZIP64 local header")
+        if ((flags and DESCRIPTOR_FLAG) != 0 && value == 0L) continue
+        if (value != u32(central + 16L + field)) badZip("ZIP local size or CRC mismatch")
+    }
+    return data
+}
+
+private fun Array<Byte>.afterDescriptor(
+    at: Long,
+    limit: Long,
+    crc: UInt,
+    packed: Long,
+    size: Long
+): Long {
+    if (at + 12L > limit) truncatedZip("short ZIP data descriptor")
+    // The optional signature may also equal a real CRC. Try both layouts.
+    if (at + 16L <= limit && u32(at) == DATA_DESCRIPTOR && u32(at + 4L).toUInt() == crc) {
+        if (u32(at + 8L) == packed && u32(at + 12L) == size) return at + 16L
+    }
+    if (u32(at).toUInt() == crc && u32(at + 4L) == packed && u32(at + 8L) == size) return at + 12L
+    badZip("inconsistent ZIP data descriptor")
+}
+
+private fun Array<Byte>.metadata(
+    at: Long,
+    size: Long,
+    nameLength: Long,
+    extraLength: Long
+): ArchiveEntry {
+    val start = at + 46L
+    val name = try {
+        String.fromUtf8(Array<Byte>(nameLength) { i -> this[start + i] })
+    } catch (_: CharacterCodingException) {
+        badZip("ZIP name is not UTF-8")
+    }
+    if (name == "" || '\u{0}' in name) badZip("invalid ZIP name")
+    val unix = this[at + 5L].toInt() == 3
+    val mode = if (unix) u16(at + 40L) else 0
+    val kind = mode and 0xf000
+    if (kind != 0 && kind != 0x8000 && kind != 0x4000)
+        unsupportedZip("ZIP special file or symbolic link")
+    val directory = kind == 0x4000 || (u16(at + 38L) and 16) != 0 || name.endsWith('/')
+    if (directory && size != 0L) badZip("nonempty ZIP directory")
+    val time = timestamp(start + nameLength, extraLength)
+        .orElse { dosTime(u16(at + 12L), u16(at + 14L)) }
+    return ArchiveEntry(
+        name, size, if (directory) ArchiveEntryKind.Directory else ArchiveEntryKind.File,
+        mode = if (unix && mode != 0) Some(mode and 0xfff) else None, modifiedUnixSeconds = time
+    )
+}
+
+private fun Array<Byte>.timestamp(start: Long, length: Long): Long? {
+    var pos = start
+    val limit = pos + length
+    while (pos + 4L <= limit) {
+        val tag = u16(pos)
+        val size = u16(pos + 2L).toLong()
+        pos += 4L
+        if (pos + size > limit) badZip("invalid ZIP extra field length")
+        if (tag == 0x5455 && size >= 5L && (this[pos].toInt() and 1) != 0)
+            return Some(u32(pos + 1L).toInt().toLong())
+        pos += size
+    }
+    return None
+}
+
+// Some programs write zero or otherwise invalid DOS dates when the time is unknown.
+private fun dosTime(time: Int, date: Int): Long? = try {
+    val value = LocalDateTime(
+        1980 + (date shr 9), (date shr 5) and 15, date and 31,
+        time shr 11, (time shr 5) and 63, (time and 31) * 2
+    )
+    Some(value.toInstant(UtcOffset.ZERO).epochSeconds)
+} catch (_: IllegalArgumentException) {
+    None
+}

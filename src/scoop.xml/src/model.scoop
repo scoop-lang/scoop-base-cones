@@ -1,0 +1,145 @@
+package scoop.xml
+
+import scoop.text.substringAfter
+import scoop.text.substringBefore
+
+/** A syntax error at a one-based location. A writer has no input location and uses zero. */
+public class XmlException public constructor(
+    message: String,
+    public val line: Long = 0L,
+    public val column: Long = 0L
+) : Exception(Some(if (line == 0L) message else f"${message} at line ${line}, column ${column}"))
+
+/** The XML declaration, if present. Only version 1.0 is supported. */
+public struct XmlDeclaration(
+    val version: String = "1.0",
+    val encoding: String? = None,
+    val standalone: Boolean? = None
+)
+
+/** A document type with optional external identifiers. Identifiers are never dereferenced. */
+public struct XmlDocType(
+    val name: String,
+    val systemId: String? = None,
+    val publicId: String? = None
+)
+
+/** An application-supplied validator. Signal validation errors by throwing an exception. */
+public interface XmlDtdValidator {
+    public fun validate(document: XmlDocument)
+}
+
+/** Qualified spelling and resolved namespace. Namespace declarations are retained as attributes. */
+public struct XmlAttribute(val name: String, val value: String, val namespaceUri: String? = None) {
+    public val localName: String get() = name.substringAfter(':')
+    public val prefix: String get() = name.substringBefore(':', "")
+}
+
+/** Tag metadata shared by pull events and DOM elements. An empty prefix denotes an unprefixed name. */
+public struct XmlTag(
+    val name: String,
+    val attributes: Array<XmlAttribute> = [],
+    val namespaceUri: String? = None
+) {
+    public val localName: String get() = name.substringAfter(':')
+    public val prefix: String get() = name.substringBefore(':', "")
+
+    /** Looks up the literal qualified name, including its prefix if any. */
+    public fun attribute(name: String): String? {
+        for (item in attributes)
+            if (item.name == name) return Some(item.value)
+        return None
+    }
+
+    /** Looks up an expanded name. Unprefixed ordinary attributes have no namespace. */
+    public fun attributeNS(uri: String?, localName: String): String? {
+        for (item in attributes)
+            if (item.namespaceUri == uri && item.localName == localName) return Some(item.value)
+        return None
+    }
+}
+
+/** Immutable document nodes in source order. DocType is only valid before the root. */
+public enum XmlNode {
+    Element(XmlElement),
+    Text(String),
+    CData(String),
+    Comment(String),
+    ProcessingInstruction(String, String),
+    DocType(XmlDocType)
+}
+
+/** Every start has a matching end event, including empty elements. Adjacent text may be chunked. */
+public enum XmlEvent {
+    Declaration(XmlDeclaration),
+    DocType(XmlDocType),
+    StartElement(XmlTag),
+    EndElement(XmlTag),
+    Text(String),
+    CData(String),
+    Comment(String),
+    ProcessingInstruction(String, String)
+}
+
+/** Immutable element. The children array preserves mixed content, whitespace, and comments. */
+public class XmlElement public constructor(
+    public val tag: XmlTag,
+    public val children: Array<XmlNode> = []
+) {
+    public constructor(
+        name: String,
+        attributes: Array<XmlAttribute> = [],
+        children: Array<XmlNode> = []
+    ) : this(XmlTag(name, attributes), children) {}
+
+    public val name: String get() = tag.name
+    public val localName: String get() = tag.localName
+    public val namespaceUri: String? get() = tag.namespaceUri
+    public val attributes: Array<XmlAttribute> get() = tag.attributes
+    public fun attribute(name: String): String? = tag.attribute(name)
+    public fun attributeNS(uri: String?, localName: String): String? = tag
+        .attributeNS(uri, localName)
+
+    /** Direct child elements only, in document order. */
+    public fun elements(): Array<XmlElement> {
+        val result = ArrayList<XmlElement>()
+        for (node in children) {
+            when (node) {
+                case XmlNode.Element(val child) -> result.add(child)
+                else -> Unit
+            }
+        }
+        return result.toArray()
+    }
+
+    /** Concatenated descendant text and CDATA, excluding comments and instructions. */
+    public val textContent: String
+        get() {
+            val output = StringBuilder()
+            appendText(output)
+            return output.toString()
+        }
+
+    private fun appendText(output: StringBuilder) {
+        for (node in children) {
+            when (node) {
+                case XmlNode.Text(val value) -> output.append(value)
+                case XmlNode.CData(val value) -> output.append(value)
+                case XmlNode.Element(val child) -> child.appendText(output)
+                else -> Unit
+            }
+        }
+    }
+}
+
+/** A document has exactly one root. Outer comments and processing instructions retain their order. */
+public struct XmlDocument(
+    val root: XmlElement,
+    val declaration: XmlDeclaration? = None,
+    val beforeRoot: Array<XmlNode> = [],
+    val afterRoot: Array<XmlNode> = []
+) {
+    public fun validate(validator: XmlDtdValidator) {
+        validator.validate(this)
+    }
+}

@@ -1,0 +1,158 @@
+package scoop.archive.zip
+
+import scoop.archive.*
+import scoop.platform.io.*
+import scoop.test.*
+import scoop.text.hexToByteArray
+import scoop.text.toHexString
+
+// Python zipfile, with Unix ZipInfo and a non-seekable destination for the descriptor cases.
+private val simple = (
+    "504b030414000000000083182258c241243503000000030000000100000061616263" +
+        "504b0102140314000000000083182258c24124350300000003000000010000000000000000000000a0810000000061" +
+        "504b050600000000010001002f000000220000000000"
+)
+    .hexToByteArray()
+
+private val mixed = (
+    "504b03041400000000008318225800000000000000000000000002000000642f" +
+        "504b030414000008080083182258370f2001070000001800000005000000642fe78cab4b4c4a4ec48600" +
+        "504b03041400000008008318225800000000020000000000000005000000656d7074790300" +
+        "504b0102140314000000000083182258000000000000000000000000020000000000000000001000ed4100000000642f" +
+        "504b0102140314000008080083182258370f20010700000018000000050000000000000000000000a08120000000642fe78cab" +
+        "504b0102140314000000080083182258000000000200000000000000050000000000000000000000a0814a000000656d707479" +
+        "504b05060000000003000300960000006f0000000700504b050678797a"
+)
+    .hexToByteArray()
+
+private val streamed = (
+    "504b0304140008000800831822580000000000000000000000000300000061626333343236313533b7b00400" +
+        "504b07082639f4cb0b00000009000000" +
+        "504b01021403140008000800831822582639f4cb0b00000009000000030000000000000000000000a08100000000616263" +
+        "504b05060000000001000100310000003c0000000000"
+)
+    .hexToByteArray()
+
+private fun change(bytes: Array<Byte>, at: Long, value: Int): Array<Byte> = Array<Byte>(
+    bytes.size
+) { i -> if (i == at) value.toByte() else bytes[i] }
+
+@Test
+private class ZipVectorTests {
+    @Test
+    fun `directory entries deflate and an empty DEFLATE stream`() {
+        ZipArchive
+            .open(mixed)
+            .use { reader ->
+                assertEquals(ArchiveEntryKind.Directory, reader.next()!!.kind)
+                assertEquals(0L, reader.readAllBytes().size)
+                val file = reader.next()!!
+                assertEquals("d/猫", file.name)
+                assertEquals(24L, file.size)
+                assertEquals(Some(416), file.mode)
+                assertEquals(Some(1704164646L), file.modifiedUnixSeconds)
+                assertEquals("abcabcabcabcabcabcabcabc", reader.readText())
+                assertEquals("empty", reader.next()!!.name)
+                assertEquals(0L, reader.readAllBytes().size)
+                assertTrue(reader.next() == None)
+                assertTrue(reader.next() == None)
+            }
+    }
+
+    @Test
+    fun `data descriptors with and without signatures`() {
+        // Remove the signature and rebase the central directory offset.
+        val unsigned = Array<Byte>(streamed.size - 4L) { i ->
+            if (i == 121L) 56.toByte() else streamed[if (i < 44L) i else i + 4L]
+        }
+        for (bytes in [streamed, unsigned]) {
+            ZipArchive
+                .open(bytes)
+                .use { reader ->
+                    assertEquals("abc", reader.next()!!.name)
+                    assertEquals("123456789", reader.readText())
+                    assertTrue(reader.next() == None)
+                }
+        }
+        assertFailsWith<ArchiveException> { ZipArchive.open(change(streamed, 48L, 0)) }
+    }
+
+    @Test
+    fun `stored writer matches Python zipfile output exactly`() {
+        val sink = ArchiveByteSink()
+        ZipArchive
+            .create(sink, ZipWriteOptions(ZipMethod.Stored))
+            .use { writer ->
+                writer.addFile("猫", "123456789".toByteArray())
+                writer.finish()
+            }
+        assertEquals(
+            "504b03041400080800000000210000000000000000000000000003000000e78cab313233343536373839" +
+                "504b07082639f4cb0900000009000000" +
+                "504b01021403140008080000000021002639f4cb0900000009000000030000000000000000000000a48100000000e78cab" +
+                "504b05060000000001000100310000003a0000000000",
+            sink.toByteArray().toHexString()
+        )
+    }
+
+    @Test
+    fun `reject truncation bad names and inconsistent local and central records`() {
+        for (size in 0L until simple.size) {
+            assertFailsWith<ArchiveException> {
+                ZipArchive.open(Array<Byte>(size) { i -> simple[i] })
+            }
+        }
+        for (offset in [0L, 14L, 18L, 22L, 26L, 30L, 34L, 62L, 76L, 80L, 81L, 93L, 97L]) {
+            assertFailsWith<ArchiveException> { ZipArchive.open(change(simple, offset, 255)) }
+        }
+        for (offset in [42L, 44L, 68L, 85L]) {
+            val error = assertFailsWith<ArchiveException> {
+                ZipArchive.open(change(simple, offset, 1))
+            }
+            assertEquals(ArchiveFailureKind.Unsupported, error.kind)
+        }
+    }
+
+    @Test
+    fun `CRC also checked when advancing past unread bytes`() {
+        for (skip in [false, true]) {
+            ZipArchive
+                .open(change(simple, 32L, 0))
+                .use { reader ->
+                    assertEquals("a", reader.next()!!.name)
+                    val error = assertFailsWith<ArchiveException> {
+                        if (skip) reader.next() else reader.readAllBytes()
+                    }
+                    assertEquals(ArchiveFailureKind.ChecksumMismatch, error.kind)
+                    assertFailsWith<IllegalStateException> { reader.next() }
+                }
+        }
+    }
+
+    @Test
+    fun `compressed and uncompressed limits checked before returning entries`() {
+        for (
+            options in [
+                ZipReadOptions(maxArchiveBytes = mixed.size - 1L),
+                ZipReadOptions(limits = ArchiveLimits(maxEntries = 2L)),
+                ZipReadOptions(limits = ArchiveLimits(maxEntryBytes = 23L)),
+                ZipReadOptions(limits = ArchiveLimits(maxTotalBytes = 23L))
+            ]
+        ) {
+            val error = assertFailsWith<ArchiveException> {
+                ZipArchive.open(ArchiveByteSource(mixed), options)
+            }
+            assertEquals(ArchiveFailureKind.LimitExceeded, error.kind)
+        }
+        // Both descriptor and central record lie consistently about the output size.
+        for (size in [8, 10]) {
+            val bytes = change(change(streamed, 56L, size), 84L, size)
+            ZipArchive
+                .open(bytes)
+                .use { reader ->
+                    assertEquals(size.toLong(), reader.next()!!.size)
+                    assertFailsWith<ArchiveException> { reader.readAllBytes() }
+                }
+        }
+    }
+}

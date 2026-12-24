@@ -1,0 +1,253 @@
+package scoop.xml
+
+import scoop.text.lowercaseAscii
+
+/**
+ * Pull reader for one XML document. Reads only on demand. Consume through None to check
+ * the entire input. Byte input accepts UTF-8 and BOM-marked UTF-16, even across short reads.
+ */
+public class XmlReader private constructor(private val input: XmlInput) : Iterator<XmlEvent> {
+    public constructor(text: String) : this(XmlInput(text = Some(text.iterator()))) {}
+    public constructor(bytes: Array<Byte>) : this(XmlInput(bytes = Some(bytes.iterator()))) {}
+
+    /**
+     * Fill the supplied buffer from index zero, returning the count or zero for EOF.
+     * The reader borrows the source and never closes it.
+     */
+    public constructor(readInto: (MutableArray<Byte>) -> Long) :
+    this(XmlInput(bytes = Some(XmlStreamBytes(readInto)))) {}
+
+    private val structure = XmlStructure { reason -> input.error(reason) }
+    private var emptyEnd = false
+    private var brackets = 0
+
+    public override fun next(): XmlEvent? {
+        if (emptyEnd) {
+            emptyEnd = false
+            return Some(XmlEvent.EndElement(structure.end()))
+        }
+        if (!structure.inside && input.spaces()) structure.misc()
+        if (input.peek() == '\u{0}') {
+            structure.finish()
+            return None
+        }
+        if (!input.accept('<')) return Some(text())
+        brackets = 0
+        if (input.accept('/')) {
+            val name = input.name()
+            input.spaces()
+            input.expect('>')
+            return Some(XmlEvent.EndElement(structure.end(Some(name))))
+        }
+        if (input.accept('?')) return Some(instruction())
+        if (input.accept('!')) {
+            if (input.accept('-')) return Some(comment())
+            if (input.accept('[')) return Some(cdata())
+            return Some(docType())
+        }
+        return Some(start())
+    }
+
+    private fun start(): XmlEvent {
+        val name = input.name()
+        val attributes = ArrayList<XmlAttribute>()
+        while (true) {
+            val separated = input.spaces()
+            if (input.accept('>')) break
+            if (input.accept('/')) {
+                input.expect('>')
+                emptyEnd = true
+                break
+            }
+            if (!separated) throw input.error("expected whitespace before attribute")
+            val key = input.name()
+            attributes.add(XmlAttribute(key, assignment(true)))
+        }
+        return XmlEvent.StartElement(structure.start(XmlTag(name, attributes.toArray())))
+    }
+
+    private fun assignment(attribute: Boolean): String {
+        input.spaces()
+        input.expect('=')
+        input.spaces()
+        return quoted(attribute)
+    }
+
+    private fun quoted(attribute: Boolean = false): String {
+        val quote = input.take()
+        if (quote != '"' && quote != '\'') throw input.error("expected quoted value")
+        val result = StringBuilder()
+        while (!input.accept(quote)) {
+            val c = input.take()
+            if (!attribute)
+                result.append(c)
+            else if (c == '<')
+                throw input.error("unexpected < in attribute")
+            else if (c == '&')
+                result.append(reference())
+            else
+                result.append(if (xmlSpace(c)) ' ' else c)
+        }
+        return result.toString()
+    }
+
+    private fun reference(): Char {
+        if (!input.accept('#')) {
+            val name = input.name()
+            input.expect(';')
+            return when (name) {
+                case "amp" -> '&'
+                case "lt" -> '<'
+                case "gt" -> '>'
+                case "quot" -> '"'
+                case "apos" -> '\''
+                else -> throw input.error("unknown entity " + name)
+            }
+        }
+        val radix = if (input.accept('x')) 16 else 10
+        var code = 0
+        while (!input.accept(';')) {
+            val c = input.take()
+            val digit = if (c >= '0' && c <= '9')
+                c.code - 48
+            else if (radix == 16 && c >= 'a' && c <= 'f')
+                c.code - 87
+            else if (radix == 16 && c >= 'A' && c <= 'F')
+                c.code - 55
+            else
+                throw input.error("invalid numeric character reference")
+            code = code * radix + digit
+            if (code > 0x10ffff) throw input.error("character reference out of range")
+        }
+        if (!xmlCharacter(code)) throw input.error("invalid XML character reference")
+        return code.toChar()
+    }
+
+    // Keep the last two literal brackets across chunk boundaries. A reference resets
+    // that run, so ]]&gt; remains valid even though its replacement text ends in ]]>.
+    private fun text(): XmlEvent {
+        structure.content()
+        val result = StringBuilder()
+        var length = 0
+        while (length < 8192 && input.peek() != '<' && input.peek() != '\u{0}') {
+            val c = input.take()
+            if (c == ']') {
+                if (brackets < 2) brackets += 1
+            } else {
+                if (c == '>' && brackets == 2) throw input.error("unexpected ]]> in text")
+                brackets = 0
+            }
+            result.append(if (c == '&') reference() else c)
+            length += 1
+        }
+        return XmlEvent.Text(result.toString())
+    }
+
+    private fun comment(): XmlEvent {
+        input.expect('-')
+        structure.misc()
+        val result = StringBuilder()
+        while (true) {
+            val c = input.take()
+            if (c == '-' && input.accept('-')) {
+                input.expect('>')
+                return XmlEvent.Comment(result.toString())
+            }
+            result.append(c)
+        }
+    }
+
+    private fun cdata(): XmlEvent {
+        structure.content()
+        input.expect("CDATA[")
+        val result = StringBuilder()
+        var pending = 0
+        while (true) {
+            val c = input.take()
+            if (c == ']' && pending < 2) {
+                pending += 1
+            } else if (c == ']')
+                result.append(']')
+            else {
+                if (pending == 2 && c == '>') return XmlEvent.CData(result.toString())
+                while (pending > 0) {
+                    result.append(']')
+                    pending -= 1
+                }
+                result.append(c)
+            }
+        }
+    }
+
+    private fun instruction(): XmlEvent {
+        val target = input.name()
+        if (target == "xml") return declaration()
+        if (!validName(target, false) || target.lowercaseAscii() == "xml")
+            throw input.error("invalid processing instruction target")
+        structure.misc()
+        if (input.accept('?')) {
+            input.expect('>')
+            return XmlEvent.ProcessingInstruction(target, "")
+        }
+        input.separator()
+        val result = StringBuilder()
+        while (true) {
+            val c = input.take()
+            if (c == '?' && input.accept('>'))
+                return XmlEvent.ProcessingInstruction(target, result.toString())
+            result.append(c)
+        }
+    }
+
+    private fun declaration(): XmlEvent {
+        input.separator()
+        input.expect("version")
+        val version = assignment(false)
+        var encoding: String? = None
+        var standalone: Boolean? = None
+        if (input.peek() != '?') input.separator()
+        if (input.peek() == 'e') {
+            input.expect("encoding")
+            encoding = Some(assignment(false))
+            if (input.peek() != '?') input.separator()
+        }
+        if (input.peek() == 's') {
+            input.expect("standalone")
+            standalone = when (assignment(false)) {
+                case "yes" -> Some(true)
+                case "no" -> Some(false)
+                else -> throw input.error("standalone must be yes or no")
+            }
+            input.spaces()
+        }
+        input.expect("?>")
+        val value = XmlDeclaration(version, encoding, standalone)
+        structure.declaration(value)
+        input.checkEncoding(encoding)
+        return XmlEvent.Declaration(value)
+    }
+
+    private fun docType(): XmlEvent {
+        input.expect("DOCTYPE")
+        input.separator()
+        val name = input.name()
+        var systemId: String? = None
+        var publicId: String? = None
+        if (input.spaces() && (input.peek() == 'P' || input.peek() == 'S')) {
+            if (input.peek() == 'P') {
+                input.expect("PUBLIC")
+                input.separator()
+                publicId = Some(quoted())
+            } else
+                input.expect("SYSTEM")
+            input.separator()
+            systemId = Some(quoted())
+            input.spaces()
+        }
+        if (input.peek() == '[') throw input.error("internal DTD subsets are not supported")
+        input.expect('>')
+        val value = XmlDocType(name, systemId, publicId)
+        structure.docType(value)
+        return XmlEvent.DocType(value)
+    }
+}

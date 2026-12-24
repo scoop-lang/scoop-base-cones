@@ -1,0 +1,45 @@
+package scoop.archive
+
+/** Failures intrinsic to archive processing. Underlying I/O errors propagate separately. */
+public enum ArchiveFailureKind {
+    InvalidData, Truncated, Unsupported, ChecksumMismatch, LimitExceeded
+}
+
+public class ArchiveException public constructor(
+    public val kind: ArchiveFailureKind,
+    public val detail: String
+) : Exception(Some(detail))
+
+/** Limits for logical entries, in uncompressed bytes. Zero is a valid limit. */
+public class ArchiveLimits public constructor(
+    public val maxEntries: Long = 100000L,
+    public val maxEntryBytes: Long = 1073741824L,
+    public val maxTotalBytes: Long = 4294967296L
+) {
+    init {
+        if (maxEntries < 0L || maxEntryBytes < 0L || maxTotalBytes < 0L)
+            throw IllegalArgumentException(Some("negative archive limit"))
+    }
+}
+
+/** Per-reader accounting for formats with known sizes. Charge skipped entries as well. */
+public class ArchiveBudget public constructor(private val limits: ArchiveLimits) {
+    private var entries = 0L
+    private var bytes = 0L
+
+    /** Rejects excessive declarations before allocation. A failed check leaves both totals unchanged. */
+    public fun accept(size: Long) {
+        if (size < 0L) throw ArchiveException(ArchiveFailureKind.InvalidData, "negative entry size")
+        if (entries >= limits.maxEntries)
+            throw ArchiveException(ArchiveFailureKind.LimitExceeded, "too many archive entries")
+        if (size > limits.maxEntryBytes)
+            throw ArchiveException(ArchiveFailureKind.LimitExceeded, "entry exceeds byte limit")
+        if (size > limits.maxTotalBytes - bytes)
+            throw ArchiveException(
+                ArchiveFailureKind.LimitExceeded,
+                "archive exceeds total byte limit"
+            )
+        entries += 1L
+        bytes += size
+    }
+}

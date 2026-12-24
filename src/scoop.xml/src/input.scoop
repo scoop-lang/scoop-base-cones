@@ -1,0 +1,169 @@
+package scoop.xml
+
+import scoop.text.lowercaseAscii
+
+/** Supply short reads directly from a synchronous byte source. Zero denotes the end. */
+internal class XmlStreamBytes(private val readInto: (MutableArray<Byte>) -> Long) : Iterator<Byte> {
+    private val buffer = MutableArray<Byte>(8192L) { _ -> 0.toByte() }
+    private var position = 0L
+    private var count = 0L
+
+    public override fun next(): Byte? {
+        if (position == count) {
+            count = readInto(buffer)
+            position = 0L
+            if (count < 0L || count > buffer.size)
+                throw IllegalStateException(Some("invalid XML read count"))
+            if (count == 0L) return None
+        }
+        val value = buffer[position]
+        position += 1L
+        return Some(value)
+    }
+}
+
+// A single normalized lookahead character. NUL is never a legal XML character.
+internal class XmlInput(
+    private val text: Iterator<Char>? = None,
+    private val bytes: Iterator<Byte>? = None
+) {
+    private var line = 1L
+    private var column = 1L
+    private var initial = true
+    private var skipLf = false
+    private var utf16 = false
+    private var littleEndian = false
+    private var lookahead: Char? = None
+
+    internal fun error(message: String): XmlException = XmlException(message, line, column)
+
+    private fun byte(): Int = when (bytes!!.next()) {
+        case Some(val b) -> b.toInt() and 255
+        case None -> -1
+    }
+
+    private fun codeUnit(first: Int): Int {
+        if (first < 0) throw error("incomplete UTF-16 surrogate pair")
+        val second = byte()
+        if (second < 0) throw error("incomplete UTF-16 code unit")
+        return if (littleEndian) second * 256 + first else first * 256 + second
+    }
+
+    private fun decode(first: Int): Int {
+        if (first < 0) return -1
+        if (utf16) {
+            val high = codeUnit(first)
+            if (high < 0xd800 || high > 0xdbff) return high
+            val low = codeUnit(byte())
+            if (low < 0xdc00 || low > 0xdfff) throw error("invalid UTF-16 surrogate pair")
+            return 0x10000 + (high - 0xd800) * 1024 + low - 0xdc00
+        }
+        if (first < 128) return first
+        if (first < 0xc2 || first > 0xf4) throw error("invalid UTF-8 leading byte")
+        val width = if (first < 0xe0) 2 else if (first < 0xf0) 3 else 4
+        var code = first and (127 shr width.toLong())
+        for (_i in 1 until width) {
+            val next = byte()
+            if (next < 0x80 || next > 0xbf) throw error("invalid UTF-8 continuation byte")
+            code = code * 64 + next - 0x80
+        }
+        if ((width == 3 && code < 0x800) || (width == 4 && code < 0x10000))
+            throw error("overlong UTF-8 encoding")
+        return code
+    }
+
+    private fun scalar(): Int {
+        when (text) {
+            case Some(val source) -> return source.next()?.code ?: -1
+            case None -> Unit
+        }
+        val first = byte()
+        if (initial && (first == 0xfe || first == 0xff)) {
+            val second = byte()
+            if ((first == 0xfe && second != 0xff) || (first == 0xff && second != 0xfe))
+                throw error("invalid byte order mark")
+            utf16 = true
+            littleEndian = first == 0xff
+            return 0xfeff
+        }
+        return decode(first)
+    }
+
+    internal fun checkEncoding(encoding: String?) {
+        when (text) {
+            case Some(_) -> return
+            case None -> Unit
+        }
+        val name = encoding?.lowercaseAscii() ?: return
+        if (utf16) {
+            val exact = if (littleEndian) "utf-16le" else "utf-16be"
+            if (name == "utf-16" || name == exact) return
+        } else if (name == "utf-8") return
+        throw error("XML encoding does not match the byte stream")
+    }
+
+    private fun normalized(): Char {
+        var code = scalar()
+        if (initial) {
+            initial = false
+            if (code == 0xfeff) code = scalar()
+        }
+        if (skipLf && code == 10) code = scalar()
+        if (code < 0) return '\u{0}'
+        if (!xmlCharacter(code)) throw error("illegal XML character")
+        skipLf = code == 13
+        return if (skipLf) '\n' else code.toChar()
+    }
+
+    internal fun peek(): Char {
+        if (lookahead == None) lookahead = Some(normalized())
+        return lookahead!!
+    }
+
+    internal fun take(): Char {
+        val c = peek()
+        if (c == '\u{0}') throw error("unexpected end of XML")
+        lookahead = None
+        if (c == '\n') {
+            line += 1L
+            column = 1L
+        } else
+            column += 1L
+        return c
+    }
+
+    internal fun accept(c: Char): Boolean {
+        if (peek() != c) return false
+        take()
+        return true
+    }
+
+    internal fun expect(c: Char) {
+        if (!accept(c)) throw error("expected " + c.toString())
+    }
+
+    internal fun expect(word: String) {
+        for (c in word)
+            expect(c)
+    }
+
+    internal fun spaces(): Boolean {
+        if (!xmlSpace(peek())) return false
+        while (xmlSpace(peek()))
+            take()
+        return true
+    }
+
+    internal fun separator() {
+        if (!spaces()) throw error("expected whitespace")
+    }
+
+    internal fun name(): String {
+        val result = StringBuilder()
+        while (peek() == ':' || namePart(peek()))
+            result.append(take())
+        val value = result.toString()
+        if (value == "") throw error("expected XML name")
+        return value
+    }
+}

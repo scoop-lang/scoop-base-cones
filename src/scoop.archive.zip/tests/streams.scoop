@@ -1,0 +1,178 @@
+package scoop.archive.zip
+
+import scoop.archive.*
+import scoop.platform.io.*
+import scoop.platform.memory.NativeByteBuffer
+import scoop.test.*
+import scoop.text.toHexString
+
+private class ShortSource(bytes: Array<Byte>) : ByteSource, Closeable {
+    private val input = ArchiveByteSource(bytes)
+    var closed = false
+
+    public override fun readInto(buffer: NativeByteBuffer, count: Long): Long = input
+        .readInto(buffer, if (count > 3L) 3L else count)
+
+    public override fun close() {
+        closed = true
+    }
+}
+
+private class ShortSink(private val chunk: Long = 2L) : ByteSink, Closeable {
+    val output = ArchiveByteSink()
+    var flushes = 0
+    var closed = false
+
+    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long = output
+        .writeFrom(buffer, if (count > chunk) chunk else count)
+
+    public override fun flush() {
+        flushes += 1
+    }
+    public override fun close() {
+        closed = true
+    }
+}
+
+@Test
+private class ZipStreamTests {
+    @Test
+    fun `short reads and writes preserve entry boundaries and borrowed endpoints`() {
+        val format: ArchiveFormat<ZipReadOptions, ZipWriteOptions> = ZipArchive
+        assertFalse(format.capabilities.read.streaming)
+        assertTrue(format.capabilities.read.entryChecksum)
+        assertTrue(format.capabilities.write.streaming)
+        assertFalse(format.capabilities.write.supports(ArchiveEntryKind.SymbolicLink))
+        for (method in [ZipMethod.Stored, ZipMethod.Deflate]) {
+            val output = ShortSink()
+            val first = ShortSource("abcde".toByteArray())
+            val options = ZipWriteOptions(method, level = 9, comment = "注释")
+            val entry = ArchiveEntry(
+                "目录/a",
+                3L,
+                mode = Some(384),
+                modifiedUnixSeconds = Some(1700000001L)
+            )
+            format
+                .create(output, options)
+                .use { writer ->
+                    writer.addDirectory("目录")
+                    writer.add(entry, first)
+                    assertEquals("de", first.readText())
+                    writer.addFile("empty", [])
+                    writer.addFile("last", "done".toByteArray())
+                    writer.finish()
+                    writer.finish()
+                    assertFailsWith<IllegalStateException> { writer.addFile("extra", []) }
+                }
+            assertEquals(1, output.flushes)
+            assertFalse(output.closed)
+            assertFalse(first.closed)
+            val data = output.output.toByteArray()
+            val input = ShortSource(data)
+            format
+                .open(input, ZipReadOptions(maxArchiveBytes = data.size))
+                .use { reader ->
+                    assertEquals("目录/", reader.next()!!.name)
+                    assertEquals(entry, reader.next()!!)
+                    NativeByteBuffer
+                        .allocate(2L)
+                        .use { buffer ->
+                            buffer.writeByte(0)
+                            assertEquals(0L, reader.readInto(buffer, 0L))
+                            assertFailsWith<IndexOutOfBoundsException> {
+                                reader.readInto(buffer, 2L)
+                            }
+                            assertEquals(1L, reader.readInto(buffer, 1L))
+                            assertEquals(97.toByte(), buffer.getByte(1L))
+                        }
+                    assertEquals("empty", reader.next()!!.name)
+                    assertEquals("last", reader.next()!!.name)
+                    assertEquals("done", reader.readText())
+                    assertTrue(reader.next() == None)
+                }
+            assertFalse(input.closed)
+        }
+    }
+
+    @Test
+    fun `large binary entries use multiple codec buffers and preserve the input cursor`() {
+        val payload = Array<Byte>(65537L) { i -> ((i * i) shr 7L).toByte() }
+        val sink = ArchiveByteSink()
+        ZipArchive
+            .create(sink)
+            .use { writer ->
+                writer.addFile("1", payload)
+                writer.addFile("2", payload)
+                writer.finish()
+            }
+        val data = sink.toByteArray()
+        NativeByteBuffer
+            .allocate(data.size + 1L)
+            .use { buffer ->
+                buffer.writeByte(7)
+                buffer.writeBytes(data)
+                buffer.skip(1L)
+                ZipArchive
+                    .open(buffer)
+                    .use { reader ->
+                        assertEquals("1", reader.next()!!.name)
+                        assertEquals("2", reader.next()!!.name)
+                        assertEquals(payload.toHexString(), reader.readAllBytes().toHexString())
+                        assertTrue(reader.next() == None)
+                    }
+                assertFalse(buffer.isClosed)
+                assertEquals(0L, buffer.readableBytes)
+            }
+    }
+
+    @Test
+    fun `finish emits EOCD even when empty and close does not finish`() {
+        val output = ArchiveByteSink()
+        val provider: ArchiveProvider = ZipArchive
+        provider.create(output).close()
+        assertEquals(0L, output.toByteArray().size)
+        provider.create(output).use { writer -> writer.finish() }
+        assertEquals(
+            "504b0506000000000000000000000000000000000000",
+            output.toByteArray().toHexString()
+        )
+        val reader = provider.open(ShortSource(output.toByteArray()))
+        assertTrue(reader.next() == None)
+        reader.close()
+        reader.close()
+        assertFailsWith<IllegalStateException> { reader.next() }
+    }
+
+    @Test
+    fun `invalid metadata or options and interrupted writes stay distinguishable`() {
+        val output = ArchiveByteSink()
+        assertFailsWith<IllegalArgumentException> {
+            ZipArchive.create(output, ZipWriteOptions(level = 10))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            ZipArchive.open([], ZipReadOptions(maxArchiveBytes = -1L))
+        }
+        ZipArchive
+            .create(output)
+            .use { writer ->
+                assertFailsWith<IllegalArgumentException> { writer.addFile("", []) }
+                assertFailsWith<IllegalArgumentException> { writer.addFile("bad/", []) }
+                val link = ArchiveEntry("l", 0L, ArchiveEntryKind.SymbolicLink, Some("f"))
+                val unsupported = assertFailsWith<ArchiveException> { writer.add(link, []) }
+                assertEquals(ArchiveFailureKind.Unsupported, unsupported.kind)
+                assertEquals(0L, output.toByteArray().size)
+                val failure = assertFailsWith<ArchiveException> {
+                    writer.add(ArchiveEntry("missing", 2L), ShortSource([1]))
+                }
+                assertEquals(ArchiveFailureKind.Truncated, failure.kind)
+                assertFailsWith<IllegalStateException> { writer.finish() }
+            }
+        ZipArchive
+            .create(ShortSink(0L))
+            .use { writer ->
+                assertFailsWith<WriteZeroException> { writer.addFile("x", [1]) }
+                assertFailsWith<IllegalStateException> { writer.finish() }
+            }
+    }
+}

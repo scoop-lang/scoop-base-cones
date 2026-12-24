@@ -1,0 +1,123 @@
+package scoop.archive.tar
+
+import scoop.archive.*
+import scoop.bytes.ByteArrayBuilder
+import scoop.platform.io.readAllBytes
+import scoop.platform.memory.NativeByteBuffer
+import scoop.test.*
+import scoop.text.hexToByteArray
+
+// The same USTAR archive as the gzip vector compressed with Python lzma.compress (CRC64).
+private val xzVector = (
+    "fd377a585a000004e6d6b4460200210116000000742fe5a3e027ff00605d00321bc88e74d3a7bdaa" +
+        "e8a9f957928af0f9e9ce7c8e396f80c99f7cf9148cc3c9c2af2e7e61f538c0c885b7002839313cbc" +
+        "120b64bf036c63af47f93dd4a9a4ea74b7c038d215af5d2fb38f367d80eb6c09a02482428694bad7" +
+        "17605176b21400002c7ba953d1ffca6100017c805000000057a65ec5b1c467fb020000000004595a"
+)
+    .hexToByteArray()
+
+// xz --threads=1 --check=crc32 --block-size=512 on the first 2048 bytes.
+private val xzBlocks = (
+    "fd377a585a0000016922de360200210116000000742fe5a3e001ff00355d00321bc88e74d3a7bdaa" +
+        "e8a9f957928af0f9e9ce7c8e396f80c99f7cf9148cc3c9c2af2e7e61f538c0c885b7002839313cbc" +
+        "10a53300000000001fb2b6920200210116000000742fe5a3e001ff000b5d00309888908823688513" +
+        "9b800000290543320200210116000000742fe5a3e001ff00085d00006ffdfeb35fa800007875aab2" +
+        "0200210116000000742fe5a3e001ff00085d00006ffdfeb35fa800007875aab200044d8004238004" +
+        "20800420800400007efd1f5623d3545d040000000001595a"
+)
+    .hexToByteArray()
+
+private fun verifyXz(input: ArchiveReader) {
+    input
+        .use { reader ->
+            assertEquals("docs/hello", reader.next()!!.name)
+            assertEquals("abc", String.fromUtf8(reader.readAllBytes()))
+            assertEquals(None, reader.next())
+            assertEquals(None, reader.next())
+        }
+}
+
+@Test
+private class TarXzTests {
+    @Test
+    fun `external XZ streams with CRC64 and four independently checked CRC32 blocks`() {
+        val source = SmallInput(xzVector)
+        val input = TarXz.open(source, CompressedTarReadOptions(maxOutputBytes = 10240L))
+        assertEquals(0L, source.offset)
+        verifyXz(input)
+        assertEquals(xzVector.size, source.offset)
+        assertFalse(source.closed)
+        NativeByteBuffer
+            .allocate(xzBlocks.size)
+            .use { buffer ->
+                buffer.writeBytes(xzBlocks)
+                verifyXz(TarXz.open(buffer, CompressedTarReadOptions(maxOutputBytes = 2048L)))
+                assertEquals(0L, buffer.readableBytes)
+            }
+    }
+
+    @Test
+    fun `end of TAR still validates XZ checks, index, footer and outer size limit`() {
+        for (offset in [8L, 20L, 128L, 140L, 159L]) {
+            val bad = Array<Byte>(xzVector.size) { i ->
+                if (i == offset) (xzVector[i].toInt() xor 1).toByte() else xzVector[i]
+            }
+            val failure = assertFailsWith<ArchiveException> { verifyXz(TarXz.open(bad)) }
+            assertEquals(ArchiveFailureKind.ChecksumMismatch, failure.kind)
+        }
+        val short = Array<Byte>(xzVector.size - 1L) { i -> xzVector[i] }
+        assertEquals(
+            ArchiveFailureKind.Truncated,
+            assertFailsWith<ArchiveException> { verifyXz(TarXz.open(short)) }.kind
+        )
+        assertEquals(
+            ArchiveFailureKind.LimitExceeded,
+            assertFailsWith<ArchiveException> {
+                verifyXz(TarXz.open(xzVector, CompressedTarReadOptions(maxOutputBytes = 10239L)))
+            }
+                .kind
+        )
+    }
+
+    @Test
+    fun `compressed and incompressible chunks round trip through short writes`() {
+        val payload = ByteArrayBuilder()
+        var state = 12345U
+        for (_ in 0 until 140000) {
+            state = state * 1664525U + 1013904223U
+            payload.append((state shr 24).toByte())
+        }
+        val noise = payload.toByteArray()
+        val repeated = Array<Byte>(140000L) { i -> (i % 251L).toByte() }
+        val output = SmallOutput()
+        val format: ArchiveProvider = TarXz
+        format
+            .create(output)
+            .use { writer ->
+                writer.addFile("noise", noise)
+                writer.addFile("repeated", repeated)
+                writer.finish()
+                writer.finish()
+            }
+        assertEquals(1, output.flushes)
+        assertFalse(output.closed)
+        val result = output.data.toByteArray()
+        assertTrue(result.size < 160000L)
+        TarXz
+            .open(result)
+            .use { reader ->
+                assertEquals("noise", reader.next()!!.name)
+                checkPayload(noise, reader.readAllBytes())
+                assertEquals("repeated", reader.next()!!.name)
+                checkPayload(repeated, reader.readAllBytes())
+                assertEquals(None, reader.next())
+            }
+    }
+}
+
+private fun checkPayload(expected: Array<Byte>, actual: Array<Byte>) {
+    assertEquals(expected.size, actual.size)
+    for (i in 0L until expected.size) {
+        if (expected[i] != actual[i]) assertEquals(expected[i], actual[i])
+    }
+}

@@ -1,0 +1,121 @@
+package scoop.archive.tar
+
+import scoop.archive.*
+import scoop.text.contains
+
+// A twelve-byte POSIX numeric field fits eleven octal digits and a NUL.
+private const val USTAR_MAX: Long = 8589934591L
+
+internal struct TarRecord(val header: Array<Byte>, val extension: Array<Byte>)
+
+internal fun encodeTarEntry(entry: ArchiveEntry, format: TarFormat): TarRecord {
+    val type = when (entry.kind) {
+        case File -> '0'
+        case Directory -> '5'
+        case HardLink -> '1'
+        case SymbolicLink -> '2'
+    }
+    if (entry.name == "" || '\u0000' in entry.name)
+        throw IllegalArgumentException(Some("empty TAR name or embedded NUL"))
+    if (entry.size < 0L || (type != '0' && entry.size > 0L))
+        throw IllegalArgumentException(Some("invalid size for TAR entry"))
+    val link = entry.linkName ?: ""
+    if (type == '1' || type == '2') {
+        if (link == "" || '\u0000' in link)
+            throw IllegalArgumentException(Some("empty TAR link target or embedded NUL"))
+    } else if (entry.linkName != None)
+        throw IllegalArgumentException(Some("unexpected TAR link target"))
+
+    val mode = entry.mode ?:
+        when (type) {
+            case '5' -> 493
+            case '2' -> 511
+            else -> 420
+        }
+    if (mode < 0 || mode > 2097151) throw IllegalArgumentException(Some("invalid TAR mode"))
+    val records = StringBuilder()
+    val path = ustarPath(entry.name)
+    if (path == None) paxRecord(records, format, "path", entry.name)
+    if (link.byteLength > 100L) paxRecord(records, format, "linkpath", link)
+    if (entry.size > USTAR_MAX) paxRecord(records, format, "size", entry.size.toString())
+    val time = entry.modifiedUnixSeconds ?: 0L
+    if (time < 0L || time > USTAR_MAX) paxRecord(records, format, "mtime", time.toString())
+
+    val(prefix, name) = path ?: ("", "PaxEntry")
+    val header = encodeHeader(
+        type, name, prefix,
+        if (link.byteLength > 100L) "PaxLink" else link,
+        mode.toLong(),
+        if (entry.size > USTAR_MAX) 0L else entry.size,
+        if (time < 0L || time > USTAR_MAX) 0L else time
+    )
+    return TarRecord(header, records.toString().toByteArray())
+}
+
+private fun ustarPath(path: String): (String, String)? {
+    if (path.byteLength <= 100L) return Some(("", path))
+    if (path.byteLength > 256L) return None
+    // Split only at a slash, never inside a UTF-8 code point.
+    val bytes = path.toByteArray()
+    var i = 1L
+    while (i <= 155L && i < bytes.size - 1L) {
+        if (bytes[i].toInt() == '/'.code && bytes.size - i - 1L <= 100L)
+            return Some((tarText(bytes, 0L, i), tarText(bytes, i + 1L, bytes.size)))
+        i += 1L
+    }
+    return None
+}
+
+private fun paxRecord(records: StringBuilder, format: TarFormat, key: String, value: String) {
+    if (format == TarFormat.Ustar) unsupportedTar("TAR " + key + " does not fit Ustar")
+    val body = key.byteLength + value.byteLength + 3L
+    var length = body + 1L
+    while (body + length.toString().byteLength != length)
+        length = body + length.toString().byteLength
+    records.append(length.toString()).append(" ").append(key).append("=").append(value).append("\n")
+}
+
+internal fun paxHeader(size: Long): Array<Byte> {
+    if (size > USTAR_MAX) unsupportedTar("PAX extension is too large")
+    return encodeHeader('x', "PaxHeaders/entry", "", "", 420L, size, 0L)
+}
+
+private fun encodeHeader(
+    type: Char,
+    name: String,
+    prefix: String,
+    link: String,
+    mode: Long,
+    size: Long,
+    time: Long
+): Array<Byte> {
+    val header = MutableArray<Byte>(BLOCK_SIZE) { _ -> 0 }
+    text(header, 0L, name)
+    octal(header, 100L, 7L, mode)
+    octal(header, 108L, 7L, 0L)
+    octal(header, 116L, 7L, 0L)
+    octal(header, 124L, 11L, size)
+    octal(header, 136L, 11L, time)
+    header[156L] = type.code.toByte()
+    text(header, 157L, link)
+    text(header, 257L, "ustar")
+    text(header, 263L, "00")
+    text(header, 345L, prefix)
+    octal(header, 148L, 6L, headerChecksum(header))
+    header[155L] = 32
+    return header.copyOfPrefix(BLOCK_SIZE)
+}
+
+private fun text(header: MutableArray<Byte>, index: Long, value: String) {
+    value.toByteArray().copyInto(header, 0L, index, value.byteLength)
+}
+
+private fun octal(header: MutableArray<Byte>, start: Long, digits: Long, value: Long) {
+    var i = start + digits
+    var remaining = value
+    while (i > start) {
+        i -= 1L
+        header[i] = (48L + remaining % 8L).toByte()
+        remaining /= 8L
+    }
+}

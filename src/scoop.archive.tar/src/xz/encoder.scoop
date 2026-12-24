@@ -1,0 +1,192 @@
+package scoop.archive.tar
+
+import scoop.bytes.ByteArrayBuilder
+
+// Use independent 64 KiB LZMA2 chunks. An incompressible chunk can always be sent raw.
+private class RangeEncoder {
+    private val output = ByteArrayBuilder()
+    private var low = 0uL
+    private var range = 0xffffffffU
+    private var cache = 0U
+    private var pending = 0
+
+    // Carry into the previous byte is undecided while the leading byte is FF.
+    private fun shift() {
+        val bottom = low.toUInt()
+        val carry = (low shr 32).toUInt()
+        if (bottom < 0xff000000U || carry != 0U) {
+            output.append((cache + carry).toByte())
+            for (_ in 0 until pending)
+                output.append((255U + carry).toByte())
+            pending = 0
+            cache = bottom shr 24
+        } else
+            pending += 1
+        low = (bottom shl 8).toULong()
+    }
+
+    private fun normalize() {
+        if (range < 0x1000000U) {
+            range = range shl 8
+            shift()
+        }
+    }
+
+    fun bit(model: MutableArray<UInt>, index: Int, digit: Int) {
+        val i = index.toLong()
+        val probability = model[i]
+        val bound = (range shr 11) * probability
+        if (digit == 0) {
+            range = bound
+            model[i] = probability + ((2048U - probability) shr 5)
+        } else {
+            low += bound.toULong()
+            range -= bound
+            model[i] = probability - (probability shr 5)
+        }
+        normalize()
+    }
+
+    private fun tree(
+        model: MutableArray<UInt>,
+        base: Int,
+        width: Int,
+        value: Int,
+        reverse: Boolean = false
+    ) {
+        var node = 1
+        for (i in 0 until width) {
+            val shift = if (reverse) i else width - 1 - i
+            val digit = (value shr shift.toLong()) and 1
+            bit(model, base + node, digit)
+            node = node * 2 + digit
+        }
+    }
+
+    fun length(model: LengthModel, position: Int, length: Int) {
+        bit(model.choice, 0, if (length < 10) 0 else 1)
+        if (length < 10) {
+            tree(model.low, position * 8, 3, length - 2)
+        } else {
+            bit(model.choice, 1, if (length < 18) 0 else 1)
+            if (length < 18)
+                tree(model.middle, position * 8, 3, length - 10)
+            else
+                tree(model.high, 0, 8, length - 18)
+        }
+    }
+
+    fun distance(models: LzmaModels, length: Int, distance: Int) {
+        val value = distance - 1
+        var prefix = value
+        var width = 0L
+        while (prefix >= 4) {
+            prefix = prefix shr 1
+            width += 1L
+        }
+        val slot = width.toInt() * 2 + prefix
+        tree(models.slots, slotBase(length), 6, slot)
+        if (slot < 4) return
+        if (slot < 14) {
+            tree(models.distances, prefix shl width, width.toInt(), value, true)
+        } else {
+            for (i in width - 1L downTo 4L) {
+                range = range shr 1
+                if (((value shr i) and 1) != 0) low += range.toULong()
+                normalize()
+            }
+            tree(models.align, 0, 4, value, true)
+        }
+    }
+
+    fun finish(): Array<Byte> {
+        for (_ in 0 until 5)
+            shift()
+        return output.toByteArray()
+    }
+}
+
+/** One previous candidate per three-byte hash. Matches are capped at LZMA's 273 bytes. */
+internal class LzmaEncoder(private val bytes: Array<Byte>) {
+    private val output = RangeEncoder()
+    private val models = LzmaModels()
+    private var state = 0
+    private var previous = 1L
+
+    private fun literal(pos: Long) {
+        val context = if (pos == 0L) 0 else bytes[pos - 1L].toUByte().toInt() shr 5
+        var predicted = state >= 7
+        val prediction = if (predicted) bytes[pos - previous].toInt() else 0
+        val actual = bytes[pos].toInt()
+        var node = 1
+        for (i in 7L downTo 0L) {
+            val expected = (prediction shr i) and 1
+            val offset = if (predicted) (expected + 1) * 256 else 0
+            val digit = (actual shr i) and 1
+            output.bit(models.literals, context * 768 + offset + node, digit)
+            if (digit != expected) predicted = false
+            node = node * 2 + digit
+        }
+        state = afterLiteral(state)
+    }
+
+    private fun match(position: Int, length: Int, distance: Long) {
+        if (distance == previous) {
+            output.bit(models.repeated, state, 1)
+            output.bit(models.group0, state, 0)
+            output.bit(models.shortRep, state * 16 + position, 1)
+            output.length(models.repeatLength, position, length)
+            state = if (state < 7) 8 else 11
+        } else {
+            output.bit(models.repeated, state, 0)
+            output.length(models.length, position, length)
+            output.distance(models, length, distance.toInt())
+            previous = distance
+            state = if (state < 7) 7 else 10
+        }
+    }
+
+    private fun key(pos: Long): Long {
+        val a = bytes[pos].toInt()
+        val b = bytes[pos + 1L].toInt()
+        val c = bytes[pos + 2L].toInt()
+        return ((a * 251 * 251 + b * 251 + c) and 16383).toLong()
+    }
+
+    fun encode(): Array<Byte> {
+        val table = MutableArray<Int>(16384L) { _ -> -1 }
+        var pos = 0L
+        while (pos < bytes.size) {
+            val position = pos.toInt() and 3
+            var candidate = -1L
+            var length = 0L
+            if (pos + 2L < bytes.size) {
+                val hash = key(pos)
+                candidate = table[hash].toLong()
+                table[hash] = pos.toInt()
+                if (candidate >= 0L) {
+                    while (
+                        length <
+                            273L &&
+                            pos +
+                            length <
+                            bytes.size &&
+                            bytes[candidate + length] ==
+                            bytes[pos + length]
+                    )
+                        length += 1L
+                }
+            }
+            if (length < 3L) {
+                output.bit(models.match, state * 16 + position, 0)
+                literal(pos)
+                pos += 1L
+            } else {
+                output.bit(models.match, state * 16 + position, 1)
+                match(position, length.toInt(), pos - candidate)
+                pos += length
+            }
+        }
+        return output.finish()
+    }
+}

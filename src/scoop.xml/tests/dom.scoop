@@ -1,0 +1,106 @@
+package scoop.xml
+
+import scoop.test.*
+
+private class DtdProbe : XmlDtdValidator {
+    var seen = ""
+    public override fun validate(document: XmlDocument) {
+        seen = document.root.name
+    }
+}
+
+@Test
+private class XmlDomTests {
+    @Test
+    fun `mixed children and outer nodes retain their order`() {
+        val text = "<?xml version='1.0' encoding='utf-8' standalone='no'?>" +
+            "<!--before--><?app read?><书 id='1'>序言<章/>文本<![CDATA[<x>]]><!--inside--><?pi data?></书>" +
+            "<!--after-->"
+        val document = Xml.parse(text)
+        assertEquals(Some("utf-8"), document.declaration!!.encoding)
+        assertEquals(Some(false), document.declaration!!.standalone)
+        assertEquals(2L, document.beforeRoot.size)
+        assertEquals(1L, document.afterRoot.size)
+        val root = document.root
+        assertEquals("书", root.name)
+        assertEquals(Some("1"), root.attribute("id"))
+        assertEquals(6L, root.children.size)
+        assertEquals("章", root.elements()[0L].name)
+        assertEquals("序言文本<x>", root.textContent)
+        assertEquals(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>" +
+                "<!--before--><?app read?><书 id=\"1\">序言<章/>文本<![CDATA[<x>]]><!--inside--><?pi data?></书>" +
+                "<!--after-->",
+            Xml.stringify(document)
+        )
+    }
+
+    @Test
+    fun `character references survive line end and attribute whitespace normalization`() {
+        val root = Xml
+            .parse(
+                "\u{feff}<a t=\"a\r\nb\tc&#x9;&#10;&#13;d\">\r\n\r&#13;&#x1F600;&amp;&lt;&gt;&quot;&apos;]]&gt;</a>"
+            )
+            .root
+        assertEquals(Some("a b c\t\n\rd"), root.attribute("t"))
+        assertEquals("\n\n\r😀&<>\"']]>", root.textContent)
+    }
+
+    @Test
+    fun `programmatic DOM generation escapes text and attributes`() {
+        val root = XmlElement(
+            "record", [XmlAttribute("k", "a\r\n\t<&\"")],
+            [
+                XmlNode.Text("x&<]]>\r"),
+                XmlNode.Element(XmlElement("b", children = [XmlNode.Text("字")])),
+                XmlNode.Text("tail")
+            ]
+        )
+        val xml = Xml.stringify(XmlDocument(root))
+        assertEquals(
+            "<record k=\"a&#xD;&#xA;&#x9;&lt;&amp;&quot;\">x&amp;&lt;]]&gt;&#xD;<b>字</b>tail</record>",
+            xml
+        )
+        val parsed = Xml.parse(xml).root
+        assertEquals(root.attribute("k"), parsed.attribute("k"))
+        assertEquals("x&<]]>\r字tail", parsed.textContent)
+    }
+
+    @Test
+    fun `namespace declarations have lexical scope and apply even to earlier attributes`() {
+        val xml = "<a xmlns='urn:A' id='' xml:lang='en' p:id='two' xmlns:p='urn:P'>" +
+            "<p:item xmlns:p='urn:other'><b/></p:item><c xmlns=''/><p:item/></a>"
+        val root = Xml.parse(xml).root
+        assertEquals(Some("urn:A"), root.namespaceUri)
+        assertEquals(Some(""), root.attributeNS(None, "id"))
+        assertEquals(Some("two"), root.attributeNS(Some("urn:P"), "id"))
+        assertEquals(
+            Some("en"),
+            root.attributeNS(Some("http://www.w3.org/XML/1998/namespace"), "lang")
+        )
+        val children = root.elements()
+        assertEquals("item", children[0L].localName)
+        assertEquals(Some("urn:other"), children[0L].namespaceUri)
+        assertEquals(Some("urn:A"), children[0L].elements()[0L].namespaceUri)
+        assertTrue(children[1L].namespaceUri == None)
+        assertEquals(Some("urn:P"), children[2L].namespaceUri)
+        val roundtrip = Xml.parse(Xml.stringify(XmlDocument(root)))
+        assertEquals(Some("urn:P"), roundtrip.root.elements()[2L].namespaceUri)
+    }
+
+    @Test
+    fun `DOCTYPE identifiers remain inert and validation is explicit`() {
+        val text =
+            "<!DOCTYPE note PUBLIC \"-//Sample//EN\" \"https://example.invalid/sample.dtd\"><note/>"
+        val document = Xml.parse(text)
+        assertEquals(text, Xml.stringify(document))
+        val probe = DtdProbe()
+        document.validate(probe)
+        assertEquals("note", probe.seen)
+        assertEquals(
+            "<!DOCTYPE a SYSTEM 'file:\"x\"'><a/>",
+            Xml.stringify(Xml.parse("<!DOCTYPE a SYSTEM 'file:\"x\"'><a/>"))
+        )
+        assertEquals("<!DOCTYPE a><a/>", Xml.stringify(Xml.parse("<!DOCTYPE a><a/>")))
+    }
+}

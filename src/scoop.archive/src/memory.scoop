@@ -1,0 +1,81 @@
+package scoop.archive
+
+import scoop.bytes.ByteArrayBuilder
+import scoop.platform.io.ByteSource
+import scoop.platform.io.ByteSink
+import scoop.platform.memory.NativeByteBuffer
+
+private fun checkCount(count: Long, available: Long) {
+    if (count < 0L) throw IllegalArgumentException(Some("negative transfer count"))
+    if (count > available) throw IndexOutOfBoundsException()
+}
+
+private fun transfer(input: NativeByteBuffer, output: NativeByteBuffer, length: Long): Long {
+    if (input === output) throw IllegalArgumentException(Some("overlapping archive buffers"))
+    if (length > 0L) {
+        output.writeBytes(input.getBytes(input.readPosition, length))
+        input.skip(length)
+    }
+    return length
+}
+
+/** A forward-only reader over a range of an immutable byte array, without an upfront copy. */
+public class ArchiveByteSource public constructor(
+    private val bytes: Array<Byte>,
+    offset: Long = 0L,
+    count: Long = bytes.size - offset
+) : ByteSource {
+    private var position = offset
+    private var remaining = count
+
+    init {
+        if (offset < 0L || offset > bytes.size || count < 0L || count > bytes.size - offset)
+            throw IndexOutOfBoundsException()
+    }
+
+    public override fun readInto(buffer: NativeByteBuffer, count: Long): Long {
+        checkCount(count, buffer.writableBytes)
+        val length = if (count < remaining) count else remaining
+        buffer.writeBytes(bytes, position, length)
+        position += length
+        remaining -= length
+        return length
+    }
+}
+
+/** Borrows a native buffer and advances its read position as input is consumed. */
+public class ArchiveBufferSource public constructor(private val input: NativeByteBuffer) :
+    ByteSource {
+    public override fun readInto(buffer: NativeByteBuffer, count: Long): Long {
+        checkCount(count, buffer.writableBytes)
+        val available = input.readableBytes
+        return transfer(input, buffer, if (count < available) count else available)
+    }
+}
+
+/** Appends to a borrowed native buffer, growing it without changing its read position. */
+public class ArchiveBufferSink public constructor(private val output: NativeByteBuffer) : ByteSink {
+    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long {
+        checkCount(count, buffer.readableBytes)
+        output.ensureWritable(count)
+        return transfer(buffer, output, count)
+    }
+
+    public override fun flush() {}
+}
+
+/** In-memory destination for an archive or an individual entry. */
+public class ArchiveByteSink public constructor() : ByteSink {
+    private val bytes = ByteArrayBuilder()
+
+    public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long {
+        checkCount(count, buffer.readableBytes)
+        bytes.append(buffer.readBytes(count))
+        return count
+    }
+
+    public override fun flush() {}
+
+    /** Returns an independent snapshot. Finish the writer first for a complete archive. */
+    public fun toByteArray(): Array<Byte> = bytes.toByteArray()
+}

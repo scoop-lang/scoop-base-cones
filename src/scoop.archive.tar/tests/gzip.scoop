@@ -1,0 +1,104 @@
+package scoop.archive.tar
+
+import scoop.archive.*
+import scoop.compression.*
+import scoop.platform.io.readAllBytes
+import scoop.platform.memory.NativeByteBuffer
+import scoop.test.*
+import scoop.text.hexToByteArray
+
+// Python gzip.compress of a ten-KiB USTAR record. The gzip checksum follows eight KiB
+// of additional zero padding after the two archive end markers.
+private fun gzipVector(): Array<Byte> = (
+    "1f8b08000000000002ffedcd310a83501404c077146f10c58f9e478d904210d4dc3f5f2b49af1032" +
+        "d3ecb2cd3ee7617dbcc6699ae33265d6a47464f69d597deafbdeb6558aa28c1bbcd7ad5bf265fca7" +
+        "ae1f02000000000000000080dff301e191dc7700280000"
+)
+    .hexToByteArray()
+
+private fun readGzip(reader: ArchiveReader) {
+    reader
+        .use { input ->
+            assertEquals("docs/hello", input.next()!!.name)
+            assertEquals("abc", String.fromUtf8(input.readAllBytes()))
+            assertEquals(None, input.next())
+        }
+}
+
+@Test
+private class TarGzipTests {
+    @Test
+    fun `a decompression source remains usable after the raw TAR cursor closes`() {
+        val input = SmallInput(gzipVector())
+        DecompressionSource(input, DecompressionOptions(CompressionFormat.Gzip), 16L)
+            .use { source ->
+                readGzip(TarArchive.open(source))
+                assertEquals(8192L, source.readAllBytes().size)
+            }
+        assertFalse(input.closed)
+    }
+
+    @Test
+    fun `the gzip shortcut consumes padding and validates trailers on short input`() {
+        val vector = gzipVector()
+        val source = SmallInput(vector)
+        val reader = TarGzip.open(source)
+        assertEquals(0L, source.offset)
+        readGzip(reader)
+        assertFalse(source.closed)
+        assertEquals(vector.size, source.offset)
+        val damaged = Array<Byte>(vector.size) { i ->
+            if (i == vector.size - 8L) (vector[i].toInt() xor 1).toByte() else vector[i]
+        }
+        val checksum = assertFailsWith<CompressionException> {
+            readGzip(TarGzip.open(SmallInput(damaged)))
+        }
+        assertEquals(CompressionFailureKind.InvalidData, checksum.kind)
+        val truncated = Array<Byte>(vector.size - 1L) { i -> vector[i] }
+        val missing = assertFailsWith<CompressionException> { readGzip(TarGzip.open(truncated)) }
+        assertEquals(CompressionFailureKind.Truncated, missing.kind)
+    }
+
+    @Test
+    fun `outer byte limits cover decoded padding independently of archive limits`() {
+        val bytes = gzipVector()
+        readGzip(TarGzip.open(bytes, CompressedTarReadOptions(maxOutputBytes = 10240L)))
+        val limit = assertFailsWith<CompressionException> {
+            readGzip(TarGzip.open(bytes, CompressedTarReadOptions(maxOutputBytes = 10239L)))
+        }
+        assertEquals(CompressionFailureKind.OutputLimit, limit.kind)
+        val options = CompressedTarReadOptions(TarReadOptions(ArchiveLimits(maxEntryBytes = 2L)))
+        TarGzip
+            .open(bytes, options)
+            .use { reader ->
+                val error = assertFailsWith<ArchiveException> { reader.next() }
+                assertEquals(ArchiveFailureKind.LimitExceeded, error.kind)
+            }
+    }
+
+    @Test
+    fun `gzip writers finish both formats once and leave endpoints open`() {
+        val sink = SmallOutput()
+        val options = TarGzipWriteOptions(TarWriteOptions(TarFormat.Ustar), GzipOptions(level = 1))
+        TarGzip
+            .create(sink, options)
+            .use { writer ->
+                writer.addFile("docs/hello", "abc".toByteArray())
+                writer.finish()
+                writer.finish()
+            }
+        assertEquals(1, sink.flushes)
+        assertFalse(sink.closed)
+        val bytes = sink.data.toByteArray()
+        val decoded = decompress(bytes, DecompressionOptions(CompressionFormat.Gzip))
+        assertEquals(2048L, decoded.size)
+        readGzip(TarArchive.open(decoded))
+        NativeByteBuffer
+            .allocate(bytes.size)
+            .use { buffer ->
+                buffer.writeBytes(bytes)
+                readGzip(TarGzip.open(buffer))
+                assertEquals(0L, buffer.readableBytes)
+            }
+    }
+}

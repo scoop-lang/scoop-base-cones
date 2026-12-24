@@ -1,0 +1,112 @@
+package scoop.archive.zip
+
+import scoop.archive.*
+import scoop.compression.*
+import scoop.platform.io.ByteSource
+import scoop.platform.memory.NativeByteBuffer
+
+internal class ZipReader(private var bytes: Array<Byte>, private var records: Array<ZipRecord>) :
+    ArchiveReader {
+    private val scratch = NativeByteBuffer.allocate(8192L)
+    private var index = 0L
+    private var current: ByteSource? = None
+    private var inflater: DecompressionSource? = None
+    private var crc = ArchiveCrc32()
+    private var remaining = 0L
+
+    private fun requireOpen() {
+        if (scratch.isClosed) throw IllegalStateException(Some("ZIP reader is closed"))
+    }
+
+    public override fun next(): ArchiveEntry? {
+        requireOpen()
+        try {
+            // Also check entries the caller skipped, including empty DEFLATE streams.
+            while (remaining > 0L) {
+                scratch.clear()
+                readInto(scratch, scratch.capacity)
+            }
+            if (index == records.size) return None
+            val record = records[index]
+            index += 1L
+            val slice = ArchiveByteSource(bytes, record.data, record.compressedSize)
+            crc = ArchiveCrc32()
+            remaining = record.entry.size
+            if (record.method == ZipMethod.Stored) {
+                current = Some(slice)
+            } else {
+                val options = DecompressionOptions(
+                    CompressionFormat.RawDeflate,
+                    maxOutputBytes = Some(remaining)
+                )
+                val decoder = DecompressionSource(slice, options)
+                inflater = Some(decoder)
+                current = Some(decoder)
+            }
+            if (remaining == 0L) checkEnd()
+            return Some(record.entry)
+        } catch (error: Throwable) {
+            close()
+            throw error
+        }
+    }
+
+    public override fun readInto(buffer: NativeByteBuffer, count: Long): Long {
+        requireOpen()
+        if (count < 0L) throw IllegalArgumentException(Some("negative byte count"))
+        if (count > buffer.writableBytes) throw IndexOutOfBoundsException()
+        if (count == 0L || remaining == 0L) return 0L
+        try {
+            val request = if (count < remaining) count else remaining
+            val start = buffer.writePosition
+            val got = decode(buffer, if (request > 8192L) 8192L else request)
+            if (got == 0L) truncatedZip("short ZIP payload")
+            crc.update(buffer, start, got)
+            remaining -= got
+            if (remaining == 0L) checkEnd()
+            return got
+        } catch (error: Throwable) {
+            close()
+            throw error
+        }
+    }
+
+    private fun decode(buffer: NativeByteBuffer, count: Long): Long {
+        try {
+            return current!!.readInto(buffer, count)
+        } catch (error: CompressionException) {
+            when (error.kind) {
+                case Truncated -> truncatedZip(error.detail)
+                case InvalidData -> badZip(error.detail)
+                case OutputLimit -> badZip("ZIP payload exceeds declared size")
+                else -> throw error
+            }
+        }
+    }
+
+    private fun checkEnd() {
+        // The last output byte can precede the final DEFLATE block. Require its EOF
+        // even when the caller reads exactly the declared number of bytes.
+        if (records[index - 1L].method == ZipMethod.Deflate) {
+            scratch.clear()
+            if (decode(scratch, 1L) != 0L) badZip("ZIP payload exceeds declared size")
+            inflater!!.close()
+            inflater = None
+        }
+        current = None
+        if (crc.value != records[index - 1L].crc)
+            throw ArchiveException(ArchiveFailureKind.ChecksumMismatch, "ZIP entry CRC-32 mismatch")
+    }
+
+    public override fun close() {
+        bytes = []
+        records = []
+        current = None
+        try {
+            inflater?.close()
+        } finally {
+            inflater = None
+            scratch.close()
+        }
+    }
+}
