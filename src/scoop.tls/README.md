@@ -12,6 +12,10 @@
 | 协议选项与结果 | `TlsOptions`、`TlsPeerName`、`TlsConnectionInfo` |
 | 结束连接 | `shutdownGracefully`、`close` |
 
+## Android 的系统信任
+
+Android 宿主使用 `scoop.tls 0.1.5` 和 `scoop.jni 0.1.0`。在第一次建立系统信任连接前，从当前 JNI 方法的 `env: JniEnv` 调用 `@Unsafe { installAndroidSystemTrust(env.getJavaVM()) }`。注册的 VM 需要在全部连接关闭前保持有效。验证使用 Android 默认 X509TrustManager，遵守应用的网络安全配置，并验证会话的 DNS 或 IP 身份。没有 VM 的独立进程可传入显式的 `TlsTrustSource.Store`。详见 [Android 说明](../../docs/ANDROID.md)。
+
 ## 依赖与入门
 
 在应用的 `Cone.toml` 中声明直接使用的库：

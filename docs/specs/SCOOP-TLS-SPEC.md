@@ -94,6 +94,8 @@ Linux 的 System 装载目标运行环境的系统 CA 配置，保留加载失�
 
 Windows 的 System 使用 Crypt32 的当前用户证书链引擎和 SSL 服务端策略，消费 Windows 的用户／机器信任配置；不把根证书导出到 OpenSSL 后另行验证。叶证书与对端提供的中间证书仅作为待验证输入，不能因此成为信任锚。通过 `CertGetCertificateChain` 指定 serverAuth 用途，再以 `CertVerifyCertificateChainPolicy(CERT_CHAIN_POLICY_SSL)` 检查平台链策略及名称；验证当前时间，保留实际 Windows 错误码与 UTF-8 描述。构建链时禁止 AIA、根证书自动更新和其他 URL 网络获取，维持离线验证合同；不忽略未知 CA、过期、用途或名称错误。对应 API 及离线 flags 见 [Microsoft 链构建说明](https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certgetcertificatechain)和 [SSL 策略说明](https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certverifycertificatechainpolicy)。
 
+Android API 30 起，应用通过 `installAndroidSystemTrust(vm: JavaVM)` 提供启动宿主的 VM。System 验证在实际工作线程获取其 JNIEnv，仅在该线程尚未附着时附着并于退出验证时分离。使用 [TrustManagerFactory](https://developer.android.com/reference/javax/net/ssl/TrustManagerFactory) 的默认 X509TrustManager 和 [X509TrustManagerExtensions.checkServerTrusted](https://developer.android.com/reference/android/net/http/X509TrustManagerExtensions) 验证服务端链及主机的应用网络策略，另按会话参数校验 DNS 或 IP SAN。未安装 VM 的独立进程执行 System 验证时明确失败，可使用显式 Store。不会因平台拒绝而改用其他 CA 集合。
+
 HMOS 的 System 使用 API 26 的 `OH_NetStack_CreateAndVerifySortedCertChain`，传入叶证书、对端中间证书和实际名称，生产调用不指定自建 CA；系统负责当前预置／用户 CA 与应用 Network Security Configuration。适配层对系统返回的已验证链补充 serverAuth 用途检查，并按会话的严格名称规则拒绝部分通配符；不再次执行完整链验证，也不把对端证书当成信任锚。验证保持离线边界，系统调用及返回链释放使用 `libnet_ssl` 的公开 API。原生失败保留错误码，不能自动切换 CA 来源或省略名称检查。
 
 当前 API 26 系统接口按 DNS 解释 hostname，实测会以 `2305062` 拒绝匹配的 IP SAN。HMOS 当前系统信任的可用范围为 DNS；IP 连接可显式选择 `TlsTrustSource.Store`，由 OpenSSL 完整验证信任链、serverAuth 与 IP SAN。System 路径保留平台拒绝，不将其转为成功；后续系统接口修复须经过设备验收再扩大支持范围。

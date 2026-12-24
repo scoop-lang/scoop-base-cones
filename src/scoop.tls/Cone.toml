@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.tls"
-version = "0.1.4"
+version = "0.1.5"
 kind = "library"
 description = "TLS 握手、证书验证与加密字节流"
 categories = ["base", "network"]
@@ -13,10 +13,26 @@ repository = "https://github.com/scoop-lang/scoop-base-cones"
 homepage = "https://scoop-lang.org/"
 documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.tls/README.md"
 readme = "README.md"
+supported-targets = [
+    "aarch64-apple-darwin",
+    "aarch64-apple-ios",
+    "aarch64-apple-ios-sim",
+    "aarch64-linux-android",
+    "aarch64-unknown-linux-gnu",
+    "aarch64-unknown-linux-musl",
+    "aarch64-unknown-linux-ohos",
+    "armv7-unknown-linux-gnueabihf",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc-ucrt",
+    "x86_64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "x86_64-w64-windows-llvm-mingw-msvcrt",
+    "x86_64-w64-windows-llvm-mingw-ucrt",
+]
 
 [[sources]]
 path = "src"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [[test.sources]]
 path = "test-platform/desktop"
@@ -25,7 +41,12 @@ when = { os = ["darwin", "linux", "windows"] }
 [[test.sources]]
 path = "tests"
 
+[[sources]]
+path = "platform/android"
+when = { os = "android" }
+
 [dependencies]
+"scoop:scoop.jni" = { version = "0.1.0", when = { os = "android" } }
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
 "scoop:scoop.crypto" = "0.1.0"
@@ -88,6 +109,10 @@ when = { os = ["darwin", "ios"] }
 [[native.sources]]
 path = "native/verification_windows.c"
 when = { os = "windows" }
+
+[[native.sources]]
+path = "native/verification_android.c"
+when = { os = "android" }
 
 [[native.sources]]
 path = "native/verification_hmos.c"
