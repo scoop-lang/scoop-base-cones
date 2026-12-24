@@ -23,6 +23,7 @@ members = [
     "src/scoop.http.client",
     "src/scoop.http.server",
     "src/scoop.idna",
+    "src/scoop.jni",
     "src/scoop.json",
     "src/scoop.log",
     "src/scoop.log.console",
@@ -67,6 +68,7 @@ default = "https://registry.scoop-lang.org/"
 "scoop:scoop.charset" = { path = "src/scoop.charset" }
 "scoop:scoop.idna" = { path = "src/scoop.idna" }
 "scoop:scoop.url" = { path = "src/scoop.url" }
+"scoop:scoop.jni" = { path = "src/scoop.jni" }
 "scoop:scoop.json" = { path = "src/scoop.json" }
 "scoop:scoop.terminal" = { path = "src/scoop.terminal" }
 "scoop:scoop.log" = { path = "src/scoop.log" }

@@ -7,3 +7,4 @@ vendor/text_backend/idna/IdnaMappingTable.txt whitespace=-blank-at-eof
 vendor/text_backend/idna/IdnaTestV2.txt whitespace=-blank-at-eol
 vendor/miniaudio/miniaudio.h whitespace=-blank-at-eol
 src/scoop.db.sqlite/vendor/sqlite/*.[ch] -text whitespace=-blank-at-eol
+src/scoop.jni/vendor/jni.h -text whitespace=-blank-at-eof

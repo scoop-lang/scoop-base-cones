@@ -1,0 +1,28 @@
+package scoop.jni
+
+import scoop.test.*
+
+@Test
+private class JniValueTest {
+    @Test
+    fun `primitive arguments preserve bit widths and signed zero`() {
+        assertEquals(1uL, JniValue.boolean(true).bits)
+        assertEquals(255uL, JniValue.byte((-1).toByte()).bits)
+        assertEquals(65535uL, JniValue.short((-1).toShort()).bits)
+        assertEquals(0xd83duL, JniValue.char(0xd83d.toUShort()).bits)
+        assertEquals(0xffffffffuL, JniValue.int(-1).bits)
+        assertEquals(ULong.MAX_VALUE, JniValue.long(-1L).bits)
+        assertEquals(0x80000000uL, JniValue.float(-0.0f).bits)
+        assertEquals(0x8000000000000000uL, JniValue.double(-0.0).bits)
+        @Unsafe {
+            assertEquals(0uL, JniValue.reference(None).bits)
+        }
+    }
+
+    @Test
+    fun `reject out of range jsize and non ASCII symbols`() {
+        assertEquals(Int.MAX_VALUE, jniSize(Int.MAX_VALUE.toLong()))
+        assertFailsWith<IllegalArgumentException> { jniSize(Int.MAX_VALUE.toLong() + 1L) }
+        assertFailsWith<IllegalArgumentException> { checkSymbol("字段") }
+    }
+}

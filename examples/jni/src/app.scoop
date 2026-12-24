@@ -1,0 +1,108 @@
+package examples.jni
+
+import scoop.jni.*
+import scoop.platform.concurrent.Thread
+
+@CLayout
+private struct AppApi(
+    val invoke: FunPtr<(Ptr<Unit>, Ptr<Unit>, Ptr<Unit>, Ptr<Unit>, Ptr<Unit>) -> Ptr<Unit>?>,
+    val context: Ptr<Unit>
+)
+
+@Unsafe
+private fun onWorker(vm: JavaVM, type: Ptr<Unit>, method: JniMethod) {
+    if (vm.getEnv() != None) throw IllegalStateException()
+    val env = vm.attachCurrentThread()
+    try {
+        if (env.callLongMethod(type, method, [JniValue.long(41L)]) != 42L) {
+            throw IllegalStateException()
+        }
+    } finally {
+        vm.detachCurrentThread()
+    }
+}
+
+@Unsafe
+private fun run(env: JniEnv, type: Ptr<Unit>, input: Ptr<Unit>, data: Ptr<Unit>): Ptr<Unit> {
+    val vm = env.getJavaVM()
+    if (vm.getEnv()!!.raw != env.raw || env.version() < 0x10006) throw IllegalStateException()
+
+    val invalid = env.newString([0xd800.toUShort()])
+    try {
+        if (env.utf16(invalid)[0L] != 0xd800.toUShort()) throw IllegalStateException()
+        try {
+            env.string(invalid)
+            throw IllegalStateException()
+        } catch (_: CharacterCodingException) {
+            if (env.exceptionCheck()) throw IllegalStateException()
+        }
+    } finally {
+        env.deleteLocalRef(invalid)
+    }
+
+    val worker = env.getStaticMethodID(type, "increment", "(J)J")
+    val shared = env.newGlobalRef(type)
+    try {
+        if (!env.isSameObject(Some(type), Some(shared))) throw IllegalStateException()
+        Thread
+            .start {
+                @Unsafe {
+                    onWorker(vm, shared, worker)
+                }
+            }
+            .use { thread -> thread.join() }
+    } finally {
+        env.deleteGlobalRef(shared)
+    }
+
+    val result = env.newString(env.string(input))
+    val copy = env.newByteArray(env.bytes(data))
+    val stringClass = env.findClass("java/lang/String")
+    try {
+        if (!env.isInstanceOf(result, stringClass)) throw IllegalStateException()
+        val constructor = env.getMethodID(stringClass, "<init>", "(Ljava/lang/String;)V")
+        val text = env.newObject(stringClass, constructor, [JniValue.reference(Some(result))])
+        try {
+            val equals = env.getMethodID(stringClass, "equals", "(Ljava/lang/Object;)Z")
+            if (!env.callBooleanMethod(text, equals, [JniValue.reference(Some(input))]))
+                throw IllegalStateException()
+        } finally {
+            env.deleteLocalRef(text)
+        }
+        val length = env.getMethodID(stringClass, "length", "()I")
+        if (env.callIntMethod(result, length).toLong() != env.utf16(input).size)
+            throw IllegalStateException()
+        val verify = env
+            .getStaticMethodID(type, "verify", "(Ljava/lang/String;[B)Ljava/lang/String;")
+        return env
+            .callObjectMethod(
+                type, verify,
+                [JniValue.reference(Some(result)), JniValue.reference(Some(copy))]
+            )!!
+    } finally {
+        env.deleteLocalRef(stringClass)
+        env.deleteLocalRef(copy)
+        env.deleteLocalRef(result)
+    }
+}
+
+@Unsafe
+fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
+    val callback = foreignCallback<
+        (Ptr<Unit>, Ptr<Unit>, Ptr<Unit>, Ptr<Unit>, Ptr<Unit>) -> Ptr<Unit>?
+    >(
+        { raw: Ptr<Unit>, type: Ptr<Unit>, input: Ptr<Unit>, data: Ptr<Unit> ->
+            try {
+                @Unsafe {
+                    return@foreignCallback Some(run(JniEnv(raw), type, input, data))
+                }
+            } catch (_error: Throwable) {
+                // A pending Java exception must be returned to the original Java caller.
+                return@foreignCallback None
+            }
+        },
+        4L,
+        ForeignCallbackMode.Reusable
+    )
+    outAppApi.cast<AppApi>().store(AppApi(callback.function, callback.context))
+}

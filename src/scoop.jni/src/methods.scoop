@@ -1,0 +1,148 @@
+package scoop.jni
+
+/** An opaque method ID. It lives as long as its declaring Java class remains loaded. */
+public struct JniMethod(
+    /** A non-null jmethodID. */
+    val id: Ptr<Unit>,
+    /** Static methods take a jclass as the call target. */
+    val isStatic: Boolean
+)
+
+/** A single JNI argument. References are borrowed and must outlive the call. */
+@CLayout
+public struct JniValue(
+    /** The little-endian bits of one jvalue. */
+    val bits: ULong
+) {
+    /** Typed constructors for Java primitive and reference arguments. */
+    public companion object {
+        /** Java boolean (Z). */
+        public fun boolean(value: Boolean): JniValue = JniValue(if (value) 1uL else 0uL)
+        /** Java byte (B). */
+        public fun byte(value: Byte): JniValue = JniValue(value.toUByte().toULong())
+        /** Java short (S). */
+        public fun short(value: Short): JniValue = JniValue(value.toUShort().toULong())
+        /** One Java char (C), a single UTF-16 code unit. */
+        public fun char(value: UShort): JniValue = JniValue(value.toULong())
+        /** Java int (I). */
+        public fun int(value: Int): JniValue = JniValue(value.toUInt().toULong())
+        /** Java long (J). */
+        public fun long(value: Long): JniValue = JniValue(value.toULong())
+        /** Java float (F). */
+        public fun float(value: Float): JniValue = int(value.toBits())
+        /** Java double (D). */
+        public fun double(value: Double): JniValue = long(value.toBits())
+        /** An object or array reference. None passes Java null. */
+        @Unsafe public fun reference(value: Ptr<Unit>?): JniValue = JniValue(
+            when (value) {
+                case Some(val pointer) -> pointer.toULong()
+                case None -> 0uL
+            }
+        )
+    }
+}
+
+// JNI symbolic names use modified UTF-8. Restrict this convenience API to their ASCII subset.
+internal fun checkSymbol(value: String) {
+    if (value.byteLength != value.charLength)
+        throw IllegalArgumentException(Some("JNI symbol must be ASCII"))
+}
+
+/** Looks up a class by slash-separated ASCII name and returns a local reference. */
+@Unsafe public fun JniEnv.findClass(name: String): Ptr<Unit> {
+    checkSymbol(name)
+    return name
+        .withCString { symbol ->
+            @Unsafe {
+                return@withCString requireRef(nativeFindClass(raw, symbol), "FindClass")
+            }
+        }
+}
+
+/** Returns a local reference to the object's runtime class. */
+@Unsafe public fun JniEnv.getObjectClass(value: Ptr<Unit>): Ptr<Unit> = requireRef(
+    nativeClass(raw, value),
+    "GetObjectClass"
+)
+
+/** Tests whether the non-null object can be cast to type. */
+@Unsafe public fun JniEnv.isInstanceOf(value: Ptr<Unit>, type: Ptr<Unit>): Boolean = nativeInstance(
+    raw,
+    value,
+    type
+)
+
+/** Looks up an instance method using an ASCII name and JVM descriptor. */
+@Unsafe public fun JniEnv.getMethodID(type: Ptr<Unit>, name: String, signature: String): JniMethod =
+    findMethod(type, name, signature, false)
+
+/** Looks up a static method using an ASCII name and JVM descriptor. */
+@Unsafe public fun JniEnv.getStaticMethodID(
+    type: Ptr<Unit>,
+    name: String,
+    signature: String
+): JniMethod = findMethod(type, name, signature, true)
+
+@Unsafe private fun JniEnv.findMethod(
+    type: Ptr<Unit>,
+    name: String,
+    signature: String,
+    isStatic: Boolean
+): JniMethod {
+    checkSymbol(name)
+    checkSymbol(signature)
+    val result = name
+        .withCString { symbol ->
+            @Unsafe {
+                return@withCString signature
+                    .withCString { descriptor ->
+                        @Unsafe {
+                            return@withCString nativeMethod(raw, type, symbol, descriptor, isStatic)
+                        }
+                    }
+            }
+        }
+    return JniMethod(requireRef(result, "JNI method lookup"), isStatic)
+}
+
+/** Runs an instance constructor looked up as <init> and returns a new local reference. */
+@Unsafe public fun JniEnv.newObject(
+    type: Ptr<Unit>,
+    constructor: JniMethod,
+    args: Array<JniValue> = []
+): Ptr<Unit> {
+    if (constructor.isStatic) throw IllegalArgumentException(Some("static constructor"))
+    val result = args
+        .withDataPointer { data, _ ->
+            @Unsafe {
+                return@withDataPointer nativeCreate(raw, type, constructor.id, data)
+            }
+        }
+    return requireRef(result, "NewObjectA")
+}
+
+@Extern(name = "scoop_jni_find_class")
+private fun nativeFindClass(env: Ptr<Unit>, name: Ptr<Byte>): Ptr<Unit>?
+
+@Extern(name = "scoop_jni_class")
+private fun nativeClass(env: Ptr<Unit>, value: Ptr<Unit>): Ptr<Unit>?
+
+@Extern(name = "scoop_jni_is_instance")
+private fun nativeInstance(env: Ptr<Unit>, value: Ptr<Unit>, type: Ptr<Unit>): Boolean
+
+@Extern(name = "scoop_jni_method")
+private fun nativeMethod(
+    env: Ptr<Unit>,
+    type: Ptr<Unit>,
+    name: Ptr<Byte>,
+    signature: Ptr<Byte>,
+    isStatic: Boolean
+): Ptr<Unit>?
+
+@Extern(name = "scoop_jni_create")
+private fun nativeCreate(
+    env: Ptr<Unit>,
+    type: Ptr<Unit>,
+    constructor: Ptr<Unit>,
+    args: Ptr<JniValue>
+): Ptr<Unit>?
