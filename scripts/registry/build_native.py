@@ -99,7 +99,7 @@ def main():
     if target in CROSS_SYSROOTS:
         variable, default = CROSS_SYSROOTS[target]
         flags = ["--cc", llvm / "clang", "--native-sysroot", os.environ.get(variable, default)]
-    elif target.endswith("-ohos"):
+    elif target.endswith(("-android", "-ohos")):
         flags = [
             "--cc",
             llvm / "clang",

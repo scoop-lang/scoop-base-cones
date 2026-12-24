@@ -106,7 +106,7 @@ jobs:
       - uses: ./tools/.github/actions/install-scoop
         with:
           version: ${{ env.SCOOP_VERSION }}
-          target: ${{ matrix.os == 'hmos' && matrix.target || '' }}
+          target: ${{ (matrix.os == 'hmos' || matrix.os == 'android') && matrix.target || '' }}
       - if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
         with:

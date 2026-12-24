@@ -18,6 +18,7 @@ from native_inputs import (
     native_assets,
     recipe,
 )
+from previous_inputs import PREVIOUS, restore_inputs
 
 
 def read_manifest(directory):
@@ -88,20 +89,22 @@ def plan(project, compiler, tag):
         facts[wasm["canonical"]] = {k: wasm[k] for k in ("os", "arch", "env")}
     if targets == []:
         raise ValueError(f"{tag} has no supported targets")
+    previous = PREVIOUS.get(tag)
     matrix = []
     for target in sorted(facts if targets is None else targets):
         if target not in facts:
             raise ValueError(f"{tag} requires a toolchain that supports {target}")
         f = facts[target]
         needed = recipes(manifest, f)
-        if needed:
+        if needed and (not previous or f["os"] == "android"):
             runner = (
                 "ubuntu-26.04"
                 if f["os"] == "wasi" or (wasm and target == wasm["canonical"])
                 else {
                     "darwin": "xcode-27",
                     "ios": "xcode-27",
-                    "hmos": "xcode-27",
+                    "android": "ubuntu-26.04",
+                    "hmos": "ubuntu-26.04",
                     "linux": "ubuntu-26.04-arm" if f["arch"] == "aarch64" else "ubuntu-26.04",
                     "windows": "windows-2025",
                 }[f["os"]]
@@ -113,6 +116,7 @@ def plan(project, compiler, tag):
         "group": group,
         "name": name,
         "version": cone["version"],
+        "previous": previous,
         "targets": targets,
         "facts": {t: facts[t] for t in (targets or facts)},
         "matrix": {"include": matrix},
@@ -175,6 +179,8 @@ def package(project, data, native, output):
                 ".git", ".scoop", "target", "__pycache__", ".ruff_cache", "Cone.lock"
             ),
         )
+        if data.get("previous"):
+            restore_inputs(data, native)
         stage(source, data, native)
         subprocess.run(
             ["scoop-pm", "package", source, "--workspace", "--offline", "--target-dir", tmp],
