@@ -25,5 +25,6 @@
 
 ## 移动平台
 
+- [Android ARM64 的包与宿主约定](ANDROID.md)和 [JNI 互操作](../src/scoop.jni/README.md)适用于 Android API 30 起的移植。
 - [iOS 移植缺口](scoop-ios/LIBRARY-GAPS.md)和[移植计划](scoop-ios/LIBRARY-PORT-PLAN.md)记录设备与模拟器的依赖和验证步骤。
 - 鸿蒙平台从[移植调研](harmonyos/LIBRARY-PORT.md)和[基础库接入](harmonyos/BASE-LIBRARIES.md)开始，分项记录见[异步 I/O](harmonyos/ASYNCIO.md)、[终端与 Unix 接口](harmonyos/TERMINAL-OS.md)和 [TLS](harmonyos/TLS.md)。

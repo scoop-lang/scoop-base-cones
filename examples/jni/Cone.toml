@@ -1,0 +1,15 @@
+schema = 1
+[cone]
+group = "examples"
+name = "jni-probe"
+kind = "native-app"
+version = "0.1.0"
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+"scoop:scoop.jni" = { path = "../../src/scoop.jni", version = "0.1.0" }
+"scoop:scoop.platform" = { path = "../../src/scoop.platform", version = "0.1.7" }
+
+[overrides]
+"scoop:scoop.platform" = { path = "../../src/scoop.platform" }
+"scoop:scoop.std" = { path = "../../src/scoop.std" }

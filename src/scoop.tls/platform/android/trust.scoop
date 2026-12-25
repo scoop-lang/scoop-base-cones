@@ -1,0 +1,14 @@
+package scoop.tls
+
+import scoop.jni.JavaVM
+
+/**
+ * Provides the Android host VM for TlsTrustSource.System. Call before starting TLS work.
+ * The VM must outlive the application and all its verification threads.
+ */
+@Unsafe public fun installAndroidSystemTrust(vm: JavaVM) {
+    nativeInstallTrust(vm.raw)
+}
+
+@Extern(name = "scoop_tls_android_set_vm")
+private fun nativeInstallTrust(vm: Ptr<Unit>)

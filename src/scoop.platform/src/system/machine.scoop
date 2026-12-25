@@ -7,7 +7,9 @@ internal fun currentOperatingSystem(): OperatingSystem {
             case 0 -> OperatingSystem.Darwin
             case 1 -> OperatingSystem.Linux
             case 2 -> OperatingSystem.Windows
-            else -> OperatingSystem.Hmos
+            case 3 -> OperatingSystem.Hmos
+            case 4 -> OperatingSystem.Android
+            else -> OperatingSystem.Unknown
         }
     }
 }

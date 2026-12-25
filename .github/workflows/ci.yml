@@ -112,6 +112,11 @@ jobs:
         run: |
           cd "${TEST_WORKSPACE:-$GITHUB_WORKSPACE}"
           python "$GITHUB_WORKSPACE/scripts/check_workspace.py" "$TARGET" --driver "$DRIVER"
+      - name: Check JNI with a real JVM
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: |
+          scoop test src/scoop.jni --release
+          bash examples/jni/run.sh
       - name: Run release-mode Cone tests
         run: |
           cd "${TEST_WORKSPACE:-$GITHUB_WORKSPACE}"
@@ -189,6 +194,9 @@ jobs:
           - target: armv7-unknown-linux-gnueabihf
             sdk: libc6-dev-armhf-cross
             recipes: '["compression","pcre2","openssl"]'
+          - target: aarch64-linux-android
+            sdk: linux-libc-dev
+            recipes: '["compression","pcre2","openssl"]'
           - target: wasm32-wasip1
             sdk: wasi-libc
             recipes: '["compression","pcre2"]'
@@ -217,6 +225,13 @@ jobs:
       - uses: ./.github/actions/install-scoop
         with:
           version: ${{ needs.scoop.outputs.version }}
+      - name: Install the ARM64 Android SDK and host generators
+        if: matrix.target == 'aarch64-linux-android'
+        run: |
+          scoopup target add aarch64-linux-android --skip-docs
+          for name in cli codec db; do
+            scoop install "scoop:scoop-$name-generator:0.1.0"
+          done
       - name: Use the target triple for ARMv7 and WASI compression builds on Scoop 0.1.6
         if: needs.scoop.outputs.version == '0.1.6'
         run: git -C .compiler apply ../scripts/registry/scoop-0.1.6-cross-compression.patch
@@ -231,7 +246,11 @@ jobs:
           python scripts/registry/build_native.py .compiler "$work" "$TARGET"
           mkdir "$work/$TARGET"
           tar xf "$work/$TARGET.tar" -C "$work/$TARGET"
-          python scripts/registry/test_target.py "$TARGET" "$work" "$work/test-base" --package-only
+          if [[ "$TARGET" == aarch64-linux-android ]]; then
+            python scripts/registry/test_target.py "$TARGET" "$work" "$work/test-base"
+          else
+            python scripts/registry/test_target.py "$TARGET" "$work" "$work/test-base" --package-only
+          fi
 
   package:
     needs: scoop

@@ -1,0 +1,135 @@
+package scoop.jni
+
+/**
+ * A failed JNI operation. A Java exception, if present, remains pending on the current thread.
+ */
+public class JniException public constructor(message: String) : Exception(Some(message))
+
+/**
+ * A thread-local JNI environment borrowed from a native call or obtained from JavaVM.
+ * All handles passed to the unsafe operations must still be valid.
+ */
+public struct JniEnv(
+    /** The JNIEnv pointer of the calling thread. */
+    val raw: Ptr<Unit>
+) {
+    /** Returns the VM's JNI version, with the major version in the upper 16 bits. */
+    @Unsafe public fun version(): Int = nativeVersion(raw)
+
+    /** Returns a VM handle that can also be used on other threads. */
+    @Unsafe public fun getJavaVM(): JavaVM = JavaVM(
+        nativeVM(raw) ?: throw JniException("GetJavaVM failed")
+    )
+
+    /** Tests for a pending Java exception without creating a reference. */
+    @Unsafe public fun exceptionCheck(): Boolean = nativeExceptionCheck(raw)
+
+    /** Returns a local reference to the pending throwable without clearing it. */
+    @Unsafe public fun exceptionOccurred(): Ptr<Unit>? = nativeExceptionOccurred(raw)
+
+    /** Clears the pending Java exception on this thread. */
+    @Unsafe public fun exceptionClear() {
+        nativeExceptionClear(raw)
+    }
+
+    /** Makes an existing throwable pending for the caller in Java. */
+    @Unsafe public fun throwException(error: Ptr<Unit>) {
+        if (nativeThrow(raw, error) != 0) throw JniException("Throw failed")
+    }
+
+    /** Keeps a non-null object alive across native calls and thread changes. */
+    @Unsafe public fun newGlobalRef(value: Ptr<Unit>): Ptr<Unit> = requireRef(
+        nativeGlobal(raw, value),
+        "NewGlobalRef"
+    )
+
+    /** Releases a global reference exactly once. */
+    @Unsafe public fun deleteGlobalRef(value: Ptr<Unit>) {
+        nativeDeleteGlobal(raw, value)
+    }
+
+    /** Releases a local reference on its creating thread. */
+    @Unsafe public fun deleteLocalRef(value: Ptr<Unit>) {
+        nativeDeleteLocal(raw, value)
+    }
+
+    /** Compares Java identity even if the reference addresses differ. */
+    @Unsafe public fun isSameObject(first: Ptr<Unit>?, second: Ptr<Unit>?): Boolean = nativeSame(
+        raw,
+        first,
+        second
+    )
+
+    @Unsafe internal fun checkException() {
+        if (exceptionCheck()) throw JniException("Java exception pending")
+    }
+
+    @Unsafe internal fun requireRef(result: Ptr<Unit>?, operation: String): Ptr<Unit> {
+        checkException()
+        return result ?: throw JniException(f"${operation} returned null")
+    }
+}
+
+/** A process-wide JavaVM pointer. Each calling thread needs its own JniEnv. */
+public struct JavaVM(
+    /** The JavaVM pointer obtained from a Java host. */
+    val raw: Ptr<Unit>
+) {
+    /** Looks up the current environment. None means this thread is detached. */
+    @Unsafe public fun getEnv(): JniEnv? {
+        var env: Ptr<Unit>? = None
+        val status = nativeGetEnv(raw, addressOf(env))
+        if (status == -2) return None
+        if (status != 0) throw JniException(f"GetEnv failed (${status})")
+        return Some(JniEnv(env ?: throw JniException("GetEnv returned null")))
+    }
+
+    /** Attaches this thread or returns its existing environment. */
+    @Unsafe public fun attachCurrentThread(): JniEnv = JniEnv(
+        nativeAttach(raw) ?: throw JniException("AttachCurrentThread failed")
+    )
+
+    /** Detaches a native thread after all Java calls on it have finished. */
+    @Unsafe public fun detachCurrentThread() {
+        if (nativeDetach(raw) != 0) throw JniException("DetachCurrentThread failed")
+    }
+}
+
+@Extern(name = "scoop_jni_version")
+private fun nativeVersion(env: Ptr<Unit>): Int
+
+@Extern(name = "scoop_jni_vm")
+private fun nativeVM(env: Ptr<Unit>): Ptr<Unit>?
+
+@Extern(name = "scoop_jni_get_env")
+private fun nativeGetEnv(vm: Ptr<Unit>, result: Ptr<Ptr<Unit>?>): Int
+
+@Extern(name = "scoop_jni_attach")
+private fun nativeAttach(vm: Ptr<Unit>): Ptr<Unit>?
+
+@Extern(name = "scoop_jni_detach")
+private fun nativeDetach(vm: Ptr<Unit>): Int
+
+@Extern(name = "scoop_jni_exception_check")
+private fun nativeExceptionCheck(env: Ptr<Unit>): Boolean
+
+@Extern(name = "scoop_jni_exception_occurred")
+private fun nativeExceptionOccurred(env: Ptr<Unit>): Ptr<Unit>?
+
+@Extern(name = "scoop_jni_exception_clear")
+private fun nativeExceptionClear(env: Ptr<Unit>)
+
+@Extern(name = "scoop_jni_throw")
+private fun nativeThrow(env: Ptr<Unit>, error: Ptr<Unit>): Int
+
+@Extern(name = "scoop_jni_global")
+private fun nativeGlobal(env: Ptr<Unit>, value: Ptr<Unit>): Ptr<Unit>?
+
+@Extern(name = "scoop_jni_delete_global")
+private fun nativeDeleteGlobal(env: Ptr<Unit>, value: Ptr<Unit>)
+
+@Extern(name = "scoop_jni_delete_local")
+private fun nativeDeleteLocal(env: Ptr<Unit>, value: Ptr<Unit>)
+
+@Extern(name = "scoop_jni_same")
+private fun nativeSame(env: Ptr<Unit>, first: Ptr<Unit>?, second: Ptr<Unit>?): Boolean

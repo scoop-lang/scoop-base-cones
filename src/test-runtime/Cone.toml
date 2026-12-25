@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop.tests"
 name = "runtime"
-version = "0.1.1"
+version = "0.1.2"
 kind = "library"
 description = "在跨目标测试中对存活值施加堆分配或回收压力"
 categories = ["tests"]
@@ -20,7 +20,7 @@ readme = "README.md"
 
 [[sources]]
 path = "native"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows", "wasi"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows", "wasi"] }
 
 [[sources]]
 path = "wasm"

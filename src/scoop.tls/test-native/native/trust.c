@@ -7,6 +7,8 @@
 #include "../../native/verification_windows.h"
 #elif defined(SCOOP_TARGET_OS_HMOS)
 #include "../../native/verification_hmos.h"
+#elif defined(SCOOP_TARGET_OS_ANDROID)
+#include "../../native/verification_store.h"
 #endif
 
 int scoop_test_tls_isolated_verify(ScoopTlsVerification *work, uint64_t anchor) {
@@ -61,7 +63,12 @@ int scoop_test_tls_isolated_verify(ScoopTlsVerification *work, uint64_t anchor) 
     abort();
   X509_STORE_free(work->store);
   work->store = store;
+#if defined(SCOOP_TARGET_OS_ANDROID)
+  // Standalone tests have no ART. Exercise only the explicit isolated store here.
+  work->result = scoop_tls_verify_store(work);
+#else
   work->result = scoop_tls_verify_platform(work);
+#endif
 #endif
   work->completed = 1;
   return work->result.error == 0;

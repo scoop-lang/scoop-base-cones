@@ -11,10 +11,12 @@ from native_inputs import applies, native_assets
 from release import read_manifest, supported_targets
 
 ARM64 = "aarch64-unknown-linux-gnu"
+ANDROID = "aarch64-linux-android"
 ARMV7 = "armv7-unknown-linux-gnueabihf"
 WASI = "wasm32-wasip1"
 WASM_GC = "wasm32-unknown-wasmgc"
 FACTS = {
+    ANDROID: {"os": "android", "arch": "aarch64", "env": "bionic"},
     ARM64: {"os": "linux", "arch": "aarch64", "env": "gnu"},
     ARMV7: {"os": "linux", "arch": "armv7", "env": "gnu"},
     WASI: {"os": "wasi", "arch": "wasm32", "env": "p1"},
@@ -136,13 +138,16 @@ def main():
         subprocess.run(["scoop-pm", "package", "--offline", *packages], cwd=work, check=True)
         return
     command = ["scoop", "test", "--release", "--offline", "--target", args.target, *packages]
-    if args.target == ARMV7:
+    if args.target in (ARMV7, ANDROID):
         command.append("--no-run")
+    if args.target == ANDROID:
+        # The full suite includes concurrent LLVM builds of the HTTP and TLS tests.
+        command.extend(["--jobs", "2"])
     if args.cc:
         command.extend(["--cc", args.cc])
     if args.native_sysroot:
         command.extend(["--native-sysroot", args.native_sysroot])
-    subprocess.run(command, cwd=work, check=True, timeout=1800)
+    subprocess.run(command, cwd=work, check=True, timeout=3600 if args.target == ANDROID else 1800)
 
 
 if __name__ == "__main__":

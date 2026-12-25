@@ -3,7 +3,7 @@
 
 #define _FILE_OFFSET_BITS 64
 #define _LARGEFILE_SOURCE 1
-#if defined(SCOOP_TARGET_OS_HMOS) || defined(__OHOS__)
+#if defined(SCOOP_TARGET_OS_HMOS) || defined(__OHOS__) || defined(__ANDROID__)
 #define SCOOP_ASYNCIO_EPOLL 1
 #endif
 #if defined(__APPLE__)

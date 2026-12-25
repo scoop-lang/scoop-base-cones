@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.os.nix"
-version = "0.1.4"
+version = "0.1.5"
 kind = "library"
 description = "读取 Unix 文件标识和所有者，操作命名管道"
 categories = ["base", "platform"]
@@ -14,10 +14,23 @@ repository = "https://github.com/scoop-lang/scoop-base-cones"
 homepage = "https://scoop-lang.org/"
 documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.os.nix/README.md"
 readme = "README.md"
+supported-targets = [
+    "aarch64-apple-darwin",
+    "aarch64-apple-ios",
+    "aarch64-apple-ios-sim",
+    "aarch64-linux-android",
+    "aarch64-unknown-linux-gnu",
+    "aarch64-unknown-linux-musl",
+    "aarch64-unknown-linux-ohos",
+    "armv7-unknown-linux-gnueabihf",
+    "x86_64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+]
 
 [[sources]]
 path = "src"
-when = { os = ["darwin", "ios", "linux", "hmos"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android"] }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
@@ -31,4 +44,4 @@ c_flags = ["-D_FILE_OFFSET_BITS=64"]
 
 [[native.sources]]
 path = "native/files.c"
-when = { os = ["darwin", "ios", "linux", "hmos"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android"] }

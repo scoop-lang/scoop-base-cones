@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.audio"
-version = "0.1.5"
+version = "0.1.6"
 kind = "library"
 description = "播放 WAV 音效，混合多路 PCM 音频流"
 categories = ["base", "multimedia"]
@@ -16,6 +16,7 @@ documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/sc
 readme = "README.md"
 supported-targets = [
     "aarch64-apple-darwin",
+    "aarch64-linux-android",
     "aarch64-unknown-linux-gnu",
     "armv7-unknown-linux-gnueabihf",
     "wasm32-unknown-wasmgc",
@@ -39,6 +40,14 @@ include = ["../../vendor/miniaudio"]
 
 [[native.sources]]
 path = "native/audio.c"
+
+[[native.libraries]]
+name = "m"
+when = { os = "android" }
+
+[[native.libraries]]
+name = "dl"
+when = { os = "android" }
 
 [[native.libraries]]
 name = "CoreAudio"
@@ -79,7 +88,7 @@ when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt",
 
 [[test.sources]]
 path = "tests/mixing.scoop"
-when = { env = "wasmgc" }
+when = { env = ["wasmgc", "bionic"] }
 
 [[test.sources]]
 path = "test-wasm"

@@ -9,9 +9,11 @@ sys.path.insert(0, str(ROOT / "scripts/registry"))
 from release import read_manifest, recipes, supported_targets  # noqa: E402
 
 ARM = "aarch64-unknown-linux-gnu"
+ANDROID = "aarch64-linux-android"
 ARMV7 = "armv7-unknown-linux-gnueabihf"
 WASI = "wasm32-wasip1"
 FACTS = {
+    ANDROID: {"arch": "aarch64", "os": "android", "env": "bionic"},
     ARMV7: {"arch": "armv7", "os": "linux", "env": "gnu"},
     WASI: {"arch": "wasm32", "os": "wasi", "env": "p1"},
     ARM: {"arch": "aarch64", "os": "linux", "env": "gnu"},
@@ -49,8 +51,15 @@ class TargetTests(unittest.TestCase):
                 targets = supported_targets(doc, FACTS)
                 if doc.get("native"):
                     self.assertEqual(ARM in targets, name not in excluded)
-                    # PDFium in scoop.pdf.reader ships for 64-bit Linux only.
-                    self.assertEqual(ARMV7 in targets, name not in excluded | {"scoop.printing"})
+                    # The JNI bindings and PDFium in scoop.pdf.reader require 64-bit Linux.
+                    self.assertEqual(
+                        ARMV7 in targets, name not in excluded | {"scoop.jni", "scoop.printing"}
+                    )
+                    self.assertEqual(
+                        ANDROID in targets,
+                        name
+                        not in excluded | {"scoop.os.linux", "scoop.printing", "readline-native"},
+                    )
                     self.assertEqual(
                         WASI in targets,
                         name
@@ -114,5 +123,6 @@ class TargetTests(unittest.TestCase):
             doc = read_manifest(ROOT / "src" / f"scoop.{name}")
             self.assertIn(recipe, recipes(doc, FACTS[ARM]))
             self.assertIn(recipe, recipes(doc, FACTS[ARMV7]))
+            self.assertIn(recipe, recipes(doc, FACTS[ANDROID]))
             if WASI in supported_targets(doc, FACTS):
                 self.assertIn(recipe, recipes(doc, FACTS[WASI]))

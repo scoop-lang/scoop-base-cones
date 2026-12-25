@@ -6,4 +6,6 @@
 
 Windows 测试以内存证书 store 和 `hExclusiveRoot` 建立独立链引擎，沿生产 Crypt32／SSL 策略验证路径检查 DNS、IP、用途、时间和信任失败；不导入用户或机器的证书 store。原生工作门控使用 SRW lock 和 condition variable，继续占用实际 asyncio worker。
 
+Android 独立测试进程没有 ART。此处仅为隔离根测试建立内存 X509_STORE。应用自己的系统信任验证必须在 ART 内运行，使用配置了 `networkSecurityConfig` 的 APK 检查各主机的信任策略。生产代码始终把 System 验证交给 Android。
+
 公开 Scoop 入口及其生命周期说明见 src/certificate.scoop。本 Cone 不属于发行内置库清单，也不进入 SYSROOT/docs 的生产库站点。

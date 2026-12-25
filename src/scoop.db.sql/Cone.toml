@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.db.sql"
-version = "0.1.3"
+version = "0.1.4"
 kind = "library"
 description = "创建 SQL 会话，使用预编译语句和事务"
 categories = ["base", "database"]
@@ -20,12 +20,12 @@ path = "src"
 
 [[sources]]
 path = "async"
-when = { os = ["darwin", "ios", "linux", "hmos", "windows"] }
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.db" = { path = "../scoop.db", version = "0.1.3" }
-"scoop:scoop.asyncio" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "windows"] } }
+"scoop:scoop.asyncio" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"

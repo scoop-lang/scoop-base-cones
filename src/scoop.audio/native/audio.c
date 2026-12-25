@@ -9,6 +9,8 @@
 #if defined(__APPLE__)
 #define MA_ENABLE_COREAUDIO
 #define MA_NO_RUNTIME_LINKING
+#elif defined(__ANDROID__)
+#define MA_ENABLE_AAUDIO
 #elif defined(__linux__)
 #define MA_ENABLE_PULSEAUDIO
 #define MA_ENABLE_ALSA

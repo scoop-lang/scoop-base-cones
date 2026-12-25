@@ -1,0 +1,34 @@
+schema = 1
+
+[cone]
+group = "scoop"
+name = "scoop.jni"
+version = "0.1.0"
+kind = "library"
+description = "从 Scoop 通过 JNI 调用 Java 方法、转换字符串与字节数组、管理线程和对象引用"
+categories = ["base", "platform"]
+keywords = ["JNI", "Java", "JVM", "Android", "ART"]
+authors = [{ name = "Chen Xu", email = "windoze@0d0a.com" }]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/scoop-lang/scoop-base-cones"
+homepage = "https://scoop-lang.org/"
+documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.jni/README.md"
+readme = "README.md"
+
+[[sources]]
+path = "src"
+when = { os = ["darwin", "linux", "android", "windows"], arch = ["x86_64", "aarch64"] }
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+"scoop:scoop.platform" = "0.1.7"
+
+[test-dependencies]
+"scoop:scoop.test" = "0.1.0"
+
+[native]
+c_flags = ["-Wall", "-Wextra", "-Werror"]
+
+[[native.sources]]
+path = "native/jni.c"
+when = { os = ["darwin", "linux", "android", "windows"], arch = ["x86_64", "aarch64"] }

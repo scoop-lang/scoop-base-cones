@@ -1,0 +1,89 @@
+package scoop.jni
+
+import scoop.platform.system.OsString
+
+internal fun jniSize(length: Long): Int {
+    if (length > Int.MAX_VALUE.toLong())
+        throw IllegalArgumentException(Some("JNI length exceeds jsize"))
+    return length.toInt()
+}
+
+/** Creates a local Java String without using modified UTF-8. */
+@Unsafe public fun JniEnv.newString(text: String): Ptr<Unit> = newString(
+    OsString.fromString(text).toUtf16()
+)
+
+/** Creates a local Java String from raw UTF-16, preserving unpaired surrogates. */
+@Unsafe public fun JniEnv.newString(units: Array<UShort>): Ptr<Unit> {
+    val count = jniSize(units.size)
+    return units
+        .withDataPointer { data, _ ->
+            @Unsafe {
+                return@withDataPointer requireRef(nativeNewString(raw, data, count), "NewString")
+            }
+        }
+}
+
+/** Copies UTF-16 code units from a non-null Java String. */
+@Unsafe public fun JniEnv.utf16(value: Ptr<Unit>): Array<UShort> {
+    val count = nativeStringLength(raw, value)
+    checkException()
+    val result = MutableArray<UShort>(count.toLong()) { _ -> 0.toUShort() }
+    result
+        .withDataPointer { data, _ ->
+            @Unsafe {
+                nativeReadString(raw, value, data, count)
+            }
+        }
+    checkException()
+    return result.toArray()
+}
+
+/** Strictly decodes a non-null Java String. Unpaired surrogates are rejected. */
+@Unsafe public fun JniEnv.string(value: Ptr<Unit>): String = OsString
+    .fromUtf16(utf16(value))
+    .decodeUtf8()
+
+/** Copies the contents into a new local Java byte array. */
+@Unsafe public fun JniEnv.newByteArray(bytes: Array<Byte>): Ptr<Unit> {
+    val count = jniSize(bytes.size)
+    return bytes
+        .withDataPointer { data, _ ->
+            @Unsafe {
+                return@withDataPointer requireRef(nativeNewBytes(raw, data, count), "NewByteArray")
+            }
+        }
+}
+
+/** Returns a snapshot of a non-null Java byte array. */
+@Unsafe public fun JniEnv.bytes(value: Ptr<Unit>): Array<Byte> {
+    val count = nativeLength(raw, value)
+    checkException()
+    val result = MutableArray<Byte>(count.toLong()) { _ -> 0.toByte() }
+    result
+        .withDataPointer { data, _ ->
+            @Unsafe {
+                nativeReadBytes(raw, value, data, count)
+            }
+        }
+    checkException()
+    return result.toArray()
+}
+
+@Extern(name = "scoop_jni_new_string")
+private fun nativeNewString(env: Ptr<Unit>, data: Ptr<UShort>, count: Int): Ptr<Unit>?
+
+@Extern(name = "scoop_jni_string_length")
+private fun nativeStringLength(env: Ptr<Unit>, value: Ptr<Unit>): Int
+
+@Extern(name = "scoop_jni_read_string")
+private fun nativeReadString(env: Ptr<Unit>, value: Ptr<Unit>, data: Ptr<UShort>, count: Int)
+
+@Extern(name = "scoop_jni_new_bytes")
+private fun nativeNewBytes(env: Ptr<Unit>, data: Ptr<Byte>, count: Int): Ptr<Unit>?
+
+@Extern(name = "scoop_jni_array_length")
+private fun nativeLength(env: Ptr<Unit>, value: Ptr<Unit>): Int
+
+@Extern(name = "scoop_jni_read_bytes")
+private fun nativeReadBytes(env: Ptr<Unit>, value: Ptr<Unit>, data: Ptr<Byte>, count: Int)

@@ -1,6 +1,6 @@
 # scoop-base-cones
 
-本仓库维护 46 个 Scoop Cone。每个库的源码、原生胶水、测试和示例位于同一 `src/scoop.*` 目录。根 `Cone.toml` 列出工作区成员。
+本仓库维护 47 个 Scoop Cone。每个库的源码、原生胶水、测试和示例位于同一 `src/scoop.*` 目录。根 `Cone.toml` 列出工作区成员。
 
 [基础库文档索引](docs/README.md)按主题列出各库规范、设计、平台移植记录和性能报告。
 
@@ -58,6 +58,10 @@ python3 scripts/registry/test_target.py "$target" "$work" "$work/test-base"
 
 测试在新目录使用发布脚本组装静态库、头文件和工作区覆盖项，覆盖适用的原生主包及通过测试依赖引入的原生辅助包。仅适用其他系统的包保留原有范围。
 
+## Android 与 Java
+
+Scoop 0.1.11 起可使用 `aarch64-linux-android`，最低 Android 11（API 30）。[Android 开发说明](docs/ANDROID.md)列出了适用的 42 个库、应用目录、系统证书和交叉编译方法。[scoop.jni](src/scoop.jni/README.md) 支持桌面 JVM 与 Android ART。安装 JDK 17 或更新版本后执行 `bash examples/jni/run.sh`，为 Android 配好 SDK、NDK 和调试设备后执行 `bash examples/jni/run.sh android`。
+
 ## ARMv7 Linux 与 WASI
 
 从 Scoop 0.1.4 开始可使用下面两个 LLVM 交叉目标。先按[工具链说明](https://github.com/scoop-lang/scoop/blob/v0.1.4/scripts/README.md#显式根帧交叉目标)准备相应的 C sysroot 和 Scoop 系统库，保留宿主生成器。使用与上一节相同的编译器源码和本仓库的 vendor 目录。
@@ -106,7 +110,7 @@ python3 scripts/registry/test_target.py "$target" "$work" "$work/test-base"
 
 ## CI 与 registry 发布
 
-PR 和 `main` 的 CI 在 Linux x86-64、Linux ARM64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行标准库、平台库、归档、XML、JSON、CBOR、SemVer、命令行、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
+PR 和 `main` 的 CI 在 Linux x86-64、Linux ARM64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行标准库、平台库、归档、XML、JSON、CBOR、SemVer、命令行、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux x86-64 作业在 HotSpot 上执行 JNI 联调，并交叉编译、链接 Android 测试程序。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
 
 在 Windows 上为 OpenSSL 准备原生输入时，MSVC 配方从 `PATH` 中选择自报平台为 `MSWin32` 的 Perl。LLVM-MinGW 配方使用 `MSYS2_ROOT` 指向的 MSYS2 安装中的 Perl、Make 和 shell。未配置时，脚本优先从 `PATH` 中的 `pacman.exe` 定位工具目录，再查找系统盘上的默认安装目录。
 
@@ -120,6 +124,8 @@ git push origin refs/tags/scoop/scoop.json/v0.1.1
 标签触发的 Release 会查询同一提交在 `main` 上由 push 触发的 CI。已有成功记录时直接复用，未找到或查询失败时运行完整 CI。同一提交发布多个包时，可以等 `main` 的 CI 通过后再分别推送标签。
 
 每个标签单独核对清单，按需从该提交的 vendor 源码构建各目标的原生输入，用 Scoop PM 生成源码包、目标包和索引。工作区引用的本地测试辅助 Cone 也可用自己的坐标发版。先发布新依赖，再发布引用它的库。发布时保留当前清单显式声明的 `supported-targets`。纯 Scoop 包默认不设平台限制。只有影响构建的平台依赖才需要限制目标，部分接口按平台选入。自带原生输入的包按源文件的平台条件选择目标。Actions 中手动运行 **Release** 并输入同样格式的坐标，即可从所选 Git ref 生成可下载的 `registry-candidate` 预演产物。
+
+本次增加 Android 的六个含第三方原生输入的包在 [previous_inputs.py](scripts/registry/previous_inputs.py) 中按完整标签指定了旧版本。旧目标的 vendor 源码与构建配方未变化。发布时校验 registry 对应归档的 SHA-256，只取第三方头文件和静态库。所有 Scoop、C 胶水和清单来自本次标签，新增 Android 目标在 Linux 上构建。后续版本默认恢复完整构建。
 
 [原生输入清单](scripts/registry/native_inputs.toml) 记录构建配方产出的静态库、提供这些库的 Cone 坐标、公开头文件和许可证。发布计划和打包使用同一份清单，按目标匹配 `native.libraries` 和 `native.include`。使用公共 `include` 的包只带入所声明静态库的头文件。使用独立目录的包按目录及其子目录匹配。每份静态库只随提供方发布，同组的使用方需要声明对应的生产依赖。发布保留清单里的依赖版本和来源。未指定来源的依赖由 Scoop PM 优先匹配工具链产物，再按默认 registry 规则解析。
 

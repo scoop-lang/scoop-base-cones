@@ -1,0 +1,281 @@
+package scoop.jni
+
+/** Calls a Java method returning void. Use the declaring class as target for a static method. */
+@Unsafe public fun JniEnv.callVoidMethod(
+    target: Ptr<Unit>,
+    method: JniMethod,
+    args: Array<JniValue> = []
+): Unit {
+    val result = args
+        .withDataPointer { data, _ ->
+            @Unsafe {
+                return@withDataPointer nativeCallVoid(raw, target, method.id, data, method.isStatic)
+            }
+        }
+    checkException()
+    return result
+}
+
+@Extern(name = "scoop_jni_call_void")
+private fun nativeCallVoid(
+    env: Ptr<Unit>,
+    target: Ptr<Unit>,
+    method: Ptr<Unit>,
+    args: Ptr<JniValue>,
+    isStatic: Boolean
+): Unit
+
+/** Calls a Java method returning object. The object result is a local reference or None for Java null. */
+@Unsafe public fun JniEnv.callObjectMethod(
+    target: Ptr<Unit>,
+    method: JniMethod,
+    args: Array<JniValue> = []
+): Ptr<Unit>? {
+    val result = args
+        .withDataPointer { data, _ ->
+            @Unsafe {
+                return@withDataPointer nativeCallObject(
+                    raw,
+                    target,
+                    method.id,
+                    data,
+                    method.isStatic
+                )
+            }
+        }
+    checkException()
+    return result
+}
+
+@Extern(name = "scoop_jni_call_object")
+private fun nativeCallObject(
+    env: Ptr<Unit>,
+    target: Ptr<Unit>,
+    method: Ptr<Unit>,
+    args: Ptr<JniValue>,
+    isStatic: Boolean
+): Ptr<Unit>?
+
+/** Calls a Java method returning boolean. Use the declaring class as target for a static method. */
+@Unsafe public fun JniEnv.callBooleanMethod(
+    target: Ptr<Unit>,
+    method: JniMethod,
+    args: Array<JniValue> = []
+): Boolean {
+    val result = args
+        .withDataPointer { data, _ ->
+            @Unsafe {
+                return@withDataPointer nativeCallBoolean(
+                    raw,
+                    target,
+                    method.id,
+                    data,
+                    method.isStatic
+                )
+            }
+        }
+    checkException()
+    return result
+}
+
+@Extern(name = "scoop_jni_call_boolean")
+private fun nativeCallBoolean(
+    env: Ptr<Unit>,
+    target: Ptr<Unit>,
+    method: Ptr<Unit>,
+    args: Ptr<JniValue>,
+    isStatic: Boolean
+): Boolean
+
+/** Calls a Java method returning byte. Use the declaring class as target for a static method. */
+@Unsafe public fun JniEnv.callByteMethod(
+    target: Ptr<Unit>,
+    method: JniMethod,
+    args: Array<JniValue> = []
+): Byte {
+    val result = args
+        .withDataPointer { data, _ ->
+            @Unsafe {
+                return@withDataPointer nativeCallByte(raw, target, method.id, data, method.isStatic)
+            }
+        }
+    checkException()
+    return result
+}
+
+@Extern(name = "scoop_jni_call_byte")
+private fun nativeCallByte(
+    env: Ptr<Unit>,
+    target: Ptr<Unit>,
+    method: Ptr<Unit>,
+    args: Ptr<JniValue>,
+    isStatic: Boolean
+): Byte
+
+/** Calls a Java method returning short. Use the declaring class as target for a static method. */
+@Unsafe public fun JniEnv.callShortMethod(
+    target: Ptr<Unit>,
+    method: JniMethod,
+    args: Array<JniValue> = []
+): Short {
+    val result = args
+        .withDataPointer { data, _ ->
+            @Unsafe {
+                return@withDataPointer nativeCallShort(
+                    raw,
+                    target,
+                    method.id,
+                    data,
+                    method.isStatic
+                )
+            }
+        }
+    checkException()
+    return result
+}
+
+@Extern(name = "scoop_jni_call_short")
+private fun nativeCallShort(
+    env: Ptr<Unit>,
+    target: Ptr<Unit>,
+    method: Ptr<Unit>,
+    args: Ptr<JniValue>,
+    isStatic: Boolean
+): Short
+
+/** Calls a Java method returning char. Use the declaring class as target for a static method. */
+@Unsafe public fun JniEnv.callCharMethod(
+    target: Ptr<Unit>,
+    method: JniMethod,
+    args: Array<JniValue> = []
+): UShort {
+    val result = args
+        .withDataPointer { data, _ ->
+            @Unsafe {
+                return@withDataPointer nativeCallChar(raw, target, method.id, data, method.isStatic)
+            }
+        }
+    checkException()
+    return result
+}
+
+@Extern(name = "scoop_jni_call_char")
+private fun nativeCallChar(
+    env: Ptr<Unit>,
+    target: Ptr<Unit>,
+    method: Ptr<Unit>,
+    args: Ptr<JniValue>,
+    isStatic: Boolean
+): UShort
+
+/** Calls a Java method returning int. Use the declaring class as target for a static method. */
+@Unsafe public fun JniEnv.callIntMethod(
+    target: Ptr<Unit>,
+    method: JniMethod,
+    args: Array<JniValue> = []
+): Int {
+    val result = args
+        .withDataPointer { data, _ ->
+            @Unsafe {
+                return@withDataPointer nativeCallInt(raw, target, method.id, data, method.isStatic)
+            }
+        }
+    checkException()
+    return result
+}
+
+@Extern(name = "scoop_jni_call_int")
+private fun nativeCallInt(
+    env: Ptr<Unit>,
+    target: Ptr<Unit>,
+    method: Ptr<Unit>,
+    args: Ptr<JniValue>,
+    isStatic: Boolean
+): Int
+
+/** Calls a Java method returning long. Use the declaring class as target for a static method. */
+@Unsafe public fun JniEnv.callLongMethod(
+    target: Ptr<Unit>,
+    method: JniMethod,
+    args: Array<JniValue> = []
+): Long {
+    val result = args
+        .withDataPointer { data, _ ->
+            @Unsafe {
+                return@withDataPointer nativeCallLong(raw, target, method.id, data, method.isStatic)
+            }
+        }
+    checkException()
+    return result
+}
+
+@Extern(name = "scoop_jni_call_long")
+private fun nativeCallLong(
+    env: Ptr<Unit>,
+    target: Ptr<Unit>,
+    method: Ptr<Unit>,
+    args: Ptr<JniValue>,
+    isStatic: Boolean
+): Long
+
+/** Calls a Java method returning float. Use the declaring class as target for a static method. */
+@Unsafe public fun JniEnv.callFloatMethod(
+    target: Ptr<Unit>,
+    method: JniMethod,
+    args: Array<JniValue> = []
+): Float {
+    val result = args
+        .withDataPointer { data, _ ->
+            @Unsafe {
+                return@withDataPointer nativeCallFloat(
+                    raw,
+                    target,
+                    method.id,
+                    data,
+                    method.isStatic
+                )
+            }
+        }
+    checkException()
+    return result
+}
+
+@Extern(name = "scoop_jni_call_float")
+private fun nativeCallFloat(
+    env: Ptr<Unit>,
+    target: Ptr<Unit>,
+    method: Ptr<Unit>,
+    args: Ptr<JniValue>,
+    isStatic: Boolean
+): Float
+
+/** Calls a Java method returning double. Use the declaring class as target for a static method. */
+@Unsafe public fun JniEnv.callDoubleMethod(
+    target: Ptr<Unit>,
+    method: JniMethod,
+    args: Array<JniValue> = []
+): Double {
+    val result = args
+        .withDataPointer { data, _ ->
+            @Unsafe {
+                return@withDataPointer nativeCallDouble(
+                    raw,
+                    target,
+                    method.id,
+                    data,
+                    method.isStatic
+                )
+            }
+        }
+    checkException()
+    return result
+}
+
+@Extern(name = "scoop_jni_call_double")
+private fun nativeCallDouble(
+    env: Ptr<Unit>,
+    target: Ptr<Unit>,
+    method: Ptr<Unit>,
+    args: Ptr<JniValue>,
+    isStatic: Boolean
+): Double
