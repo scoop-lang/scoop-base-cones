@@ -37,7 +37,7 @@ fun main() {
 
 ## 使用约定
 
-仅用于 Linux 目标。空计数器的 `tryTake` 返回 `None`；达到内核容量时 `tryAdd` 返回 false。其他原生错误保留操作与系统错误信息。
+空计数器的 `tryTake` 返回 `None`。达到内核容量时 `tryAdd` 返回 false。其他原生错误保留操作与系统错误信息。
 
 file descriptor 只能在 `@Unsafe withFileDescriptor` 的借用回调中使用，离开回调前撤下原生 watch。关闭与并发使用由调用者协调，活动借用期间不能关闭计数器。
 

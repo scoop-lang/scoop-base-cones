@@ -55,3 +55,7 @@ adb shell "cd $dir && rm runner events.jsonl *.stderr *.stdout && rmdir tmp && r
 ```
 
 [JVM 和 ART 示例](../src/scoop.jni/README.md#运行)会在 Java 中载入同一份 Scoop 代码。ART 在 `app_process` 内运行，不启动窗口。系统 TLS 验证还需在 APK 内测试网络安全配置。可以使用测试证书链，只为 `localhost` 信任测试根，验证 `localhost` 成功、同一证书的 `127.0.0.1` 被策略拒绝、错误域名在身份检查时报错。独立进程的隔离根测试不涵盖 APK 的策略。
+
+## 进程、终端与打印验证
+
+在 ARM64 模拟器的 API 30、API 35（16 KiB 内存页）与 API 36 上，分别运行了 platform、asyncio、os.linux、terminal、terminal.asyncio、readline 和 printing 的 451 项测试。进程和终端测试通过 adb shell 运行。应用沙箱里的交互式会话与系统打印面板由 [UI 打印与终端示例](https://github.com/scoop-lang/scoop-ui/tree/main/examples/android) 另行验证。
