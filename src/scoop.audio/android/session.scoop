@@ -1,0 +1,172 @@
+package scoop.audio
+
+import scoop.jni.*
+
+/** The Android host's ability to supply frames to AAudio. */
+public enum AndroidAudioState {
+    /** Playback was requested and will acquire focus on Activity resume. */
+    Background,
+    /** Focus was delayed or temporarily interrupted. */
+    Waiting,
+    /** The Activity is resumed, has focus and can play. */
+    Focused,
+    /** Focus was abandoned, denied or permanently lost. New user intent is required. */
+    Inactive,
+    /** The Activity, output or session has ended. */
+    Destroyed
+}
+
+/** Foreground audio controlled on the Activity's main thread. */
+public class AndroidAudio internal constructor(
+    /** Use this output for PCM streams and WAV playback. */
+    public val output: AudioOutput,
+    private val env: JniEnv,
+    private val readState: JniMethod,
+    private val request: JniMethod,
+    private val abandon: JniMethod,
+    private val detach: JniMethod
+) : Closeable {
+    private var bridge: Ptr<Unit>? = None
+
+    @Unsafe
+    internal fun attach(type: Ptr<Unit>, instance: Ptr<Unit>, resumed: Boolean) {
+        val bind = env.getMethodID(type, "bind", "(JZ)V")
+        val handle = registerFocus(output.mixer(), env.raw, type)
+        if (handle == 0L) throw JniException("cannot register audio focus callback")
+        output.detachHost = Some { release() }
+        bridge = Some(env.newGlobalRef(instance))
+        env.callVoidMethod(instance, bind, [JniValue.long(handle), JniValue.boolean(resumed)])
+        output.mixer()
+    }
+
+    private fun release() {
+        val target = bridge ?: return
+        bridge = None
+        @Unsafe {
+            // A host can close from a JNI exception handler. Retire the Java
+            // listener before the native mixer is freed, even on that path.
+            val pending = env.exceptionOccurred()
+            if (pending != None) env.exceptionClear()
+            try {
+                env.callVoidMethod(target, detach)
+            } catch (_: JniException) {
+                env.exceptionClear()
+            } finally {
+                env.deleteGlobalRef(target)
+                if (pending != None) {
+                    try {
+                        env.throwException(pending!!)
+                    } finally {
+                        env.deleteLocalRef(pending!!)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Current lifecycle and focus state, including asynchronous focus changes. */
+    public val state: AndroidAudioState
+        get() {
+            output.checkThread()
+            val target = bridge ?: return AndroidAudioState.Destroyed
+            @Unsafe {
+                return when (env.callIntMethod(target, readState)) {
+                    case 0 -> AndroidAudioState.Background
+                    case 1 -> AndroidAudioState.Waiting
+
+                    case 2 -> {
+                        checkDevice()
+                        AndroidAudioState.Focused
+                    }
+
+                    case 3 -> AndroidAudioState.Inactive
+                    case 4 -> AndroidAudioState.Destroyed
+                    else -> throw AudioException("invalid Android audio state")
+                }
+            }
+        }
+
+    private fun checkDevice() {
+        try {
+            output.mixer()
+        } catch (failure: AudioException) {
+            abandonFocus()
+            throw failure
+        }
+    }
+
+    /** Request playback again after a user action. Returns true only for immediate focus. */
+    public fun requestFocus(): Boolean {
+        output.checkThread()
+        val target = bridge ?: return false
+        if (state == AndroidAudioState.Destroyed) return false
+        @Unsafe {
+            val granted = env.callBooleanMethod(target, request)
+            checkDevice()
+            return granted
+        }
+    }
+
+    /** Stop the device and cancel automatic resumption, retaining queued samples. */
+    public fun abandonFocus() {
+        output.checkThread()
+        val target = bridge ?: return
+        @Unsafe {
+            env.callVoidMethod(target, abandon)
+        }
+    }
+
+    /** Retire the listener and close the output, including its streams and clips. */
+    public override fun close() {
+        output.close()
+    }
+}
+
+/**
+ * Open a foreground playback session from a JNI callback on the main thread.
+ * The environment and Activity (or View with an Activity context) are borrowed.
+ * Pass false in onCreate and true if the Activity has already resumed.
+ * Include org.scooplang.audio.ScoopAudio in the APK.
+ */
+@Unsafe
+public fun openAndroidAudio(
+    environment: Ptr<Unit>,
+    host: Ptr<Unit>,
+    resumed: Boolean
+): AndroidAudio {
+    val env = JniEnv(environment)
+    val output = AudioOutput()
+    try {
+        val type = env.findClass("org/scooplang/audio/ScoopAudio")
+        try {
+            val constructor = env.getMethodID(type, "<init>", "(Ljava/lang/Object;)V")
+            val instance = env.newObject(type, constructor, [JniValue.reference(Some(host))])
+            try {
+                val session = AndroidAudio(
+                    output,
+                    env,
+                    env.getMethodID(type, "state", "()I"),
+                    env.getMethodID(type, "requestFocus", "()Z"),
+                    env.getMethodID(type, "abandonFocus", "()V"),
+                    env.getMethodID(type, "close", "()V")
+                )
+                session.attach(type, instance, resumed)
+                return session
+            } finally {
+                env.deleteLocalRef(instance)
+            }
+        } finally {
+            env.deleteLocalRef(type)
+        }
+    } catch (_: JniException) {
+        env.exceptionClear()
+        output.close()
+        throw AudioException("cannot bind ScoopAudio to the Android Activity on the main thread")
+    } catch (error: Throwable) {
+        output.close()
+        throw error
+    }
+}
+
+@Extern(name = "scoop_audio_android_bind")
+private fun registerFocus(output: Ptr<Unit>, env: Ptr<Unit>, type: Ptr<Unit>): Long

@@ -23,7 +23,7 @@
 - `scoop.os.nix` 提供文件身份和命名管道。Android 的 SELinux 策略可能拒绝指定目录的 FIFO 创建操作，此时保留原生错误码和路径。`scoop.os.linux` 提供非阻塞 `EventFd`，允许通过借用的描述符与 epoll 对接。
 - `Command.spawn` 和 `EventLoop.spawnPty` 启动有权执行的程序，例如 `/system/bin/sh`。子进程沿用宿主的权限，应用应显式选择可访问的工作目录。PTY 支持读写、调整大小和等待退出。已连接 TTY 的进程可以打开同步或异步终端会话并使用 readline。普通 Activity 没有控制终端，可用 PTY 配合终端模拟器。
 - [scoop.printing](../src/scoop.printing/README.md) 通过 `scoop.pdf.reader` 0.1.3 及其 Android PDFium 归档加载文档。打印前可检查快照与设置，选择设备和发送作业交给 `scoop.printing.ui` 的系统对话框。
-- `scoop.audio` 在 Android 选用 miniaudio 的 AAudio 后端。宿主负责音频焦点和应用生命周期。
+- [scoop.audio](../src/scoop.audio/README.md#android-前台播放) 使用 AAudio。Activity 可用 `openAndroidAudio` 管理焦点和前后台切换。把包内 `ScoopAudio.java` 编入 APK，在主线程创建并关闭会话。命令行或自行管理焦点时仍用 `AudioOutput.open()`。
 - PCRE2 禁用 JIT。zstd、zlib-ng、Brotli 与 OpenSSL 通过 Scoop LLVM 和目标随附的 Android SDK 输入构建，按原生静态库随相应的包分发。
 - `scoop.tls` 的系统验证使用 Android 默认信任管理器和应用网络安全配置。在宿主的 JNI 方法中使用 `@Unsafe { installAndroidSystemTrust(env.getJavaVM()) }` 注册进程 VM，验证线程按需附着。缺少 VM 时系统验证报错，独立命令可显式使用 `TlsTrustSource.Store`。详见 [TLS 文档](../src/scoop.tls/README.md)。
 

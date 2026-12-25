@@ -42,6 +42,11 @@
 #include <windows.h>
 #endif
 
+#if defined(__ANDROID__)
+#include <jni.h>
+#include <pthread.h>
+#endif
+
 enum { CHANNELS = 2, SAMPLE_RATE = 48000 };
 
 typedef struct {
@@ -53,6 +58,15 @@ typedef struct {
   ma_engine engine;
   ma_device device;
   bool has_device;
+#if defined(__ANDROID__)
+  pid_t activity_thread;
+  pthread_t worker;
+  pthread_mutex_t lock;
+  pthread_cond_t changed;
+  _Atomic bool active;
+  bool switching;
+  bool closing;
+#endif
   _Atomic int status;
   _Atomic uint32_t progress;
   _Atomic uint32_t waiters;
@@ -78,6 +92,9 @@ AudioResult scoop_audio_create(void) {
   Output *out = calloc(1, sizeof(*out));
   if (!out)
     return (AudioResult){NULL, MA_OUT_OF_MEMORY};
+#if defined(__ANDROID__)
+  atomic_init(&out->active, false);
+#endif
   atomic_init(&out->status, MA_SUCCESS);
   atomic_init(&out->progress, 0);
   atomic_init(&out->waiters, 0);
@@ -153,6 +170,13 @@ static void render(ma_device *device, void *buffer, const void *input,
                    ma_uint32 frames) {
   (void)input;
   Output *out = device->pUserData;
+#if defined(__ANDROID__)
+  // Focus loss silences callbacks immediately, even during an AAudio restart.
+  if (out->activity_thread && !atomic_load(&out->active)) {
+    memset(buffer, 0, (size_t)frames * CHANNELS * sizeof(float));
+    return;
+  }
+#endif
   ma_result result = scoop_audio_mix(out, buffer, frames);
   if (result != MA_SUCCESS)
     memset(buffer, 0, (size_t)frames * CHANNELS * sizeof(float));
@@ -160,6 +184,14 @@ static void render(ma_device *device, void *buffer, const void *input,
 
 static void notify(const ma_device_notification *event) {
   Output *out = event->pDevice->pUserData;
+#if defined(__ANDROID__)
+  // The lifecycle worker owns intentional stops. Check actual route failures
+  // in scoop_audio_status, including failures with no stop notification.
+  if (out->activity_thread) {
+    wake_producers(out);
+    return;
+  }
+#endif
   if (event->type == ma_device_notification_type_stopped)
     atomic_store(&out->status, MA_DEVICE_NOT_STARTED);
   else if (event->type == ma_device_notification_type_started)
@@ -183,7 +215,7 @@ int32_t scoop_audio_start(Output *out) {
   return ma_device_start(&out->device);
 }
 
-int32_t scoop_audio_status(Output *out) {
+static int32_t device_status(Output *out) {
   // A failed device switch can also leave the backend stopped.
   if (out->has_device &&
       ma_device_get_state(&out->device) == ma_device_state_stopped)
@@ -191,11 +223,112 @@ int32_t scoop_audio_status(Output *out) {
   return atomic_load(&out->status);
 }
 
-void scoop_audio_disconnect(Output *out) {
+int32_t scoop_audio_status(Output *out) {
+#if defined(__ANDROID__)
+  if (out->activity_thread) {
+    pthread_mutex_lock(&out->lock);
+    int32_t result = (out->switching || out->closing)
+                         ? atomic_load(&out->status)
+                         : device_status(out);
+    pthread_mutex_unlock(&out->lock);
+    return result;
+  }
+#endif
+  return device_status(out);
+}
+
+static void disconnect_device(Output *out) {
   if (out->has_device) {
     ma_device_uninit(&out->device);
     out->has_device = false;
   }
+}
+
+#if defined(__ANDROID__)
+// Never hold the lock during a potentially slow AAudio transition. The
+// looper updates only the latest intent; the realtime callback never locks.
+static void *device_worker(void *context) {
+  Output *out = context;
+  pthread_mutex_lock(&out->lock);
+  while (!out->closing) {
+    bool active = atomic_load(&out->active);
+    if (active == out->has_device) {
+      pthread_cond_wait(&out->changed, &out->lock);
+      continue;
+    }
+    out->switching = true;
+    pthread_mutex_unlock(&out->lock);
+    int32_t result = active ? scoop_audio_start(out) : MA_SUCCESS;
+    if (!active || result != MA_SUCCESS)
+      disconnect_device(out);
+    pthread_mutex_lock(&out->lock);
+    if (result != MA_SUCCESS) {
+      atomic_store(&out->active, false);
+      atomic_store(&out->status, result);
+    }
+    out->switching = false;
+    wake_producers(out);
+  }
+  pthread_mutex_unlock(&out->lock);
+  disconnect_device(out);
+  return NULL;
+}
+
+// Activity and focus callbacks are serialized on the Android main looper.
+static jboolean set_output(JNIEnv *env, jclass type, jlong handle,
+                           jboolean active, jboolean destroyed) {
+  (void)env;
+  (void)type;
+  Output *out = (Output *)(uintptr_t)handle;
+  pthread_mutex_lock(&out->lock);
+  if (destroyed) {
+    out->closing = true;
+    atomic_store(&out->status, MA_DEVICE_NOT_STARTED);
+  }
+  bool ready = atomic_load(&out->status) == MA_SUCCESS;
+  atomic_store(&out->active, active && ready);
+  pthread_cond_signal(&out->changed);
+  pthread_mutex_unlock(&out->lock);
+  wake_producers(out);
+  return ready;
+}
+
+int64_t scoop_audio_android_bind(Output *out, JNIEnv *env, jclass type) {
+  const JNINativeMethod method = {"setOutput", "(JZZ)Z", (void *)set_output};
+  if ((*env)->RegisterNatives(env, type, &method, 1) != JNI_OK)
+    return 0;
+  if (pthread_mutex_init(&out->lock, NULL) != 0)
+    return 0;
+  if (pthread_cond_init(&out->changed, NULL) != 0) {
+    pthread_mutex_destroy(&out->lock);
+    return 0;
+  }
+  out->activity_thread = gettid();
+  if (pthread_create(&out->worker, NULL, device_worker, out) != 0) {
+    out->activity_thread = 0;
+    pthread_cond_destroy(&out->changed);
+    pthread_mutex_destroy(&out->lock);
+    return 0;
+  }
+  return (int64_t)(uintptr_t)out;
+}
+#endif
+
+void scoop_audio_disconnect(Output *out) {
+#if defined(__ANDROID__)
+  if (out->activity_thread) {
+    pthread_mutex_lock(&out->lock);
+    out->closing = true;
+    atomic_store(&out->active, false);
+    pthread_cond_signal(&out->changed);
+    pthread_mutex_unlock(&out->lock);
+    pthread_join(out->worker, NULL);
+    pthread_cond_destroy(&out->changed);
+    pthread_mutex_destroy(&out->lock);
+    return;
+  }
+#endif
+  disconnect_device(out);
 }
 
 void scoop_audio_destroy(Output *out) {
@@ -232,7 +365,8 @@ static bool complete_wave(const uint8_t *bytes, size_t size) {
 }
 
 AudioResult scoop_audio_load(const uint8_t *bytes, int64_t size) {
-  if (size < 0 || (uint64_t)size > SIZE_MAX || !complete_wave(bytes, (size_t)size))
+  if (size < 0 || (uint64_t)size > SIZE_MAX ||
+      !complete_wave(bytes, (size_t)size))
     return (AudioResult){NULL, MA_INVALID_FILE};
   Clip *clip = calloc(1, sizeof(*clip));
   if (!clip)
@@ -410,6 +544,13 @@ int32_t scoop_audio_stream_wait(PcmStream *stream, bool drain) {
         (drain ? ma_pcm_rb_available_read(&stream->ring) == 0
                : ma_pcm_rb_available_write(&stream->ring) != 0))
       break;
+#if defined(__ANDROID__)
+    // A blocking write/drain here could prevent the focus callback itself.
+    if (out->activity_thread && gettid() == out->activity_thread) {
+      status = MA_BUSY;
+      break;
+    }
+#endif
     status = wait_for_progress(out, observed);
     if (status != MA_SUCCESS)
       break;

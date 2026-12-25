@@ -12,6 +12,20 @@
 
 `AudioPlayback.pause()` 冻结这一实例的游标，`resume()` 从暂停处继续，`stop()` 永久结束它。三个操作均可重复调用，对自然结束、已停止或输出已关闭的实例保持结束状态。旧句柄只控制原来的播放。已交给设备缓冲的样本可正常播完。系统暂停供样期间，各声部保留已消费位置。不可恢复的设备停止由下一次需要设备的操作报告。
 
+### 1.1 Android Activity 的焦点和生命周期
+
+Android ARM64（API 30 起）可在 Activity 主线程的 JNI 调用中使用 `openAndroidAudio(environment, host, resumed)`。传入当前的 `JNIEnv *`、Activity 或直接以 Activity 为上下文的 View，以及 Activity 当前是否已经恢复。返回的 `AndroidAudio` 为一次前台播放会话，`output` 提供同样的音效和流接口。打开意味着应用希望播放，首次恢复或已经恢复时向 AudioManager 请求长期媒体焦点。只有取得焦点才启动 AAudio。设备启停在专用工作线程串行执行，失焦先停止向混音器取样，再释放 AAudio。已经交给设备的帧可以播放完。无 Activity 的命令行或自行管理焦点的宿主仍用 `AudioOutput.open()`。
+
+| `AndroidAudio.state` | 行为 |
+| --- | --- |
+| `Background` | 有播放意图，在 Activity 恢复时请求焦点。暂停时停止设备、释放焦点 |
+| `Waiting` | 系统延迟授权或暂时抢占焦点，包括允许降低音量的情况。暂停整路输出，等待当前请求重新获焦 |
+| `Focused` | Activity 在前台且已获焦，允许设备取样。设备异步启动，实际消费进度以流的 `consumedFrames` 为准 |
+| `Inactive` | 请求被拒绝、永久失焦或调用 `abandonFocus()`。重新进入前台也不抢回焦点，用户要求播放后调用 `requestFocus()` |
+| `Destroyed` | Activity 已销毁或会话、输出已关闭。撤销请求、注销监听并释放设备，过期回调无效 |
+
+`requestFocus()` 只在立即获焦时返回 true，后台调用记录下次恢复时的播放意图。暂停整路输出保留混音器、各声部的手动暂停状态、未消费的 PCM 和音效位置。设备已经取走的样本不回退。仅在主线程控制会话和输出。托管输出在主线程调用 `write` 或 `drain` 若需等待则抛出 `AudioException`，以便主线程能继续处理焦点和生命周期回调。工作线程仍可等待；销毁、设备失败或关闭会唤醒等待者。设备启动或路由切换失败后，下一次状态查询或依赖设备的操作抛出 `AudioException`。Activity 销毁后仍须调用会话的 `close()` 释放所有资源。关闭会话和直接关闭其输出均幂等。
+
 ## 2. 流式提交 PCM
 
 `AudioOutput.openStream(capacityFrames: Int): AudioStream` 建立一个开始供样的有界环形缓冲。容量为正的**立体声帧数**。采样率固定为 48 kHz，每帧依次存放左、右两个 Float 样本，常规幅度范围为 −1～1。非正容量抛 `IllegalArgumentException`，原生格式无法表示容量或分配失败抛 `AudioException`。各流与短音效共同混音。

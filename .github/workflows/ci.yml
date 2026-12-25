@@ -232,6 +232,16 @@ jobs:
           for name in cli codec db; do
             scoop install "scoop:scoop-$name-generator:0.1.0"
           done
+      - uses: actions/setup-java@v5
+        if: matrix.target == 'aarch64-linux-android'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build the Android audio focus Activity and instrumentation
+        if: matrix.target == 'aarch64-linux-android'
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.16248370"
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370" bash examples/android-audio/run.sh build
       - name: Use the target triple for ARMv7 and WASI compression builds on Scoop 0.1.6
         if: needs.scoop.outputs.version == '0.1.6'
         run: git -C .compiler apply ../scripts/registry/scoop-0.1.6-cross-compression.patch
