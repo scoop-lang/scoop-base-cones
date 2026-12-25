@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.audio"
-version = "0.1.6"
+version = "0.1.7"
 kind = "library"
 description = "播放 WAV 音效，混合多路 PCM 音频流"
 categories = ["base", "multimedia"]
@@ -27,9 +27,17 @@ supported-targets = [
     "x86_64-w64-windows-llvm-mingw-ucrt",
 ]
 
+[[sources]]
+path = "src"
+
+[[sources]]
+path = "android"
+when = { os = "android" }
+
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.platform" = "0.1.6"
+"scoop:scoop.jni" = { version = "0.1.0", when = { os = "android" } }
 
 [overrides]
 "scoop:scoop.audio" = { path = "." }
@@ -84,11 +92,11 @@ when = { os = "windows" }
 
 [[test.sources]]
 path = "tests"
-when = { os = ["darwin", "linux", "windows"], env = ["none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+when = { os = ["android", "darwin", "linux", "windows"], env = ["bionic", "none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
 
 [[test.sources]]
 path = "tests/mixing.scoop"
-when = { env = ["wasmgc", "bionic"] }
+when = { env = "wasmgc" }
 
 [[test.sources]]
 path = "test-wasm"

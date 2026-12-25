@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.scooplang.audioprobe" android:versionCode="1" android:versionName="0.1.0">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="36" />
+    <application android:label="Scoop Audio Probe" android:allowBackup="false"
+        android:extractNativeLibs="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name=".AudioProbe$Host" android:exported="false" />
+        <activity android:name=".AudioProbe$Cover" android:exported="false" />
+    </application>
+    <instrumentation android:name=".AudioProbe" android:targetPackage="org.scooplang.audioprobe" />
+</manifest>

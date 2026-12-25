@@ -1,0 +1,17 @@
+schema = 1
+
+[cone]
+group = "examples"
+name = "audio-probe"
+kind = "native-app"
+version = "0.1.0"
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+"scoop:scoop.audio" = { path = "../../src/scoop.audio", version = "0.1.7" }
+"scoop:scoop.jni" = "0.1.0"
+
+[overrides]
+"scoop:scoop.jni" = { path = "../../src/scoop.jni" }
+"scoop:scoop.platform" = { path = "../../src/scoop.platform" }
+"scoop:scoop.std" = { path = "../../src/scoop.std" }

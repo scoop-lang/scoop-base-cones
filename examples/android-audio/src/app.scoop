@@ -1,0 +1,113 @@
+package examples.audio
+
+import scoop.audio.*
+import scoop.jni.*
+
+@CLayout
+private struct Api(
+    val invoke: FunPtr<(Ptr<Unit>, Ptr<Unit>, Ptr<Unit>, Ptr<Unit>) -> Ptr<Unit>?>,
+    val context: Ptr<Unit>
+)
+
+private class Probe(private val audio: AndroidAudio) {
+    private val stream = audio.output.openStream(12000)
+    private val silence = Array<Float>(24000L) { _ -> 0.0f }
+
+    private fun refusesWait(block: () -> Unit): Boolean {
+        try {
+            block()
+            return false
+        } catch (_: AudioException) {
+            return true
+        }
+    }
+
+    fun invoke(operation: String): String {
+        when (operation) {
+            case "state" ->
+                return when (audio.state) {
+                    case Background -> "Background"
+                    case Waiting -> "Waiting"
+                    case Focused -> "Focused"
+                    case Inactive -> "Inactive"
+                    case Destroyed -> "Destroyed"
+                }
+            case "frames" -> return stream.consumedFrames.toString()
+            case "fill" -> stream.tryWrite(silence)
+
+            case "backpressure" -> {
+                if (stream.tryWrite(silence, frameCount = 1L) != 0L) return "queue not full"
+                val refused = refusesWait {
+                    stream.write(silence, frameCount = 1L)
+                    Unit
+                }
+                if (!refused) return "write did not reject a wait"
+                if (!refusesWait { stream.drain() }) return "drain did not reject a wait"
+                if (stream.tryWrite(silence, frameCount = 1L) != 0L) return "queue changed"
+            }
+
+            case "pause" -> stream.pause()
+            case "resume" -> stream.resume()
+            case "abandon" -> audio.abandonFocus()
+            case "request" -> return if (audio.requestFocus()) "granted" else "denied"
+
+            case "closeOutput" -> audio.output.close()
+
+            case "close" -> {
+                audio.close()
+                audio.close()
+                try {
+                    stream.consumedFrames
+                    return "stream still open"
+                } catch (_: IllegalStateException) {
+                    // The output also owns the stream.
+                }
+                try {
+                    audio.output.openStream(1)
+                    return "output still open"
+                } catch (_: IllegalStateException) {
+                    // Closed outputs reject new streams.
+                }
+            }
+
+            else -> throw IllegalArgumentException()
+        }
+        return "ok"
+    }
+}
+
+// The process owns one callback, but each Activity gets its own audio session.
+private class ActivityBinding {
+    private var probe: Probe? = None
+
+    @Unsafe
+    fun invoke(env: JniEnv, activity: Ptr<Unit>, name: String): String {
+        if (name == "create") {
+            val next = Probe(openAndroidAudio(env.raw, activity, false))
+            probe = Some(next)
+            return next.invoke("state")
+        }
+        return probe!!.invoke(name)
+    }
+}
+
+@Unsafe
+fun appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>) {
+    val binding = ActivityBinding()
+    val callback = foreignCallback<(Ptr<Unit>, Ptr<Unit>, Ptr<Unit>, Ptr<Unit>) -> Ptr<Unit>?>(
+        { raw: Ptr<Unit>, activity: Ptr<Unit>, operation: Ptr<Unit> ->
+            try {
+                @Unsafe {
+                    val env = JniEnv(raw)
+                    val result = binding.invoke(env, activity, env.string(operation))
+                    return@foreignCallback Some(env.newString(result))
+                }
+            } catch (_: Throwable) {
+                return@foreignCallback None
+            }
+        },
+        3L,
+        ForeignCallbackMode.Reusable
+    )
+    outAppApi.cast<Api>().store(Api(callback.function, callback.context))
+}

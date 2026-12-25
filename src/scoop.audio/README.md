@@ -1,6 +1,6 @@
 # scoop.audio
 
-默认设备的音频播放库，可预载短 WAV 音效，并把连续 PCM 流与多个音效共同混音。macOS 使用 Core Audio，Linux GNU 使用 PulseAudio／ALSA，Windows 使用 WASAPI。
+默认设备的音频播放库，可预载短 WAV 音效，并把连续 PCM 流与多个音效共同混音。macOS 使用 Core Audio，Linux GNU 使用 PulseAudio／ALSA，Windows 使用 WASAPI，Android ARM64（API 30 起）使用 AAudio。
 
 Wasm GC 在浏览器中通过 Web Audio 播放。请在用户交互后打开设备，使用 `tryWrite` 写入 PCM。队列已满时让出事件循环，稍后继续写入。如果需要等待浏览器回调，`write` 和 `drain` 会抛出 `AudioException`。
 
@@ -9,6 +9,8 @@ Wasm GC 在浏览器中通过 Web Audio 播放。请在用户交互后打开设�
 | 需求 | 入口 |
 | --- | --- |
 | 默认输出设备 | `AudioOutput.open` |
+| Android 前台播放 | `openAndroidAudio`、`AndroidAudio.output` |
+| Android 播放意图和状态 | `requestFocus()`、`abandonFocus()`、`state` |
 | 预载音效 | `loadWav`、独立的 `AudioPlayback` |
 | 持续 PCM | `openStream`、`AudioStream.write`／`tryWrite` |
 | 播放控制 | 暂停、恢复、停止、`drain`、`consumedFrames` |
@@ -19,7 +21,7 @@ Wasm GC 在浏览器中通过 Web Audio 播放。请在用户交互后打开设�
 
 ```toml
 [dependencies]
-"scoop:scoop.audio" = "0.1.1"
+"scoop:scoop.audio" = "0.1.7"
 ```
 
 以下片段使用公开 API：
@@ -32,9 +34,52 @@ fun playAlert(output: AudioOutput, wav: Array<Byte>): AudioPlayback = output
     .use { sound -> sound.play(volume = 0.15) }
 ```
 
+## Android 前台播放
+
+从 0.1.7 起，Activity 可以把音频焦点和前后台切换交给 `AndroidAudio`。每个播放会话共用一个输出，音效和 PCM 流在该输出上混音。命令行程序和已经自行处理焦点的应用可继续用 `AudioOutput.open()`，该入口不会请求焦点。
+
+1. 把包内 [ScoopAudio.java](native/android/java/ScoopAudio.java) 与应用的 Java 源码一起编译进 APK。使用 R8 时保留 `-keep class org.scooplang.audio.ScoopAudio { *; }`，JNI 需要按名称访问这个类和成员。
+2. 在 Activity 主线程的 JNI 回调中传入当前 `JNIEnv *`、Activity 和当前是否已恢复。也可传入上下文直接为该 Activity 的 View，例如 Scoop UI 的 `ScoopView`。在 `onCreate` 中传 `false`，已进入 `onResume` 后传 `true`。这些引用只需在调用时有效。JNI 桥接由包内代码注册。
+3. 在整个播放时段保存会话。用户停止播放时调用 `abandonFocus()`，再次按下播放键时调用 `requestFocus()`。结束使用时在主线程调用 `close()`，即使 Activity 已销毁也要关闭会话。
+
+```scoop
+import scoop.audio.*
+
+@Unsafe
+fun onCreateAudio(env: Ptr<Unit>, activity: Ptr<Unit>): AndroidAudio =
+    openAndroidAudio(env, activity, false)
+
+fun onPlayPressed(session: AndroidAudio) {
+    session.requestFocus()
+}
+```
+
+打开会话即表示准备播放。第一次恢复时自动申请媒体焦点，只有获焦时才启动 AAudio。使用 `session.output` 加载 WAV 或打开 PCM 流。`requestFocus()` 返回 `true` 表示已获焦，返回 `false` 时可读取 `session.state`。
+
+| 状态 | 输出行为 |
+| --- | --- |
+| `Background` | Activity 暂停时释放设备和焦点，恢复时重新申请 |
+| `Waiting` | 系统延迟授权或暂时抢占，包括允许降低音量的请求。保留队列，重新获焦后继续 |
+| `Focused` | 允许播放，设备在工作线程启动。手动暂停的流或音效仍保持暂停 |
+| `Inactive` | 永久失焦、系统拒绝或主动放弃。下一次进入前台也不会抢回焦点，等用户明确要求播放 |
+| `Destroyed` | Activity 已销毁或输出已关闭，需要新建会话 |
+
+这是前台播放接口。目标 API 35 及以上的应用申请焦点时，Android 要求应用位于顶层或正在运行前台服务。参见 [Android 音频焦点](https://developer.android.com/media/optimize/audio-focus)和 [Android 15 的限制](https://developer.android.com/about/versions/15/behavior-changes-15#request-audio-focus)。
+
+设备打开或切换失败时，设备操作或状态查询会抛出 `AudioException`，应关闭会话。
+
+在主线程上用 `tryWrite`，需要等待空间的 `write` 和需要等待消费的 `drain` 会抛出 `AudioException`。可把持续写入放到工作线程。暂停时未消费的帧保留，关闭流或输出会唤醒等待者。
+
+[可运行的 Activity 示例](../../examples/android-audio)包含宿主、Scoop 入口和静音测试。准备 SDK 36、Build Tools 36.0.0、NDK、JDK 与 `aarch64-linux-android` 目标，在仓库根目录运行下列命令。将串号替换成 `adb devices` 中的目标设备。
+
+```sh
+bash examples/android-audio/run.sh build
+ANDROID_SERIAL=emulator-5554 bash examples/android-audio/run.sh test
+```
+
 ## 使用约定
 
-WAV 在控制线程预载，重复 play 创建独立播放游标。播放保留实际样本，临时 clip 可在开始后关闭；应用用 `AudioOutput.open().use` 包住完整播放时段。返回的 AudioPlayback 可单独暂停、恢复或停止。
+WAV 在控制线程预载，重复 play 创建独立播放游标。播放保留实际样本，临时 clip 可在开始后关闭；使用普通输出时用 `AudioOutput.open().use` 包住完整播放时段。返回的 AudioPlayback 可单独暂停、恢复或停止。
 
 PCM 使用 48 kHz float32 双声道交错格式，一帧两个 Float。write 有背压且可能短写，tryWrite 立即返回接受量；返回后可复用提交的块。设备临时缺帧只为该声部补静音。
 
