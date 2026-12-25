@@ -5,10 +5,7 @@
 #include <signal.h>
 #include <spawn.h>
 #include <stdlib.h>
-#include <string.h>
 #include <unistd.h>
-
-int scoop_platform_process_suspend(void) { return kill(getpid(), SIGTSTP); }
 
 struct SpawnDescriptors {
     int child[3];
@@ -51,22 +48,6 @@ static int redirect(posix_spawn_file_actions_t *actions, struct SpawnDescriptors
     if (error == 0)
         error = posix_spawn_file_actions_addclose(actions, descriptors->child[index]);
     return error;
-}
-
-/* The private caller supplies exactly count checked, NUL-terminated byte strings. */
-char **scoop_process_string_vector(char *data, int64_t count) {
-    if (count < 0 || (uint64_t)count >= SIZE_MAX / sizeof(char *)) {
-        errno = EOVERFLOW;
-        return NULL;
-    }
-    char **vector = calloc((size_t)count + 1, sizeof(*vector));
-    if (vector == NULL)
-        return NULL;
-    for (int64_t index = 0; index < count; ++index) {
-        vector[index] = data;
-        data += strlen(data) + 1;
-    }
-    return vector;
 }
 
 static int configure_attributes(posix_spawnattr_t *attributes) {

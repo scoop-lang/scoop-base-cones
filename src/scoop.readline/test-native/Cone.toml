@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop.tests"
 name = "readline-native"
-version = "0.1.3"
+version = "0.1.4"
 kind = "library"
 description = "交互式行编辑的原生测试辅助工具"
 categories = ["tests", "terminal"]
@@ -16,19 +16,19 @@ readme = "README.md"
 
 [[sources]]
 path = "src"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "linux", "windows", "android"] }
 [[sources]]
 path = "platform/unix"
-when = { os = ["darwin", "linux"] }
+when = { os = ["darwin", "linux", "android"] }
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
-"scoop:scoop.platform" = "0.1.0"
+"scoop:scoop.platform" = "0.1.8"
 [native]
 c_flags = ["-Wextra", "-Werror"]
 [[native.sources]]
 path = "native/pty.c"
-when = { os = ["darwin", "linux"] }
+when = { os = ["darwin", "linux", "android"] }
 [[native.sources]]
 path = "native/pty_windows.c"
 when = { os = "windows" }

@@ -1,6 +1,6 @@
 # scoop.os.linux
 
-Linux 专属 I/O 扩展，提供拥有原生 file descriptor 的非阻塞 eventfd 计数器。适合需要与 Linux 原生事件通知接口连接的代码。
+Linux 和 Android ARM64 的 I/O 扩展，提供拥有原生 file descriptor 的非阻塞 eventfd 计数器。Android 11（API 30）起通过 Bionic 调用内核的事件计数器，可与 epoll 等原生通知接口配合使用。
 
 ## 主要 API
 
@@ -17,7 +17,7 @@ Linux 专属 I/O 扩展，提供拥有原生 file descriptor 的非阻塞 eventf
 
 ```toml
 [dependencies]
-"scoop:scoop.os.linux" = "0.1.0"
+"scoop:scoop.os.linux" = "0.1.4"
 ```
 
 以下片段使用公开 API：
@@ -37,7 +37,7 @@ fun main() {
 
 ## 使用约定
 
-仅用于 Linux 目标。空计数器的 `tryTake` 返回 `None`；达到内核容量时 `tryAdd` 返回 false。其他原生错误保留操作与系统错误信息。
+空计数器的 `tryTake` 返回 `None`。达到内核容量时 `tryAdd` 返回 false。其他原生错误保留操作与系统错误信息。
 
 file descriptor 只能在 `@Unsafe withFileDescriptor` 的借用回调中使用，离开回调前撤下原生 watch。关闭与并发使用由调用者协调，活动借用期间不能关闭计数器。
 

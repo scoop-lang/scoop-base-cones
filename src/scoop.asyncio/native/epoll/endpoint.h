@@ -3,6 +3,9 @@
 
 #include "../common/socket.h"
 #include "backend.h"
+#ifdef __ANDROID__
+#include <scoop/platform/tty/terminal.h>
+#endif
 
 typedef struct ScoopIoEndpoint {
     ScoopIoCompletion completion;
@@ -12,6 +15,10 @@ typedef struct ScoopIoEndpoint {
     unsigned active;
     bool closing, eof;
     ScoopIoRequest *input, *output;
+#ifdef __ANDROID__
+    scoop_terminal *terminal;
+    int64_t columns, rows;
+#endif
 } ScoopIoEndpoint;
 
 int scoop_io_nonblocking(int fd);

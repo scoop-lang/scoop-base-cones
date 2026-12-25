@@ -1,0 +1,22 @@
+package scoop.printing
+
+import scoop.test.*
+
+@Test
+private class AndroidPrintingTest {
+    @Test
+    fun `native document loading is available without a headless print queue`() {
+        openPrintService()
+            .use { service ->
+                assertEquals(PrintCapabilities(), service.capabilities)
+                when (service.load(PrintSource.Bytes(modelPdf())).waitForResult()) {
+                    case Success(val document) -> assertEquals(6L, document.pageCount)
+                    else -> fail(Some("expected a PDF snapshot"))
+                }
+                when (service.printers().waitForResult()) {
+                    case Failed(val error) -> assertEquals(PrintErrorKind.Unsupported, error.kind)
+                    else -> fail(Some("device selection requires the Android print dialog"))
+                }
+            }
+    }
+}

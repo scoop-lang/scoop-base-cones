@@ -2,6 +2,8 @@
 
 跨平台的同步操作系统接口，提供文件、目录、进程、线程、锁、内存、时钟与网络。公共类型保留操作系统返回的错误信息和路径表示；平台特有扩展由 `scoop.os.*` 的独立 Cone 提供。
 
+Android ARM64 API 30 及以上版本支持 `Command.spawn`、管道和 PTY。应用要传入可访问的工作目录，子进程仍受应用权限和 SELinux 策略约束。见 [Android 说明](../../docs/ANDROID.md)。
+
 ARMv7 Linux 的目标查询返回 `Architecture.Armv7` 与 `OperatingSystem.Linux`。传递 pthread 标识和 `size_t` 时按 32 位 C ABI 声明参数。
 
 WASI Preview 1 的目标查询返回 `Architecture.Wasm32` 与 `OperatingSystem.Wasi`。可以使用词法路径、字节缓冲区、同步流、标准输出和错误流、单线程互斥锁，以及系统与单调时钟。缓冲区通过 `use` 或 `close()` 及时释放。
@@ -27,7 +29,7 @@ Wasm GC 在单线程上运行，`currentThreadId` 在实例内保持稳定，`Mu
 
 ```toml
 [dependencies]
-"scoop:scoop.platform" = "0.1.1"
+"scoop:scoop.platform" = "0.1.8"
 ```
 
 以下片段使用公开 API：

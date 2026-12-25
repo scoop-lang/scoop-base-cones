@@ -60,7 +60,7 @@ python3 scripts/registry/test_target.py "$target" "$work" "$work/test-base"
 
 ## Android 与 Java
 
-Scoop 0.1.11 起可使用 `aarch64-linux-android`，最低 Android 11（API 30）。[Android 开发说明](docs/ANDROID.md)列出了适用的 42 个库、应用目录、系统证书和交叉编译方法。[scoop.jni](src/scoop.jni/README.md) 支持桌面 JVM 与 Android ART。安装 JDK 17 或更新版本后执行 `bash examples/jni/run.sh`，为 Android 配好 SDK、NDK 和调试设备后执行 `bash examples/jni/run.sh android`。
+Scoop 0.1.11 起可使用 `aarch64-linux-android`，最低 Android 11（API 30）。[Android 开发说明](docs/ANDROID.md)列出了适用的 44 个库、应用目录、系统证书和交叉编译方法。[scoop.jni](src/scoop.jni/README.md) 支持桌面 JVM 与 Android ART。安装 JDK 17 或更新版本后执行 `bash examples/jni/run.sh`，为 Android 配好 SDK、NDK 和调试设备后执行 `bash examples/jni/run.sh android`。
 
 ## ARMv7 Linux 与 WASI
 
@@ -125,7 +125,7 @@ git push origin refs/tags/scoop/scoop.json/v0.1.1
 
 每个标签单独核对清单，按需从该提交的 vendor 源码构建各目标的原生输入，用 Scoop PM 生成源码包、目标包和索引。工作区引用的本地测试辅助 Cone 也可用自己的坐标发版。先发布新依赖，再发布引用它的库。发布时保留当前清单显式声明的 `supported-targets`。纯 Scoop 包默认不设平台限制。只有影响构建的平台依赖才需要限制目标，部分接口按平台选入。自带原生输入的包按源文件的平台条件选择目标。Actions 中手动运行 **Release** 并输入同样格式的坐标，即可从所选 Git ref 生成可下载的 `registry-candidate` 预演产物。
 
-本次增加 Android 的六个含第三方原生输入的包在 [previous_inputs.py](scripts/registry/previous_inputs.py) 中按完整标签指定了旧版本。旧目标的 vendor 源码与构建配方未变化。发布时校验 registry 对应归档的 SHA-256，只取第三方头文件和静态库。所有 Scoop、C 胶水和清单来自本次标签，新增 Android 目标在 Linux 上构建。后续版本默认恢复完整构建。
+首批支持 Android 的六个含第三方原生输入的包在 [previous_inputs.py](scripts/registry/previous_inputs.py) 中按完整标签指定了旧版本。旧目标的 vendor 源码与构建配方未变化。发布时校验 registry 对应归档的 SHA-256，只取第三方头文件和静态库。所有 Scoop、C 胶水和清单来自对应标签，新增 Android 目标在 Linux 上构建。后续版本默认恢复完整构建。
 
 [原生输入清单](scripts/registry/native_inputs.toml) 记录构建配方产出的静态库、提供这些库的 Cone 坐标、公开头文件和许可证。发布计划和打包使用同一份清单，按目标匹配 `native.libraries` 和 `native.include`。使用公共 `include` 的包只带入所声明静态库的头文件。使用独立目录的包按目录及其子目录匹配。每份静态库只随提供方发布，同组的使用方需要声明对应的生产依赖。发布保留清单里的依赖版本和来源。未指定来源的依赖由 Scoop PM 优先匹配工具链产物，再按默认 registry 规则解析。
 

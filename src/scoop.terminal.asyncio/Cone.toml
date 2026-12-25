@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.terminal.asyncio"
-version = "0.1.4"
+version = "0.1.5"
 kind = "library"
 description = "在事件循环中异步读写终端会话"
 categories = ["base", "terminal"]
@@ -17,18 +17,18 @@ readme = "README.md"
 
 [[sources]]
 path = "src"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "linux", "windows", "android"] }
 
 [[sources]]
 path = "src/output.scoop"
-when = { os = ["ios", "hmos", "android"] }
+when = { os = ["ios", "hmos"] }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
-"scoop:scoop.platform" = "0.1.0"
-"scoop:scoop.terminal" = "0.1.0"
-"scoop:scoop.asyncio" = "0.1.0"
+"scoop:scoop.platform" = "0.1.8"
+"scoop:scoop.terminal" = "0.1.6"
+"scoop:scoop.asyncio" = "0.1.9"
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"

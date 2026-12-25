@@ -1,4 +1,4 @@
-# scoop.printing 0.1.0
+# scoop.printing 0.1.1
 
 ## 使用范围
 
@@ -32,7 +32,7 @@
 | macOS、Linux GNU | 通过 libcups 组装 IPP 属性和 Validate-Job，按队列能力执行选页、份数与缩放。发送阶段只创建一个作业并发送一份 PDF。分块发送，保留服务端的队列和作业身份。不可确认身份时回执禁用跟踪和撤销 |
 | Windows x64 | Winspool 查询和管理，核对驱动返回的 DEVMODE 与实际 DC。GDI 使用每轴 DPI 和物理偏移，按原稿索引逐页执行，先尝试 reader 的打印 DC 接口，必要时按受限条带绘制。专用的 `submitPrintDC` 在返回 Some 时接管 UI 选定的 DC，其他出口由调用方释放。系统标记已发送不推断物理出纸 |
 | HarmonyOS arm64 | 宿主具备 API 26 打印能力并声明 `ohos.permission.PRINT` 后可向已连接设备发送整份 PDF。按设备能力开放份数、方向、双面和颜色。显式选纸限 A3、A4、A5、Letter、Legal。选页、缩放、逐份、分辨率、作业跟踪和撤销未开放 |
-| iOS、Wasm GC | 文档与模型可用，直打、设备和作业操作返回 Unsupported。通过 [UI 库](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.printing.ui) 进行交互式移交 |
+| Android、iOS、Wasm GC | 文档与模型可用，直打、设备和作业操作返回 Unsupported。通过 [UI 库](https://github.com/scoop-lang/scoop-ui/tree/main/src/scoop.printing.ui) 进行交互式移交 |
 
 ## 复现
 

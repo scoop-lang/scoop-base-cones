@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop.tests"
 name = "asyncio-native"
-version = "0.1.4"
+version = "0.1.5"
 kind = "library"
 description = "异步 I/O 的原生测试辅助工具"
 categories = ["tests", "io"]
@@ -51,14 +51,14 @@ path = "native/fence_work.c"
 
 [[native.sources]]
 path = "native/pty_child.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "linux", "windows", "android"] }
 
 [[native.sources]]
 path = "native/socket.c"
 
 [[native.sources]]
 path = "native/tty.c"
-when = { os = ["darwin", "linux"] }
+when = { os = ["darwin", "linux", "android"] }
 
 [[native.sources]]
 path = "native/windows/tty.c"
@@ -131,11 +131,11 @@ when = { os = "linux" }
 
 [[native.sources]]
 path = "native/tty_owner.c"
-when = { os = ["darwin", "linux"] }
+when = { os = ["darwin", "linux", "android"] }
 
 [[native.sources]]
 path = "native/tty_completion.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "linux", "windows", "android"] }
 
 [[native.sources]]
 path = "native/epoll/loop.c"

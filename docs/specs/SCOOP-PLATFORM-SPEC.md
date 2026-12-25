@@ -10,11 +10,13 @@ Unix 文件身份和 FIFO、FSEvents、eventfd、Windows 注册表与 UIKit 受�
 
 IO 端点、文件／进程观察权和 native buffer 使用 core Closeable.close，状态为 isClosed；继承的 dispose 默认转交 close，use 沿用语言规范 11.18。第 10 节的一般同步资源继续使用 Disposable。
 
-`scoop:scoop.platform:0.1.1` 是普通 library Cone，由 scoop-base-cones 仓库的 `src/scoop.platform/` 通过 registry 发布，生产依赖为 core 与 std，测试依赖为 scoop.test。应用显式声明依赖与 import；不默认导入，单文件按需声明 `//! dep: scoop:scoop.platform:0.1.1`。公共逻辑用 Scoop 实现，C11 shim 只承担实际 OS、native allocation 与 ABI 操作，通过既有 native sources 发布，不新增 compiler-known role 或平台后端注册框架。
+`scoop:scoop.platform:0.1.8` 是普通 library Cone，由 scoop-base-cones 仓库的 `src/scoop.platform/` 通过 registry 发布，生产依赖为 core 与 std，测试依赖为 scoop.test。应用显式声明依赖与 import；不默认导入，单文件按需声明 `//! dep: scoop:scoop.platform:0.1.8`。公共逻辑用 Scoop 实现，C11 shim 只承担实际 OS、native allocation 与 ABI 操作，通过既有 native sources 发布，不新增 compiler-known role 或平台后端注册框架。
 
 本期目标为 `aarch64-apple-darwin`、`x86_64-unknown-linux-gnu`、`x86_64-unknown-linux-musl`。路径、参数与环境使用 POSIX 原始字节。阻塞操作走 NativeSafe FFI，只有符合语言规范 14 章的短操作才标记 GCLeaf。native 返回的错误在调用边界保存，不能晚些时候重新读取 errno。
 
-在 `aarch64-apple-ios` 和 `aarch64-apple-ios-sim` 上，预编译库提供 `concurrent`、`env`、`fs`、`io`、`memory`、`net`、`random`、`system` 和 `time` 包。路径沿用 POSIX 字节，`homeDirectory()` 与 `temporaryDirectory()` 分别取 Foundation 提供的应用容器主目录和临时目录。`executablePath()` 返回宿主可执行文件的实际路径。随包资源由宿主从 `NSBundle` 取得文件系统路径并交给 `Path` 读取。`native-app` 的 `arguments()` 为空，见语言规范 12.4.4。同步网络使用 POSIX 名称解析和 BSD socket，支持 IPv4、IPv6 和 UDP。进程和终端作业控制由桌面目标提供。
+在 `aarch64-apple-ios` 和 `aarch64-apple-ios-sim` 上，预编译库提供 `concurrent`、`env`、`fs`、`io`、`memory`、`net`、`random`、`system` 和 `time` 包。路径沿用 POSIX 字节，`homeDirectory()` 与 `temporaryDirectory()` 分别取 Foundation 提供的应用容器主目录和临时目录。`executablePath()` 返回宿主可执行文件的实际路径。随包资源由宿主从 `NSBundle` 取得文件系统路径并交给 `Path` 读取。`native-app` 的 `arguments()` 为空，见语言规范 12.4.4。同步网络使用 POSIX 名称解析和 BSD socket，支持 IPv4、IPv6 和 UDP。iOS 不提供进程和终端作业控制。
+
+在 `aarch64-linux-android` 上，进程、管道、控制终端与 PTY 使用 Bionic 和 Linux 的 POSIX 接口。子进程继承宿主的应用权限，执行路径及工作目录必须由宿主可访问。Android API 30 起使用 fork 和 execve，子进程切换工作目录并通过 close-on-exec 管道报告启动错误。创建 PTY 不要求父进程已经有控制终端。
 
 在 `aarch64-unknown-linux-ohos` 上，首批源集合包含 `concurrent`、`env`、`fs`、`io`、`memory`、`system`、`time`、`net` 和 `random`；不包含子进程、PTY 或终端作业控制。路径、文件、线程和网络调用使用 OHOS SDK 的 POSIX ABI。环境目录遵守第 7 节的 POSIX 规则；宿主可将应用的 cache/files 目录作为普通 `Path` 传入，不把安装位置或 HAP 身份硬编码到库内。`executablePath()` 通过 `/proc/self/exe` 查询宿主主程序，`systemVersion()` 返回实际内核 release；应用发行版本应由宿主平台 API 查询。普通 HAP 的网络访问需由应用声明 `ohos.permission.INTERNET`。
 

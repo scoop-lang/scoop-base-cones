@@ -8,61 +8,69 @@ import scoop.time.Duration
 private class TtyLateResizeTest {
     @Test
     fun `a native resize completed before cancellation delivery remains available to the next receive`() {
-        TestTerminal().use {
-            terminal ->
-            val loop = eventLoop()
-            loop.run {
-                val scope = this;
-                loop.openTty().useAsync suspend {
-                    tty -> NativeByteBuffer.allocate(1L).use suspend {
-                        bytes ->
-                        val reading = scope.launch suspend { tty.receive(bytes, 1L) }
-                        suspendCoroutine<Unit> {
-                            continuation -> loop.state.post { continuation.resume(Unit) }
-                        }
-                        terminal.resize(94, 39)
-                        resizeBeforeCancel(loop, reading)
-                        reading.join()
-                        assertTrue(reading.isCancelled)
-                        assertEquals(0L, bytes.writePosition)
-                        assertTrue(
-                            tty.receive(bytes, 1L, Some(Duration.ZERO)) == TtyRead.Resize(94L, 39L)
-                        )
-                        assertTrue(tty.receive(bytes, 1L, Some(Duration.ZERO)) == TtyRead.TimedOut)
+        TestTerminal()
+            .use { terminal ->
+                val loop = eventLoop()
+                loop
+                    .run {
+                        val scope = this;
+                        loop
+                            .openTty()
+                            .useAsync suspend { tty ->
+                                NativeByteBuffer
+                                    .allocate(1L)
+                                    .use suspend { bytes ->
+                                        val reading = scope
+                                            .launch suspend { tty.receive(bytes, 1L) }
+                                        suspendCoroutine<Unit> { continuation ->
+                                            loop.state.post { continuation.resume(Unit) }
+                                        }
+                                        resizeBeforeCancel(loop, reading, terminal)
+                                        reading.join()
+                                        assertTrue(reading.isCancelled)
+                                        assertEquals(0L, bytes.writePosition)
+                                        assertTrue(
+                                            tty.receive(bytes, 1L, Some(Duration.ZERO)) ==
+                                                TtyRead.Resize(94L, 39L)
+                                        )
+                                        assertTrue(
+                                            tty.receive(bytes, 1L, Some(Duration.ZERO)) ==
+                                                TtyRead.TimedOut
+                                        )
+                                    }
+                            }
                     }
-                }
             }
-        }
     }
 }
 
-private suspend fun resizeBeforeCancel(loop: PlatformEventLoop, reading: Job) {
-    suspendCoroutine<Unit> {
-        continuation ->
-        val operation =
-            CallbackOperation(
-                loop.state,
-                loop.state.nextOperation(),
+private suspend fun resizeBeforeCancel(
+    loop: PlatformEventLoop,
+    reading: Job,
+    terminal: TestTerminal
+) {
+    suspendCoroutine<Unit> { continuation ->
+        val operation = CallbackOperation(
+            loop.state,
+            loop.state.nextOperation(),
+            { native, id ->
+                // Trigger the resize after the owner has taken this turn's completion batch.
+                terminal.resize(94, 39)
+                @Unsafe
                 {
-                    native, id ->
-                    @Unsafe
-                    {
-                        assertEquals(0, nativeTtyCompletionReady(native))
-                    }
-                    reading.cancel()
-                    IoStart.Finished(NativeEvent(id, IoResult.Done))
-                },
-                { _, _ -> },
-                {
-                    event,
-                    selected -> when (
-                        completionFailure("observe TTY completion", event.result, selected)
-                    ) {
-                        case Some(val error) -> continuation.resumeWithException(error)
-                        case None -> continuation.resume(Unit)
-                    }
+                    assertEquals(0, nativeTtyCompletionReady(native))
                 }
-            )
+                reading.cancel()
+                IoStart.Finished(NativeEvent(id, IoResult.Done))
+            },
+            { _, _ -> },
+            { event, selected ->
+                when (completionFailure("observe TTY completion", event.result, selected)) {
+                    case Some(val error) -> continuation.resumeWithException(error)
+                    case None -> continuation.resume(Unit)
+                }
+            }
+        )
         loop.state.submit(operation)
     }
 }

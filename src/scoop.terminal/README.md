@@ -2,7 +2,7 @@
 
 终端命令、样式、输入协议与同步平台集成库。提供光标和屏幕操作、颜色、属性、按键／鼠标事件、raw mode 与终端查询，兼容基线为 crossterm 0.29。
 
-Wasm GC 和 WASI 支持命令编码、样式和输入协议解析。默认启用颜色并按 8 色处理，可通过 `forceColorOutput` 覆盖颜色开关。原始模式和终端设备查询需要桌面系统。
+Wasm GC 和 WASI 支持命令编码、样式和输入协议解析。默认启用颜色并按 8 色处理，可通过 `forceColorOutput` 覆盖颜色开关。原始模式和终端设备查询需要桌面系统或连接 TTY 的 Android 进程。
 
 ## 主要 API
 
@@ -20,8 +20,8 @@ Wasm GC 和 WASI 支持命令编码、样式和输入协议解析。默认启用
 
 ```toml
 [dependencies]
-"scoop:scoop.platform" = "0.1.0"
-"scoop:scoop.terminal" = "0.1.1"
+"scoop:scoop.platform" = "0.1.8"
+"scoop:scoop.terminal" = "0.1.6"
 ```
 
 以下片段使用公开 API：
@@ -38,6 +38,8 @@ fun main() {
 ```
 
 ## 使用约定
+
+Android ARM64 API 30 起提供完整的终端会话。Activity 通常没有控制终端，可在连接 PTY 的子进程里使用会话。
 
 命令输出和输入解析可分别使用；交互式 TTY 功能需要实际终端，重定向流不一定支持相同能力。应用按会话合同恢复 raw mode、屏幕和输入设置。
 
