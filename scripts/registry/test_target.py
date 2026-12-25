@@ -137,7 +137,10 @@ def main():
     if args.package_only:
         subprocess.run(["scoop-pm", "package", "--offline", *packages], cwd=work, check=True)
         return
-    command = ["scoop", "test", "--release", "--offline", "--target", args.target, *packages]
+    command = ["scoop", "test", "--release", "--target", args.target, *packages]
+    # Only the Android cross job needs to download scoop.pdf.reader and its target PDFium.
+    if args.target != ANDROID:
+        command.append("--offline")
     if args.target in (ARMV7, ANDROID):
         command.append("--no-run")
     if args.target == ANDROID:

@@ -34,6 +34,9 @@ void scoop_platform_process_abandon(ScoopPlatformProcess child);
 
 #ifndef _WIN32
 char **scoop_process_string_vector(char *data, int64_t count);
+ScoopPlatformSpawnResult scoop_process_fork(const char *executable, char **argv, char **envp,
+                                            const char *directory, const int descriptors[3],
+                                            bool terminal);
 #endif
 
 #endif

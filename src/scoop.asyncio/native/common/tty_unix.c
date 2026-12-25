@@ -1,5 +1,9 @@
-#include "endpoint.h"
-#include "../common/tty.h"
+#ifdef SCOOP_ASYNCIO_EPOLL
+#include "../epoll/endpoint.h"
+#else
+#include "../linux/endpoint.h"
+#endif
+#include "tty.h"
 #include <errno.h>
 
 int scoop_io_tty_open(ScoopIoLoop *loop, int64_t id) {
@@ -15,7 +19,11 @@ int scoop_io_tty_open(ScoopIoLoop *loop, int64_t id) {
     endpoint->terminal = scoop_terminal_open();
     int error = endpoint->terminal ? 0 : errno;
     if (!error) {
+#ifdef SCOOP_ASYNCIO_EPOLL
+        endpoint->watch.fd = endpoint->terminal->fd;
+#else
         endpoint->fd = endpoint->terminal->fd;
+#endif
         scoop_terminal_size size = scoop_terminal_get_size(endpoint->terminal);
         if (size.columns < 0)
             error = errno;

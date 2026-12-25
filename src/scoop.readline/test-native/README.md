@@ -1,6 +1,7 @@
 # Readline PTY test support
 
-This ordinary test dependency opens a Unix pseudo-terminal or Windows ConPTY and launches selected
+This test dependency opens a Unix pseudo-terminal on Linux, macOS or Android,
+or a Windows ConPTY. It launches selected
 ignored cases in the same `scoop.test` executable. It removes the parent runner's
 capture environment, so child output cannot overwrite the parent's reports.
 Production readline code does not depend on this Cone.

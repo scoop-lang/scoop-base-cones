@@ -4,11 +4,11 @@
 
 ## 1. 库与平台边界
 
-`scoop:scoop.terminal:0.1.0` 是普通 library Cone，显式依赖 core、std、platform，测试依赖 scoop.test，不默认导入。Scoop 实现命令、数据模型和协议，C11 shim 仅承担实际 OS／ABI 操作。生产代码不依赖 Rust crossterm，不新增编译器角色或 runtime ABI。
+`scoop:scoop.terminal:0.1.6` 是普通 library Cone，显式依赖 core、std、platform，测试依赖 scoop.test，不默认导入。Scoop 实现命令、数据模型和协议，C11 shim 仅承担实际 OS／ABI 操作。生产代码不依赖 Rust crossterm，不新增编译器角色或 runtime ABI。
 
 支持 `aarch64-apple-darwin`、`x86_64-unknown-linux-gnu`、`x86_64-unknown-linux-musl`，并按 [Windows targets 设计](https://github.com/scoop-lang/scoop/blob/main/docs/windows-targets/DESIGN.md)接入三个 Windows x64 环境。公共 API 不暴露 fd、termios、HANDLE 或 OS bitmask；平台实现按普通源码选择分开。Windows 的实际验收范围见对应实施记录。
 
-iOS 设备与模拟器、Android `aarch64-linux-android` 和 HMOS `aarch64-unknown-linux-ohos`，提供内存输入解析、按键事件、ANSI 命令及显式 ByteSink 和 AsyncByteSink 的 queue／execute。宿主提供实际输入输出，普通 HAP 不隐式取得控制终端。控制终端会话、原始模式和终端尺寸查询由桌面目标提供。
+iOS 设备与模拟器和 HMOS `aarch64-unknown-linux-ohos`，提供内存输入解析、按键事件、ANSI 命令及显式 ByteSink 和 AsyncByteSink 的 queue／execute。宿主提供实际输入输出，普通 HAP 不隐式取得控制终端。桌面和 Android `aarch64-linux-android` 提供控制终端会话、原始模式和终端尺寸查询。Android 进程需要实际连接 TTY，普通 Activity 可用 PTY 接入独立子进程。
 
 接口遵循[库 API 风格](https://github.com/scoop-lang/scoop/blob/main/docs/specs/SCOOP-API-STYLE.md)。兼容基线为 [crossterm 0.29.0](https://docs.rs/crossterm/0.29.0/crossterm/)，采用其终端序列和事件概念，按 Scoop 类型与资源规则表达。上游许可证随库保留。
 
@@ -281,14 +281,14 @@ EOF 时未完成前缀沿 6.1 先产生一项解析错误；随后读取报告�
 调用方仍须 close／use；若断开的设备无法恢复 termios，关闭继续释放资源并报告
 实际原生错误。
 
-Linux 同步会话安装 SIGWINCH 的非阻塞 self-pipe 通知，close 恢复原 disposition。
+Linux 和 Android 的同步会话安装 SIGWINCH 的非阻塞 self-pipe 通知，close 恢复原 disposition。
 原有普通 handler／SA_SIGINFO handler 继续调用，原 signal mask、SA_ONSTACK、
 SA_NODEFER、SA_RESTART 行为保留；SA_RESETHAND 的原 handler 只调用一次，之后
 恢复为默认 disposition。SIG_DFL／SIG_IGN 不调用函数指针。signal handler 保存
 errno，不分配、不调用 Scoop，pipe 满时合并通知。
 
 安装与拆除期间使用 native 原子引用和在途 handler 计数保护自有 fd／存储。
-Linux 同一进程的应用不得在会话存续期间并发重新注册 SIGWINCH；如果它已经被其他
+Linux 和 Android 应用在同一进程内不得在会话存续期间并发重新注册 SIGWINCH；如果它已经被其他
 代码替换，close 不覆盖新的 disposition。
 
 Darwin 使用 kqueue 的 EVFILT_SIGNAL 观察进程 SIGWINCH，不替换 disposition，
@@ -372,7 +372,7 @@ EOF 沿 7.1 报告断开。无关／迟到回复在无匹配查询时丢弃，�
 
 ## 10. 异步终端适配
 
-普通 Cone `scoop:scoop.terminal.asyncio:0.1.0` 显式依赖 core、std、platform、
+普通 Cone `scoop:scoop.terminal.asyncio:0.1.5` 显式依赖 core、std、platform、
 terminal、asyncio，package `scoop.terminal.asyncio`：
 
 ```scoop

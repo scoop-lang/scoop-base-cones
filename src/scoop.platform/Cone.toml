@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.platform"
-version = "0.1.7"
+version = "0.1.8"
 kind = "library"
 description = "跨平台访问文件、进程、线程、时钟与网络"
 categories = ["base", "platform"]
@@ -74,7 +74,7 @@ when = {os = ["darwin", "ios", "linux", "windows", "hmos", "android"]}
 
 [[sources]]
 path = "src/process"
-when = {os = ["darwin", "linux", "windows"]}
+when = {os = ["darwin", "linux", "windows", "android"]}
 
 [[sources]]
 path = "src/random"
@@ -86,31 +86,27 @@ when = {os = "windows"}
 
 [[sources]]
 path = "platform/posix"
-when = {os = ["darwin", "linux"]}
+when = {os = ["darwin", "linux", "android"]}
 
 [[sources]]
 path = "platform/posix/resolve.scoop"
-when = {os = "ios"}
+when = {os = ["ios", "hmos"]}
 
 [[sources]]
 path = "platform/posix/thread_attributes.scoop"
-when = {os = ["ios", "hmos", "android"]}
+when = {os = ["ios", "hmos"]}
 
 [[sources]]
 path = "platform/posix/files.scoop"
-when = {os = ["ios", "hmos", "android"]}
+when = {os = ["ios", "hmos"]}
 
 [[sources]]
 path = "platform/posix/system_version.scoop"
-when = {os = ["ios", "hmos", "android"]}
+when = {os = ["ios", "hmos"]}
 
 [[sources]]
 path = "platform/posix/temporary.scoop"
-when = {os = ["ios", "hmos", "android"]}
-
-[[sources]]
-path = "platform/posix/resolve.scoop"
-when = {os = ["hmos", "android"]}
+when = {os = ["ios", "hmos"]}
 
 [[sources]]
 path = "shared"
@@ -267,6 +263,14 @@ when = {os = ["hmos", "android"]}
 path = "test-posix/fs"
 when = {os = ["hmos", "android"]}
 
+[[test.sources]]
+path = "test-posix/process"
+when = { os = "android" }
+
+[[test.sources]]
+path = "tests/process"
+when = { os = "android" }
+
 [native]
 c_flags = ["-Wextra", "-Werror", "-D_FILE_OFFSET_BITS=64"]
 
@@ -408,6 +412,12 @@ when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 path = "native/pipes.c"
 when = {os = ["darwin", "ios", "linux", "hmos", "android"]}
 [[native.sources]]
+path = "native/process_posix.c"
+when = {os = ["darwin", "linux", "android"]}
+[[native.sources]]
+path = "native/process_android.c"
+when = {os = "android"}
+[[native.sources]]
 path = "native/process.c"
 when = {os = ["darwin", "linux"]}
 [[native.sources]]
@@ -421,13 +431,13 @@ path = "native/process_windows_pipes.c"
 when = {os = "windows"}
 [[native.sources]]
 path = "native/process_wait.c"
-when = {os = ["darwin", "linux", "windows"]}
+when = {os = ["darwin", "linux", "windows", "android"]}
 [[native.sources]]
 path = "native/pty.c"
-when = {os = ["darwin", "linux", "windows"]}
+when = {os = ["darwin", "linux", "windows", "android"]}
 [[native.sources]]
 path = "native/pty_posix.c"
-when = {os = ["darwin", "linux"]}
+when = {os = ["darwin", "linux", "android"]}
 [[native.sources]]
 path = "native/pty_windows.c"
 when = {os = "windows"}
@@ -446,16 +456,16 @@ when = {os = ["darwin", "ios", "linux", "windows", "hmos", "android"]}
 
 [[native.sources]]
 path = "native/tty/managed.c"
-when = {os = ["darwin", "linux", "windows"]}
+when = {os = ["darwin", "linux", "windows", "android"]}
 [[native.sources]]
 path = "native/tty/session.c"
-when = {os = ["darwin", "linux"]}
+when = {os = ["darwin", "linux", "android"]}
 [[native.sources]]
 path = "native/tty/control.c"
-when = {os = ["darwin", "linux"]}
+when = {os = ["darwin", "linux", "android"]}
 [[native.sources]]
 path = "native/tty/input.c"
-when = {os = ["darwin", "linux"]}
+when = {os = ["darwin", "linux", "android"]}
 [[native.sources]]
 path = "native/tty/windows_session.c"
 when = {os = "windows"}
@@ -467,7 +477,7 @@ path = "native/tty/windows_input.c"
 when = {os = "windows"}
 [[native.sources]]
 path = "native/tty/resize_linux.c"
-when = {os = "linux"}
+when = {os = ["linux", "android"]}
 [[native.sources]]
 path = "native/tty/resize_darwin.c"
 when = {os = "darwin"}

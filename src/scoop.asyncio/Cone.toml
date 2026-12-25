@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.asyncio"
-version = "0.1.8"
+version = "0.1.9"
 kind = "library"
 description = "异步读写文件和网络数据，管理计时器与子进程"
 categories = ["base", "io"]
@@ -37,19 +37,19 @@ when = { os = ["darwin", "ios", "linux", "windows", "hmos", "android"] }
 
 [[sources]]
 path = "platform/desktop"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "linux", "windows", "android"] }
 
 [[sources]]
 path = "platform/desktop_unix"
-when = { os = ["darwin", "linux"] }
+when = { os = ["darwin", "linux", "android"] }
 
 [[sources]]
 path = "platform/epoll"
-when = { os = ["hmos", "android"] }
+when = { os = "hmos" }
 
 [[sources]]
 path = "platform/mobile"
-when = { os = ["ios", "hmos", "android"] }
+when = { os = ["ios", "hmos"] }
 
 [[sources]]
 path = "platform/standalone"
@@ -219,17 +219,41 @@ when = { os = ["hmos", "android"] }
 path = "test-platform/runtime"
 when = { os = ["darwin", "linux", "windows", "hmos", "android"] }
 
+[[test.sources]]
+path = "tests/pty"
+when = { os = "android" }
+
+[[test.sources]]
+path = "tests/tty"
+when = { os = "android" }
+
+[[test.sources]]
+path = "test-platform/unix/pty_session.scoop"
+when = { os = "android" }
+
+[[test.sources]]
+path = "test-platform/unix/tty_ownership.scoop"
+when = { os = "android" }
+
+[[test.sources]]
+path = "test-platform/unix/tty_hangup.scoop"
+when = { os = "android" }
+
+[[test.sources]]
+path = "test-platform/unix/wait_readable.scoop"
+when = { os = "android" }
+
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
-"scoop:scoop.platform" = "0.1.1"
+"scoop:scoop.platform" = "0.1.8"
 "scoop:scoop.concurrent" = "0.1.2"
 
 [test-dependencies]
 "scoop:scoop.os.nix" = { version = "0.1.0", when = { os = ["darwin", "linux"] } }
 "scoop:scoop.crypto" = { version = "0.1.0", when = { os = ["darwin", "linux", "windows"] } }
 "scoop:scoop.test" = "0.1.0"
-"scoop.tests:asyncio-native" = { version = "0.1.3", path = "test-native" }
+"scoop.tests:asyncio-native" = { version = "0.1.5", path = "test-native" }
 
 [native]
 include = [
@@ -284,7 +308,7 @@ path = "native/common/work.c"
 
 [[native.sources]]
 path = "native/common/pty_work.c"
-when = { os = ["darwin", "linux", "windows"] }
+when = { os = ["darwin", "linux", "windows", "android"] }
 
 [[native.sources]]
 path = "native/darwin/pty.c"
@@ -439,8 +463,8 @@ path = "native/linux/wait_readable.c"
 when = { os = "linux" }
 
 [[native.sources]]
-path = "native/linux/tty.c"
-when = { os = "linux" }
+path = "native/common/tty_unix.c"
+when = { os = ["linux", "android"] }
 
 [[native.sources]]
 path = "native/linux/tty_io.c"
@@ -489,6 +513,18 @@ when = { os = ["hmos", "android"] }
 [[native.sources]]
 path = "native/epoll/timer.c"
 when = { os = ["hmos", "android"] }
+
+[[native.sources]]
+path = "native/epoll/pty.c"
+when = { os = "android" }
+
+[[native.sources]]
+path = "native/epoll/tty.c"
+when = { os = "android" }
+
+[[native.libraries]]
+name = "dl"
+when = { os = "android" }
 
 [[test-cones]]
 name = "consumer"

@@ -6,6 +6,8 @@
 #include "../windows/backend.h"
 #elif defined(__APPLE__)
 #include "../darwin/backend.h"
+#elif defined(SCOOP_ASYNCIO_EPOLL)
+#include "../epoll/backend.h"
 #else
 #include "../linux/backend.h"
 #endif

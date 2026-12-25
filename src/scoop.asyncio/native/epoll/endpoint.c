@@ -37,6 +37,13 @@ int scoop_io_endpoint_update(ScoopIoEndpoint *endpoint) {
 
 void scoop_io_endpoint_idle(ScoopIoEndpoint *endpoint) {
     if (endpoint->closing && !endpoint->active) {
+#ifdef __ANDROID__
+        if (endpoint->terminal) {
+            int status = scoop_terminal_close(endpoint->terminal) < 0 ? -errno : 0;
+            scoop_io_complete(endpoint->loop, &endpoint->completion, status);
+            return;
+        }
+#endif
         int status = scoop_io_watch_close(&endpoint->watch);
         scoop_io_complete(endpoint->loop, &endpoint->completion, status);
     }

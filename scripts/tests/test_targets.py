@@ -55,11 +55,7 @@ class TargetTests(unittest.TestCase):
                     self.assertEqual(
                         ARMV7 in targets, name not in excluded | {"scoop.jni", "scoop.printing"}
                     )
-                    self.assertEqual(
-                        ANDROID in targets,
-                        name
-                        not in excluded | {"scoop.os.linux", "scoop.printing", "readline-native"},
-                    )
+                    self.assertEqual(ANDROID in targets, name not in excluded)
                     self.assertEqual(
                         WASI in targets,
                         name
@@ -69,7 +65,7 @@ class TargetTests(unittest.TestCase):
                     self.assertEqual(targets, doc["cone"].get("supported-targets"))
                     self.assertFalse(recipes(doc, FACTS[ARM]))
 
-    def test_printing_matches_pdf_reader_0_1_2(self):
+    def test_printing_matches_pdf_reader_0_1_3(self):
         doc = read_manifest(ROOT / "src/scoop.printing")
         self.assertCountEqual(
             supported_targets(doc, FACTS),
@@ -77,6 +73,7 @@ class TargetTests(unittest.TestCase):
                 "aarch64-apple-darwin",
                 "aarch64-apple-ios",
                 "aarch64-apple-ios-sim",
+                ANDROID,
                 ARM,
                 "aarch64-unknown-linux-ohos",
                 "wasm32-unknown-wasmgc",
@@ -93,7 +90,7 @@ class TargetTests(unittest.TestCase):
         expected = {
             target
             for target, facts in FACTS.items()
-            if facts["os"] in {"darwin", "linux", "windows"}
+            if facts["os"] in {"android", "darwin", "linux", "windows"}
         }
         self.assertEqual(set(supported_targets(doc, FACTS)), expected)
 

@@ -4,6 +4,8 @@
 
 Wasm GC 和 WASI 默认使用 `MemoryHistory`。使用 `Editor.start` 驱动编辑会话，或通过 `readLineFrom` 提供输入。文件历史和同步读取系统终端需要对应的平台支持。
 
+在 Android ARM64 API 30 及以上版本，连接 TTY 的进程可使用交互编辑和作业控制。普通 Activity 可以提供显式流或通过 `Editor.start` 驱动编辑。
+
 ## 主要 API
 
 | 需求 | 入口 |
@@ -21,7 +23,7 @@ Wasm GC 和 WASI 默认使用 `MemoryHistory`。使用 `Editor.start` 驱动编�
 
 ```toml
 [dependencies]
-"scoop:scoop.readline" = "0.1.5"
+"scoop:scoop.readline" = "0.1.7"
 ```
 
 以下片段使用公开 API：

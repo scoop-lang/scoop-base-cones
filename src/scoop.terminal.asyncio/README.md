@@ -13,12 +13,14 @@
 
 ## 依赖与入门
 
+Android ARM64 API 30 起可在实际连接 TTY 的进程中打开会话，输入、尺寸变化和截止时间通过 epoll 交付。普通 Activity 可使用 `EventLoop.spawnPty` 启动并读写子进程。
+
 ARMv7 Linux 从 0.1.3 开始提供发行包，事件循环需要内核启用 io_uring。在应用的 `Cone.toml` 中声明直接依赖。
 
 ```toml
 [dependencies]
-"scoop:scoop.asyncio" = "0.1.5"
-"scoop:scoop.terminal.asyncio" = "0.1.3"
+"scoop:scoop.asyncio" = "0.1.9"
+"scoop:scoop.terminal.asyncio" = "0.1.5"
 ```
 
 以下片段使用公开 API：

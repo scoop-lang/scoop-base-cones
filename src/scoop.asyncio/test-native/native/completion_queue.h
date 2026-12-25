@@ -10,7 +10,11 @@
 #define test_queue_lock(loop) pthread_mutex_lock(&(loop)->mutex)
 #define test_queue_unlock(loop) pthread_mutex_unlock(&(loop)->mutex)
 #else
+#if defined(SCOOP_ASYNCIO_EPOLL)
+#include "../../native/epoll/backend.h"
+#else
 #include "../../native/linux/backend.h"
+#endif
 #define test_queue_lock(loop) ((void)0)
 #define test_queue_unlock(loop) ((void)0)
 #endif

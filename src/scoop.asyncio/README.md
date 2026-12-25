@@ -2,6 +2,8 @@
 
 异步文件、网络、计时与进程 I/O 库。`EventLoop` 在所属线程上驱动 core 的结构化协程，读写和定时等待会真正挂起。独立宿主可以通过 `scoop.asyncio.host` 接入已有事件循环。
 
+在 Android ARM64 API 30 及以上版本，`EventLoop.spawnPty` 支持双向传输、调整终端大小、等待和关闭子进程。应用可以选择有执行权限的程序，例如 `/system/bin/sh`。使用 `openTty()` 时需要进程已经关联终端。
+
 ## 主要 API
 
 | 需求 | 入口 |
@@ -19,7 +21,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.asyncio" = "0.1.7"
+"scoop:scoop.asyncio" = "0.1.9"
 ```
 
 以下片段使用公开 API：
@@ -40,7 +42,7 @@ fun main() {
 
 ## 配置工作线程
 
-使用 `ThreadAttributes` 时，显式依赖 `"scoop:scoop.platform" = "0.1.1"`。协程 worker 和阻塞池分别配置。
+使用 `ThreadAttributes` 时，显式依赖 `"scoop:scoop.platform" = "0.1.8"`。协程 worker 和阻塞池分别配置。
 
 ```scoop
 import scoop.asyncio.asyncRuntime
@@ -75,7 +77,7 @@ fun main() {
 
 `EventLoop.connectTcp(host, port, options)` 使用当前循环的 `resolve`、`connectTcp(address)` 和 `sleep`。原生循环和自定义循环共用双栈地址竞速、阶段超时和未交付连接清理。IPv4 地址先到时最多等 `resolutionDelay` 让 IPv6 赶上。所有连接尝试从首个候选即将启动时起共用 `connectTimeout`。
 
-在 macOS 和 Linux 上，导入 `scoop.asyncio.host.waitReadable` 后，可在 `PlatformEventLoop.run` 或 `attach` 的任务中用 `@Unsafe { loop.waitReadable(fd) }` 等待外部描述符，例如另一个循环的 kqueue 或 epoll。调用者须保证 fd 有效、支持读就绪通知，且借用期间不关闭或替换它。循环不读取数据、不改变文件标志，也不关闭 fd。
+在 macOS、Linux 和 Android 上，导入 `scoop.asyncio.host.waitReadable` 后，可在 `PlatformEventLoop.run` 或 `attach` 的任务中用 `@Unsafe { loop.waitReadable(fd) }` 等待外部描述符，例如另一个循环的 kqueue 或 epoll。调用者须保证 fd 有效、支持读就绪通知，且借用期间不关闭或替换它。循环不读取数据、不改变文件标志，也不关闭 fd。
 
 一次返回只提示调用者重新做非阻塞查询。EOF、挂断、错误或已经失效的就绪也可能触发通知，允许查询结果为空。需要继续观察时再次调用。负数 fd 抛出 `IllegalArgumentException`，原生等待失败抛出 `PlatformException`。取消等待后要等挂起调用真正退出才可关闭 fd，例如先取消子任务，再等待 `join()` 完成。
 

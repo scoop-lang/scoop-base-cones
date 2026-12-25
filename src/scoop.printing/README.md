@@ -4,7 +4,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.printing" = "0.1.0"
+"scoop:scoop.printing" = "0.1.1"
 ```
 
 ## 先检查，再提交
@@ -30,6 +30,7 @@ scoop run src/scoop.printing --example cli --release -- --prepare 'Office' repor
 | macOS、Linux GNU | 使用系统 libcups 2.x 和支持 PDF 的队列。Linux 编译时安装 CUPS 开发包，如 `libcups2-dev`。按 IPP 能力验证显式选项。需要交互认证时交给宿主处理 |
 | Windows x64 | Winspool 枚举和跟踪，GDI 打印 DC 逐页绘制。使用已配置且允许无人值守的驱动。拒绝需要选择输出文件的端口，不发送 RAW PDF |
 | HarmonyOS | API 26，宿主在 `module.json5` 声明 `ohos.permission.PRINT`。只向已连接且支持所需选项的设备提交。没有可靠作业 ID 时不提供跟踪与撤销 |
+| Android ARM64 | API 30 起，通过 PDFium 读取字节或应用可访问的本地文件。可检查文档和页设置，队列和直接提交返回 `Unsupported`。请在 Activity 使用 `scoop.printing.ui` 调用系统打印对话框 |
 | iOS、Web | 提供文档与设置模型，系统交互由 UI 库处理。Web 使用字节输入，可用 `loadScheduled(source, policy, schedule)` 把分批处理投递到后续事件循环 |
 
 当前后端不能强制低质量输出。禁止打印或只允许低质量打印的 PDF 可用于受限预览，打印请求会被拒绝。委托设备选页时仍会传送整个 PDF。如果某些页不能发送给设备，应先生成只含允许内容的原稿。

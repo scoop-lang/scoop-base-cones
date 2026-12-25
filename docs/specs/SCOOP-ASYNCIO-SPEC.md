@@ -1,10 +1,10 @@
 # Scoop 异步 I/O 库规范
 
-本文规定普通 Cone `scoop:scoop.asyncio:0.1.7` 的异步 I/O、事件循环、缓冲区及终端流合同。
+本文规定普通 Cone `scoop:scoop.asyncio:0.1.9` 的异步 I/O、事件循环、缓冲区及终端流合同。
 
 第 1～10 节规定公共 I/O 语义，第 11 节规定平台后端与宿主接入合同。实施状态与验证范围见 [实施记录](../asyncio-backends/PROGRESS.md)。详细拆分、平台映射与验收见 [EventLoop 后端设计](../asyncio-backends/DESIGN.md)。
 
-iOS 设备和模拟器使用 Darwin libdispatch，提供单循环的异步资源、字节流、文件与目录、DNS、TCP、SOCKS5、UDP 和计时操作。UIKit 场景在主线程通过 `MainDispatchHost` 附着循环。阻塞文件和解析工作由 worker 执行，完成、取消和借用退休由所属 loop 仲裁。场景断开时请求关闭，宿主驱动到全部工作退休并收到一次 `onClosed`。控制终端、伪终端和子进程仅由桌面目标提供。
+iOS 设备和模拟器使用 Darwin libdispatch，提供单循环的异步资源、字节流、文件与目录、DNS、TCP、SOCKS5、UDP 和计时操作。UIKit 场景在主线程通过 `MainDispatchHost` 附着循环。阻塞文件和解析工作由 worker 执行，完成、取消和借用退休由所属 loop 仲裁。场景断开时请求关闭，宿主驱动到全部工作退休并收到一次 `onClosed`。iOS 不提供控制终端、伪终端和子进程。
 
 ## 1. 分层与目标
 
@@ -12,7 +12,7 @@ iOS 设备和模拟器使用 Darwin libdispatch，提供单循环的异步资源
 
 库内 C shim 的完成记录 kind 与 Scoop 解码保持一致：既有通用／网络事件保留原编号，使用 `0x000–0x0ff` 段；文件／目录事件使用 `0x100–0x1ff` 段，依次为 Metadata `0x100`、Position `0x101`、Temporary `0x102`、DirectoryName `0x103`；TTY 事件使用 `0x200–0x2ff` 段，Resize 为 `0x200`、Timeout 为 `0x201`。两类新增事件分别在自己的段内追加，保留已有编号；未分配值仍按非法完成记录处理。此编号仅用于该 Cone 的 native 接口，不属于 runtime ABI 或公共 Scoop 枚举身份。
 
-支持 aarch64-apple-darwin、x86_64-unknown-linux-gnu、x86_64-unknown-linux-musl，以及实现规范第 1 节列出的三个 Windows x64 target；Windows 工具链与库资源入口见[支持范围](https://github.com/scoop-lang/scoop/blob/main/docs/windows-targets/README.md)。HMOS 的 `aarch64-unknown-linux-ohos` 和 Android 的 `aarch64-linux-android` 使用第 11.7 节的 epoll 后端，公开事件循环、executor、timer、文件／目录、DNS、TCP／UDP 和 AsyncRuntime；这两个目标不提供 TTY 和 PTY，宿主 UI 适配由窗口库负责。PlatformEventLoop 由目标平台选择后端：Darwin 使用系统 libdispatch，Linux 使用第 11 节规定的 io_uring，Windows 使用 IOCP。C11 shim 只管理 native I/O、稳定存储及完成记录，OS callback 不进入 managed 代码，阻塞任务由 managed worker 调用同步 shim。TLS、HTTP 属于各自库，文件监听、进程和任意 fd 接管不在本版范围；文件与自有 TTY 能力分别见第 9、10 节。
+支持 aarch64-apple-darwin、x86_64-unknown-linux-gnu、x86_64-unknown-linux-musl，以及实现规范第 1 节列出的三个 Windows x64 target；Windows 工具链与库资源入口见[支持范围](https://github.com/scoop-lang/scoop/blob/main/docs/windows-targets/README.md)。HMOS 的 `aarch64-unknown-linux-ohos` 和 Android 的 `aarch64-linux-android` 使用第 11.7 节的 epoll 后端，公开事件循环、executor、timer、文件／目录、DNS、TCP／UDP 和 AsyncRuntime；Android 还提供 TTY 和 PTY，HMOS 由宿主提供输入输出。宿主 UI 适配由窗口库负责。PlatformEventLoop 由目标平台选择后端：Darwin 使用系统 libdispatch，Linux 使用第 11 节规定的 io_uring，Windows 使用 IOCP。C11 shim 只管理 native I/O、稳定存储及完成记录，OS callback 不进入 managed 代码，阻塞任务由 managed worker 调用同步 shim。TLS、HTTP 属于各自库，文件监听、进程和任意 fd 接管不在本版范围；文件与自有 TTY 能力分别见第 9、10 节。
 
 Linux C 工具链同时需要所选 libc 的开发头文件和对应架构的 Linux UAPI 头文件（包括 linux/errqueue.h）。只带 musl libc 的 musl-gcc 包装器须补齐内核头文件搜索路径，可通过普通 --cc 包装脚本配置；不把 glibc 用户态头文件加入 musl 的搜索路径。
 
@@ -349,7 +349,7 @@ timeout 使用单调总时间；零不等待。resize 可合并为最后实际�
 同一资源允许各一个 receive 和 writeFrom 同时在途；模式和尺寸控制要求两个
 方向都空闲。flush 沿无缓冲输出合同。原生状态由后端串行管理，managed 完成由所属 loop owner 消费；
 不在 loop owner 上执行阻塞 poll／write。SIGWINCH 沿终端规范的
-Linux self-pipe／Darwin kqueue 实现，由后端观察通知 fd，避免另装
+Linux 和 Android self-pipe／Darwin kqueue 实现，由后端观察通知 fd，避免另装
 signal handler 改变应用原 disposition。
 
 取消停止 poll／timer 后记录一次终止，借用按实际字节进度提交后才恢复。
@@ -386,7 +386,7 @@ session 暴露 `loop: EventLoop`、`isClosed: Boolean`、`post(block: CoroutineS
 
 ### 11.3 宿主接入合同
 
-macOS 和 Linux 上，`scoop.asyncio.host` 提供 `@Unsafe public suspend fun PlatformEventLoop.waitReadable(fd: Int)`。调用者在活动循环的 Job 中借出支持读就绪监听的有效描述符，直至挂起调用退出前不得关闭或替换。负值报 IllegalArgumentException。循环只等待一次读就绪提示，不读写、不改标志、不取得所有权。EOF、挂断或错误也能触发提示，返回后须非阻塞复查，允许没有事件。提交或等待本身失败报告 PlatformException。取消与完成按第 3 节仲裁，所有出口均须等 Dispatch 事件源或 io_uring 目标及取消请求真正退休，之后调用者可立即关闭或复用描述符。
+macOS、Linux 和 Android 上，`scoop.asyncio.host` 提供 `@Unsafe public suspend fun PlatformEventLoop.waitReadable(fd: Int)`。调用者在活动循环的 Job 中借出支持读就绪监听的有效描述符，直至挂起调用退出前不得关闭或替换。负值报 IllegalArgumentException。循环只等待一次读就绪提示，不读写、不改标志、不取得所有权。EOF、挂断或错误也能触发提示，返回后须非阻塞复查，允许没有事件。提交或等待本身失败报告 PlatformException。取消与完成按第 3 节仲裁，所有出口均须等 Dispatch 事件源、epoll 注册或 io_uring 目标及取消请求真正退休，之后调用者可立即关闭或复用描述符。
 
 `scoop.asyncio.host.EventLoopHost` 提供 `isCurrentThread()` 与 `@Unsafe watch(notification, ready): EventLoopWatch`。`EventLoopNotification` 是带值枚举：`ReadableDescriptor(Int)` 用于 POSIX，`WindowsEvent(Ptr<Unit>)` 用于 Windows 的 manual-reset event。host 只借用并监听，不读写、重置或关闭通知资源；Windows HANDLE 不缩窄成 Int，也不是 CRT fd。ready 在 owner 线程串行执行，注册时不得内联执行。安装失败不得留下活动监听或回调。 不支持的通知种类在安装前明确拒绝；旧 watchReadable 接口不保留转发方法。
 
@@ -437,6 +437,8 @@ HMOS 和 Android 使用 level-triggered epoll 等待非阻塞 socket，eventfd �
 
 timer 保留单调总截止时间，零时长正常完成而非关闭 timerfd，长时长按可表示的剩余区间设定并在实际通知后重新核对截止时间。取消关闭并退休相应 timerfd，不提前交付已在途的其他操作。普通文件数据 I/O、fsync、路径、目录及 DNS 复用现有 managed 阻塞池与同步平台 shim，已经开始的阻塞操作仍等真实返回后解除借用；不把普通文件当作 epoll 就绪 socket。
 
+Android 也用 epoll 监听借用描述符、PTY 和控制终端。TTY 可读、窗口尺寸变化与读取截止时间中的首个有效事件完成本次请求，撤销其它监听。普通 Activity 没有控制终端，调用方可以显式创建 PTY。
+
 错误保留实际 PosixErrno 或 AddressResolution。应用使用自己的可访问路径，并按 HarmonyOS 正常方式声明网络权限。验证先在 Linux 执行同一后端的就绪、通知、取消、关闭、批次与 worker 生命周期用例，再在 ARM64 模拟器复验；涉及普通应用权限的网络和文件操作须另在 HAP 内运行。
 
 ### TCP 连接配置
@@ -459,4 +461,4 @@ timer 保留单调总截止时间，零时长正常完成而非关闭 timerfd，
 
 `close()` 幂等。关闭拒绝新操作，取消读写和控制请求，等待真实完成并结束仍存活的直接子进程。Windows 停止排空后，等在途读完成即可关闭宿主输出端，让已经开始的 ConPTY 关闭继续推进。显式关闭可放弃未读取输出。loop 收尾复用同一路径。
 
-Darwin 使用 libdispatch 的 fd 和进程就绪源。Linux 用 io_uring poll 监听 master 和 pidfd。Windows 的宿主字节端点使用 IOCP，进程退出用 thread-pool wait。创建和可能阻塞的控制操作在阻塞池执行，进程等待与字节传输走后端的就绪通知。
+Darwin 使用 libdispatch 的 fd 和进程就绪源。Linux 用 io_uring poll 监听 master 和 pidfd。Android 用 epoll 监听非阻塞 master 与可用的 pidfd。不支持 pidfd 的系统由循环定时触发 waitpid(WNOHANG) 检查。Windows 的宿主字节端点使用 IOCP，进程退出用 thread-pool wait。创建和可能阻塞的控制操作在阻塞池执行，进程等待与字节传输走后端的就绪通知。
