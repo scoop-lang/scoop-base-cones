@@ -3,7 +3,6 @@
 import http.server
 import json
 import os
-from pathlib import Path
 import shutil
 import socket
 import struct
@@ -12,6 +11,7 @@ import tempfile
 import threading
 import time
 from collections import Counter
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
@@ -47,6 +47,8 @@ version = "0.0.1"
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.2"
 "scoop:scoop.printing" = {{ path = {json.dumps(str(ROOT))} }}
+[overrides]
+"scoop:scoop.platform" = {{ path = {json.dumps(str(ROOT.parent / "scoop.platform"))} }}
 """)
     subprocess.run([os.environ.get("DRIVER", "scoop"), "build", ".", "--release"], cwd=path, check=True)
     return next((path / "target").glob("*/release/scoop.tests/cups-check/cups-check"))
@@ -247,10 +249,20 @@ def exercise(binary, mode):
         target = f"127.0.0.1:{server.server_port}"
         try:
             with tempfile.TemporaryDirectory() as home:
-                env = dict(HOME=home, CUPS_SERVER=target, CUPS_SERVERROOT=home,
-                           LPDEST="ScoopLoopback", PATH=os.environ["PATH"])
-                result = subprocess.run([binary, target, mode], env=env, timeout=20,
-                                        stdin=subprocess.DEVNULL)
+                env = {
+                    "HOME": home,
+                    "CUPS_SERVER": target,
+                    "CUPS_SERVERROOT": home,
+                    "LPDEST": "ScoopLoopback",
+                    "PATH": os.environ["PATH"],
+                }
+                result = subprocess.run(
+                    [binary, target, mode],
+                    env=env,
+                    timeout=20,
+                    stdin=subprocess.DEVNULL,
+                    check=False,
+                )
         finally:
             server.shutdown()
             thread.join()
