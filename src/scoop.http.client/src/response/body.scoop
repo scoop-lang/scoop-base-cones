@@ -21,7 +21,7 @@ public class HttpResponseBody internal constructor(private val input: ClientResp
      * The length of the delivered representation when known; automatic decoding can make this
      * unknown.
      */
-    public val contentLength: Long? get() = input.plan.contentLength
+    public val contentLength: Long? get() = input.contentLength
 
     /**
      * Reads up to count bytes into the writable buffer; positive-count zero indicates EOF. Only
@@ -72,10 +72,9 @@ public class HttpResponseBody internal constructor(private val input: ClientResp
         where T.Companion : ValueDecoder<T> = json(T.Companion, maxBytes)
 
     private suspend fun <T> withReader(block: suspend (AsyncByteSource) -> T): T {
-        val call = input.call
-        val reader = clientJob(call.client.loop, true)
+        val reader = input.readerJob()
         if (!busy.compareAndSet(false, true)) throw IllegalStateException(Some("HTTP response body already has a reader"))
-        val listener = reader.invokeOnCancellation { error -> cancelClientCall(call, error, true) }
+        val listener = reader.invokeOnCancellation { error -> input.cancelReader(error) }
         try { return block(input) }
         finally { listener.dispose(); busy.store(false) }
     }

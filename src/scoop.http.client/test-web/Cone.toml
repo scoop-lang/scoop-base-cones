@@ -1,0 +1,32 @@
+schema = 1
+
+[cone]
+group = "scoop.tests"
+name = "fetch"
+version = "0.1.0"
+kind = "executable"
+
+[dependencies]
+"scoop:scoop.core" = "0.1.0"
+"scoop:scoop.std" = "0.1.0"
+"scoop:scoop.asyncio" = "0.1.10"
+"scoop:scoop.charset" = "0.1.0"
+"scoop:scoop.platform" = "0.1.9"
+"scoop:scoop.http" = "0.1.6"
+"scoop:scoop.http.asyncio" = "0.1.4"
+"scoop:scoop.http.client" = "0.1.4"
+"scoop:scoop.url" = "0.1.0"
+
+[overrides]
+"scoop:scoop.std" = { path = "../../scoop.std" }
+"scoop:scoop.platform" = { path = "../../scoop.platform" }
+"scoop:scoop.asyncio" = { path = "../../scoop.asyncio" }
+"scoop:scoop.concurrent" = { path = "../../scoop.concurrent" }
+"scoop:scoop.charset" = { path = "../../scoop.charset" }
+"scoop:scoop.text.backend" = { path = "../../scoop.text.backend" }
+"scoop:scoop.idna" = { path = "../../scoop.idna" }
+"scoop:scoop.url" = { path = "../../scoop.url" }
+"scoop:scoop.json" = { path = "../../scoop.json" }
+"scoop:scoop.http" = { path = "../../scoop.http" }
+"scoop:scoop.http.asyncio" = { path = "../../scoop.http.asyncio" }
+"scoop:scoop.http.client" = { path = ".." }

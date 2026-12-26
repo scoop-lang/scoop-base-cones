@@ -10,6 +10,9 @@ internal class ClientResponseInput(val call: ClientCall, val plan: ClientRespons
     private val codec: ClientResponseCodec = ClientResponseCodec(call, plan, head)
     private var reading: Boolean = false
     private var readCompletion: Continuation<Unit>? = None
+    val contentLength: Long? get() = plan.contentLength
+    fun readerJob(): Job = clientJob(call.client.loop, true)
+    fun cancelReader(error: CancellationException) { cancelClientCall(call, error, true) }
     val isComplete: Boolean get() = call.lock.withLock { call.readDone }
 
     public override suspend fun readInto(buffer: NativeByteBuffer, count: Long): Long {

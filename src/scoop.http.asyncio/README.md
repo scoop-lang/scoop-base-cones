@@ -2,6 +2,8 @@
 
 异步 HTTP 与 WebSocket 传输库，接管已有的 `AsyncByteStream`，用调用方的 CoroutineScope 驱动协议 I/O。提供 HTTP/1 连接、HTTP/2 多路流和可增量消费的正文。
 
+在 `wasm32-unknown-wasmgc` 上，SSE、NDJSON、multipart 和 AWS EventStream 适配器可在异步字节流上使用，例如直接从 [Fetch 响应体](../scoop.http.client/README.md#wasm-gc) 读取事件或记录。连接、协议升级和 WebSocket 接口限原生目标。
+
 ## 主要 API
 
 | 需求 | 入口 |
@@ -18,8 +20,8 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.http" = "0.1.1"
-"scoop:scoop.http.asyncio" = "0.1.1"
+"scoop:scoop.http" = "0.1.6"
+"scoop:scoop.http.asyncio" = "0.1.4"
 ```
 
 以下片段使用公开 API：

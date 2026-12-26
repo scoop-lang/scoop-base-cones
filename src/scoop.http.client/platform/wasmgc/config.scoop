@@ -1,0 +1,109 @@
+package scoop.http.client
+
+import scoop.time.Duration
+
+/** Only phases observable through Fetch are configurable. None disables a deadline. */
+public class HttpTimeoutOptions internal constructor(
+    public val total: Duration?,
+    public val responseHeaders: Duration?,
+    public val readIdle: Duration?
+) {
+    init {
+        for (limit in [total, responseHeaders, readIdle]) {
+            if (limit != None && limit!! < Duration.ZERO)
+                throw IllegalArgumentException(Some("HTTP timeout must be nonnegative"))
+        }
+    }
+}
+
+public class HttpTimeoutOptionsBuilder internal constructor() {
+    public var total: Duration? = None
+    public var responseHeaders: Duration? = None
+    public var readIdle: Duration? = None
+}
+
+public fun httpTimeoutOptions(
+    configure: HttpTimeoutOptionsBuilder.() -> Unit = {}
+): HttpTimeoutOptions {
+    val builder = HttpTimeoutOptionsBuilder()
+    builder.configure()
+    return HttpTimeoutOptions(builder.total, builder.responseHeaders, builder.readIdle)
+}
+
+public fun HttpTimeoutOptions.copy(
+    configure: HttpTimeoutOptionsBuilder.() -> Unit = {}
+): HttpTimeoutOptions {
+    val builder = HttpTimeoutOptionsBuilder()
+    builder.total = total
+    builder.responseHeaders = responseHeaders
+    builder.readIdle = readIdle
+    builder.configure()
+    return HttpTimeoutOptions(builder.total, builder.responseHeaders, builder.readIdle)
+}
+
+/** Fetch has no socket, TLS or connection-pool configuration. */
+public class HttpClientConfig internal constructor(
+    public val timeouts: HttpTimeoutOptions,
+    public val redirect: HttpFetchRedirect
+)
+
+public class HttpClientConfigBuilder internal constructor() {
+    public var timeouts: HttpTimeoutOptions = httpTimeoutOptions()
+    public var redirect: HttpFetchRedirect = HttpFetchRedirect.Error
+
+    public fun timeouts(configure: HttpTimeoutOptionsBuilder.() -> Unit) {
+        timeouts = timeouts.copy(configure)
+    }
+}
+
+public fun httpClientConfig(configure: HttpClientConfigBuilder.() -> Unit = {}): HttpClientConfig {
+    val builder = HttpClientConfigBuilder()
+    builder.configure()
+    return HttpClientConfig(builder.timeouts, builder.redirect)
+}
+
+public fun HttpClientConfig.copy(
+    configure: HttpClientConfigBuilder.() -> Unit = {}
+): HttpClientConfig {
+    val builder = HttpClientConfigBuilder()
+    builder.timeouts = timeouts
+    builder.redirect = redirect
+    builder.configure()
+    return HttpClientConfig(builder.timeouts, builder.redirect)
+}
+
+/** A per-request timeout set replaces all client defaults. Cookies are opt-in, same-origin only. */
+public class HttpCallOptions internal constructor(
+    public val timeouts: HttpTimeoutOptions?,
+    public val redirect: HttpFetchRedirect?,
+    public val useCookies: Boolean
+) {
+    internal val expectContinue: Boolean get() = false
+}
+
+public class HttpCallOptionsBuilder internal constructor() {
+    public var timeouts: HttpTimeoutOptions? = None
+    public var redirect: HttpFetchRedirect? = None
+    public var useCookies: Boolean = false
+
+    public fun timeouts(configure: HttpTimeoutOptionsBuilder.() -> Unit) {
+        timeouts = Some((timeouts ?: httpTimeoutOptions()).copy(configure))
+    }
+}
+
+public fun httpCallOptions(configure: HttpCallOptionsBuilder.() -> Unit = {}): HttpCallOptions {
+    val builder = HttpCallOptionsBuilder()
+    builder.configure()
+    return HttpCallOptions(builder.timeouts, builder.redirect, builder.useCookies)
+}
+
+public fun HttpCallOptions.copy(
+    configure: HttpCallOptionsBuilder.() -> Unit = {}
+): HttpCallOptions {
+    val builder = HttpCallOptionsBuilder()
+    builder.timeouts = timeouts
+    builder.redirect = redirect
+    builder.useCookies = useCookies
+    builder.configure()
+    return HttpCallOptions(builder.timeouts, builder.redirect, builder.useCookies)
+}

@@ -1,0 +1,121 @@
+package scoop.http.client
+
+import scoop.asyncio.*
+import scoop.http.*
+import scoop.platform.memory.NativeByteBuffer
+import scoop.url.Url
+
+/** Error rejects redirects. Follow opts into the host's redirect policy and hop limit. */
+public enum HttpFetchRedirect {
+    Error, Follow
+}
+
+/** A Fetch or ReadableStream failure. Browsers may hide the underlying network error. */
+public class HttpFetchException internal constructor(detail: String) : Exception(Some(detail))
+
+/** The final visible response. Fetch does not expose the intermediate hops or HTTP version. */
+internal struct HttpFetchHead(
+    val head: HttpResponseHead,
+    val url: Url,
+    val redirected: Boolean,
+    val cors: Boolean
+)
+
+/** A single Fetch call. FetchCall owns the registration until EOF or abort. */
+internal class FetchExchange {
+    private var callback: ForeignCallback<(Ptr<Unit>, Int) -> Int>? = None
+    private var pending: CancellableContinuation<Unit>? = None
+    private var failure: Throwable? = None
+    private val key: Ptr<Unit> get() = callback!!.context
+
+    suspend fun send(request: HttpRequest, redirect: HttpFetchRedirect): HttpFetchHead {
+        validateFetchRequest(request)
+        awaitHost {
+            @Unsafe {
+                val entry = foreignCallback<(Ptr<Unit>, Int) -> Int>(
+                    { ok: Int -> ready(ok) }, 0, ForeignCallbackMode.Reusable
+                )
+                callback = Some(entry)
+                startFetch(entry, request, redirect)
+            }
+        }
+        @Unsafe {
+            return fetchResponse(key)
+        }
+    }
+
+    private suspend fun awaitHost(begin: () -> Unit) {
+        suspendCancellableCoroutine<Unit> { continuation ->
+            pending = Some(continuation)
+            continuation.invokeOnCancellation { error -> abort(error) }
+            begin()
+        }
+        when (failure) {
+            case Some(val error) -> throw error
+            case None -> {}
+        }
+    }
+
+    private fun ready(ok: Int): Int {
+        val target = pending!!
+        pending = None
+        if (ok != 0) {
+            target.tryResume(Unit)
+        } else {
+            @Unsafe {
+                target
+                    .tryResumeWithException(HttpFetchException(String.fromUtf8(fetchBytes(key, 0))))
+            }
+        }
+        return 1
+    }
+
+    suspend fun readInto(buffer: NativeByteBuffer, count: Long): Long {
+        @Unsafe {
+            val borrow = buffer.borrowWritable(count)
+            var written = 0L
+            try {
+                val capacity = if (count > Int.MAX_VALUE.toLong()) Int.MAX_VALUE else count.toInt()
+                var progress = copyFetch(key, borrow.pointer()!!, capacity)
+                if (progress < 0) {
+                    awaitHost {
+                        @Unsafe {
+                            pullFetch(key)
+                        }
+                    }
+                    progress = copyFetch(key, borrow.pointer()!!, capacity)
+                }
+                if (progress < 0) throw HttpFetchException("Fetch reader made no progress")
+                written = progress.toLong()
+                if (written == 0L) {
+                    release(false)
+                }
+                return written
+            } finally {
+                borrow.complete(written)
+            }
+        }
+    }
+
+    /** Unregisters the callback before resuming a pending operation with its original reason. */
+    fun abort(reason: Throwable) {
+        when (failure) {
+            case Some(_) -> return;
+            case None -> {}
+        }
+        failure = Some(reason)
+        release(true)
+        val waiter = pending
+        pending = None
+        waiter?.tryResumeWithException(reason)
+    }
+
+    private fun release(cancel: Boolean) {
+        val entry = callback ?: return
+        callback = None
+        @Unsafe {
+            dropFetch(entry.context, if (cancel) 1 else 0)
+            releaseForeignCallback(entry)
+        }
+    }
+}

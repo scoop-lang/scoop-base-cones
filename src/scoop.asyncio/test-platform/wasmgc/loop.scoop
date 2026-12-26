@@ -1,0 +1,25 @@
+package scoop.asyncio
+
+import scoop.test.*
+import scoop.time.Duration
+
+@Test
+private class WebLoopTests {
+    @Test
+    fun `an immediate root keeps its context and propagates errors to the caller`() {
+        val loop = eventLoop()
+        val failure = IllegalArgumentException()
+        val actual = assertFailsWith<IllegalArgumentException> {
+            loop
+                .run {
+                    assertSame(loop, currentEventLoop())
+                    val timer = currentEventLoop().schedule(Duration.seconds(60L)) { _ -> fail() }
+                    timer.dispose()
+                    timer.dispose()
+                    throw failure
+                }
+        }
+        assertSame(failure, actual)
+        assertFailsWith<IllegalStateException> { loop.run {} }
+    }
+}

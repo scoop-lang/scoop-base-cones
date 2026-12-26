@@ -1,0 +1,19 @@
+package scoop.http
+
+/**
+ * The protocol version represented by a message head.
+ */
+public enum HttpVersion {
+    /**
+     * HTTP/1.0 message syntax.
+     */
+    Http10,
+    /**
+     * HTTP/1.1 message syntax.
+     */
+    Http11,
+    /**
+     * HTTP/2 message semantics.
+     */
+    Http2
+}

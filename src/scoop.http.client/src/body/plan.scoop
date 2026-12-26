@@ -52,3 +52,17 @@ internal class RequestBodyFactory(
         return factory()(destination, bufferSize)
     }
 }
+
+/**
+ * The actual body bytes transferred and trailers produced after successful body completion.
+ */
+public class RequestBodyWriteResult internal constructor(
+    /**
+     * The actual outgoing body bytes accepted by the sink.
+     */
+    public val transferredBytes: Long,
+    /**
+     * Validated trailers produced after the body.
+     */
+    public val trailers: Array<HttpField>
+)

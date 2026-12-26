@@ -92,18 +92,3 @@ public class HttpResponse internal constructor(
         body.close()
     }
 }
-
-/**
- * requireSuccess rejected a response outside the 2xx status range; the response head and URL
- * remain available.
- */
-public class HttpStatusException public constructor(
-    /**
-     * The rejected final response head.
-     */
-    public val head: HttpResponseHead,
-    /**
-     * The URL that produced the status.
-     */
-    public val url: Url
-) : Exception(Some("HTTP status " + head.status.toString()))

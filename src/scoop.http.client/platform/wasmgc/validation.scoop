@@ -1,0 +1,63 @@
+package scoop.http.client
+
+import scoop.collections.contains
+import scoop.text.lowercaseAscii
+import scoop.text.startsWith
+import scoop.text.split
+import scoop.text.trim
+
+private fun forbiddenMethod(method: String): Boolean = method ==
+    "connect" ||
+    method ==
+    "trace" ||
+    method ==
+    "track"
+
+internal fun validateFetchRequest(request: HttpRequest) {
+    val method = request.method.lowercaseAscii()
+    if (forbiddenMethod(method)) throw IllegalArgumentException(Some("method forbidden by Fetch"))
+    if ((method == "get" || method == "head") && request.body.bytes.size != 0L)
+        throw IllegalArgumentException(Some("Fetch forbids GET and HEAD request bodies"))
+    for (field in request.fields) {
+        val name = String.fromUtf8(field.name).lowercaseAscii()
+        if (name.startsWith("proxy-") || name.startsWith("sec-") || name in fetchControlledFields)
+            throw IllegalArgumentException(Some("Fetch controls the " + name + " header"))
+        if (name ==
+            "x-http-method" ||
+            name ==
+            "x-http-method-override" ||
+            name ==
+            "x-method-override"
+        ) {
+            for (value in String.fromUtf8(field.value).split(",")) {
+                if (forbiddenMethod(value.trim().lowercaseAscii()))
+                    throw IllegalArgumentException(Some("method override forbidden by Fetch"))
+            }
+        }
+        if (field.neverIndex)
+            throw IllegalArgumentException(Some("Fetch cannot enforce neverIndex"))
+    }
+}
+
+private val fetchControlledFields = [
+    "accept-charset",
+    "accept-encoding",
+    "access-control-request-headers",
+    "access-control-request-method",
+    "connection",
+    "cookie",
+    "cookie2",
+    "date",
+    "dnt",
+    "expect",
+    "set-cookie",
+    "transfer-encoding",
+    "keep-alive",
+    "origin",
+    "permissions-policy",
+    "referer",
+    "te",
+    "trailer",
+    "upgrade",
+    "via"
+]

@@ -2,6 +2,8 @@
 
 HTTP 内存协议库，提供 HTTP/1 编解码、HTTP/2 session，以及 SSE、WebSocket、AWS EventStream 和 NDJSON 等正文协议。调用者驱动字节输入、输出和事件读取，可在不同传输或应用层中复用。
 
+`wasm32-unknown-wasmgc` 提供消息头、字段、内容类型、multipart、SSE、AWS EventStream 和 NDJSON 等内存操作，供 [Fetch 客户端](../scoop.http.client/README.md#wasm-gc) 使用。该目标增加 `HttpVersion.Unknown` 表示宿主未公开的协议版本。原始 HTTP 协议编解码器和会话限原生目标。
+
 HTTP/1 解码、HTTP/2 帧、HPACK 和流控使用普通 Scoop；增量暂存使用可复用的 unmanaged byte buffer，交付消息与正文时形成独立数组快照。应用不需要准备 llhttp 或 nghttp2。后端诊断名为 `Scoop HTTP/1` 与 `Scoop HTTP/2`。
 
 ## 主要 API
@@ -21,7 +23,7 @@ HTTP/1 解码、HTTP/2 帧、HPACK 和流控使用普通 Scoop；增量暂存使
 
 ```toml
 [dependencies]
-"scoop:scoop.http" = "0.1.1"
+"scoop:scoop.http" = "0.1.6"
 ```
 
 以下片段使用公开 API：

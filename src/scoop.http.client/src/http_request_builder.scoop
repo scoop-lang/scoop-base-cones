@@ -3,9 +3,6 @@ package scoop.http.client
 import scoop.collections.emptyList
 import scoop.http.*
 import scoop.url.Url
-import scoop.url.UrlOrigin
-import scoop.http.asyncio.*
-import scoop.asyncio.*
 
 /**
  * Configures one complete value; execution remains explicit.

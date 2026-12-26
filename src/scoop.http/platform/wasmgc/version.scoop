@@ -1,0 +1,9 @@
+package scoop.http
+
+/** Fetch hides the negotiated protocol. Only explicitly constructed heads have a known version. */
+public enum HttpVersion {
+    Http10,
+    Http11,
+    Http2,
+    Unknown
+}

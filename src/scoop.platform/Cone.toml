@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.platform"
-version = "0.1.8"
+version = "0.1.9"
 kind = "library"
 description = "跨平台访问文件、进程、线程、时钟与网络"
 categories = ["base", "platform"]
@@ -75,6 +75,14 @@ when = {os = ["darwin", "ios", "linux", "windows", "hmos", "android"]}
 [[sources]]
 path = "src/process"
 when = {os = ["darwin", "linux", "windows", "android"]}
+
+[[sources]]
+path = "src/random/system_random.scoop"
+when = { env = "wasmgc" }
+
+[[test.sources]]
+path = "tests/random"
+when = { env = "wasmgc" }
 
 [[sources]]
 path = "src/random"
@@ -277,6 +285,10 @@ c_flags = ["-Wextra", "-Werror", "-D_FILE_OFFSET_BITS=64"]
 [[native.sources]]
 path = "native/wasi.c"
 when = { os = "wasi" }
+
+[[native.sources]]
+path = "native/wasm_random.c"
+when = { env = "wasmgc" }
 
 [[native.sources]]
 path = "native/wasm_clock.c"

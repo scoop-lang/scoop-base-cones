@@ -3,9 +3,6 @@ package scoop.http
 import scoop.bytes.*
 import scoop.platform.memory.NativeByteBuffer
 
-@GCLeaf @Extern(name = "scoop_http_eventstream_crc32")
-internal fun awsEventStreamCrc32(crc: UInt, data: Ptr<Byte>, size: Long): UInt
-
 internal enum AwsEventStreamPhase { Fields, PreludeCrc, Headers, Payload, MessageCrc }
 
 internal class AwsEventStreamState {

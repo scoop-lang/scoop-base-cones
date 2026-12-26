@@ -1,0 +1,38 @@
+package scoop.http.client
+
+import scoop.asyncio.useAsync
+import scoop.http.HttpResponseHead
+import scoop.url.Url
+
+/**
+ * Creates a scoped client, runs the block, and closes it on every exit while awaiting active calls
+ * and cleanup.
+ */
+public suspend fun <T> withHttpClient(
+    config: HttpClientConfig = httpClientConfig(),
+    block: suspend (HttpClient) -> T
+): T = coroutineScope {
+    val scope = this
+    HttpClient.open(scope, config).useAsync(block)
+}
+
+/**
+ * requireSuccess rejected a response outside the 2xx status range; the response head and URL
+ * remain available.
+ */
+public class HttpStatusException public constructor(
+    /**
+     * The rejected final response head.
+     */
+    public val head: HttpResponseHead,
+    /**
+     * The URL that produced the status.
+     */
+    public val url: Url
+) : Exception(Some("HTTP status " + head.status.toString()))
+
+/**
+ * An operation attempted to use a closing or closed client.
+ */
+public class HttpClientClosedException public constructor() :
+    Exception(Some("HTTP client is closed"))

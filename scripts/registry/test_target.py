@@ -24,7 +24,8 @@ FACTS = {
 }
 ROOT = Path(__file__).resolve().parents[2]
 
-# Keep portable coverage explicit. Browser audio requires Web Audio.
+# Browser audio, host callbacks and Fetch are specific to the Web target.
+WEB = ["asyncio", "audio", "http", "http.asyncio", "http.client"]
 PORTABLE = [
     "archive",
     "archive.tar",
@@ -62,7 +63,7 @@ def stage(root, archives, target):
     workspace = read_manifest(root)
     wasm = target in (WASM_GC, WASI)
     if wasm:
-        names = PORTABLE + (["audio"] if target == WASM_GC else [])
+        names = PORTABLE + (WEB if target == WASM_GC else [])
         workspace["workspace"]["members"] = [f"src/scoop.{name}" for name in names]
         workspace["overrides"] = {}
     packages, cache, seen = [], {}, set()
@@ -151,6 +152,17 @@ def main():
     if args.native_sysroot:
         command.extend(["--native-sysroot", args.native_sysroot])
     subprocess.run(command, cwd=work, check=True, timeout=3600 if args.target == ANDROID else 1800)
+
+    if args.target == WASM_GC:
+        # The synchronous test launcher cannot await a mounted Web application's done promise.
+        consumer = work / "src/scoop.http.client/test-web"
+        subprocess.run(
+            ["scoop", "build", "--release", "--offline", "--target", WASM_GC],
+            cwd=consumer,
+            check=True,
+            timeout=300,
+        )
+        subprocess.run(["node", "run.mjs"], cwd=consumer, check=True, timeout=30)
 
 
 if __name__ == "__main__":

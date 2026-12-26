@@ -1,5 +1,7 @@
 package scoop.http
 
+internal val httpContentLengthName: Array<Byte> = "content-length".toByteArray()
+
 /**
  * Returns whether all supplied bytes or scalars form a nonempty HTTP token.
  */

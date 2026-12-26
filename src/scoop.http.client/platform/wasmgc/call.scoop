@@ -1,0 +1,196 @@
+package scoop.http.client
+
+import scoop.asyncio.*
+import scoop.http.*
+import scoop.platform.memory.NativeByteBuffer
+import scoop.platform.time.MonotonicTimeSource
+import scoop.time.Duration
+import scoop.time.TimeMark
+
+/** Apply client-wide shutdown and request deadlines through body completion. */
+internal class FetchCall(private val client: HttpClient, private val timeouts: HttpTimeoutOptions) {
+    private val loop: EventLoop = contextOrNone<EventLoop>() ?: eventLoop()
+    private val started = MonotonicTimeSource.markNow()
+    private val exchange = FetchExchange()
+    private var totalTimer: Disposable? = None
+    private var caller: Disposable? = None
+    private var failure: Throwable? = None
+    private var observed = false
+    private var ended = false
+    private var delivered = 0L
+
+    suspend fun execute(request: HttpRequest, redirect: HttpFetchRedirect): HttpResponse {
+        val job = fetchJob()
+        caller = Some(job.invokeOnCancellation { error -> stop(error) })
+        totalTimer = timer(HttpTimeoutPhase.Total, timeouts.total, started)
+        val result = waitFor(HttpTimeoutPhase.ResponseHeaders, timeouts.responseHeaders) {
+            exchange.send(request, redirect)
+        }
+        return HttpResponse(
+            result.head,
+            result.url,
+            result.redirected,
+            ClientResponseInput(this, result, request)
+        )
+    }
+
+    private fun timer(phase: HttpTimeoutPhase, limit: Duration?, start: TimeMark): Disposable? {
+        if (limit == None) return None
+        val remaining = limit!! - (MonotonicTimeSource.markNow() - start)
+        if (remaining <= Duration.ZERO) throw expired(phase, limit!!, start)
+        return Some(loop.schedule(remaining) { _ -> stop(expired(phase, limit!!, start)) })
+    }
+
+    private fun expired(
+        phase: HttpTimeoutPhase,
+        limit: Duration,
+        start: TimeMark
+    ): HttpTimeoutException = HttpTimeoutException(
+        phase,
+        limit,
+        MonotonicTimeSource.markNow() - start,
+        0L,
+        0L,
+        delivered
+    )
+
+    fun checkFailure() {
+        when (failure) {
+            case Some(val error) -> {
+                observed = true
+                throw error
+            }
+
+            case None -> {}
+        }
+        val limit = timeouts.total
+        if (!ended && limit != None && MonotonicTimeSource.markNow() - started >= limit!!) {
+            val error = expired(HttpTimeoutPhase.Total, limit!!, started)
+            observed = true
+            stop(error)
+            throw error
+        }
+    }
+
+    private suspend fun <T> waitFor(
+        phase: HttpTimeoutPhase,
+        limit: Duration?,
+        block: suspend () -> T
+    ): T {
+        if (limit == None) {
+            val result = block()
+            checkFailure()
+            return result
+        }
+        val start = MonotonicTimeSource.markNow()
+        val deadline = timer(phase, limit, start)
+        try {
+            val result = block()
+            checkFailure()
+            if (MonotonicTimeSource.markNow() - start >= limit!!)
+                throw expired(phase, limit!!, start)
+            return result
+        } finally {
+            deadline?.dispose()
+        }
+    }
+
+    suspend fun read(buffer: NativeByteBuffer, count: Long): Long {
+        try {
+            val written = waitFor(HttpTimeoutPhase.ReadIdle, timeouts.readIdle) {
+                exchange.readInto(buffer, count)
+            }
+            delivered += written
+            if (written == 0L) finish(None)
+            return written
+        } catch (error: Throwable) {
+            observed = true
+            stop(error)
+            throw error
+        }
+    }
+
+    fun close() {
+        if (!observed) {
+            try {
+                checkFailure()
+            } catch (error: CancellationException) {
+                // Avoid reporting the closing job's own cancellation twice in useAsync.
+                try {
+                    currentJobOrNone()?.ensureActive()
+                } catch (cancel: CancellationException) {
+                    if (cancel === error) return
+                }
+                throw error
+            }
+        }
+        stop(IoClosedException())
+    }
+
+    fun stop(error: Throwable) {
+        finish(Some(error))
+    }
+
+    private fun finish(error: Throwable?) {
+        if (ended) return
+        ended = true
+        failure = error
+        totalTimer?.dispose()
+        caller?.dispose()
+        client.finished(this)
+        when (error) {
+            case Some(val reason) -> exchange.abort(reason)
+            case None -> {}
+        }
+    }
+}
+
+internal fun fetchJob(): Job {
+    val job = currentJobOrNone() ?:
+        throw IllegalStateException(Some("HTTP client operation requires a Job"))
+    if (job.isCompleted)
+        throw IllegalStateException(Some("HTTP client operation requires an active Job"))
+    job.ensureActive()
+    return job
+}
+
+internal class ClientResponseInput(
+    private val call: FetchCall,
+    result: HttpFetchHead,
+    request: HttpRequest
+) : AsyncByteSource, AsyncCloseable {
+    val wireLength: Long? = parseHttpContentLength(result.head.fields)
+    // CORS may expose Content-Length while hiding the Content-Encoding of a decoded body.
+    val contentLength: Long? = if (!result.cors &&
+        httpResponseAllowsContent(result.head, request.methodBytes) &&
+        result.head.fields.findAll("Content-Encoding".toByteArray()).size ==
+        0L
+    )
+        wireLength
+    else
+        None
+    private var closed = false
+    var isComplete = false
+
+    fun readerJob(): Job = fetchJob()
+    fun cancelReader(error: CancellationException) {
+        call.stop(error)
+    }
+
+    public override suspend fun readInto(buffer: NativeByteBuffer, count: Long): Long {
+        if (closed) throw IoClosedException()
+        if (count < 0L) throw IllegalArgumentException(Some("negative HTTP response read count"))
+        if (count > buffer.writableBytes) throw IndexOutOfBoundsException()
+        call.checkFailure()
+        if (isComplete || count == 0L) return 0L
+        val n = call.read(buffer, count)
+        if (n == 0L) isComplete = true
+        return n
+    }
+
+    public override suspend fun close() {
+        if (closed) return
+        closed = true
+        call.close()
+    }
+}

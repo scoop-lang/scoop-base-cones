@@ -1,0 +1,54 @@
+package scoop.http.client
+
+import scoop.asyncio.AsyncByteSink
+import scoop.charset.Charset
+import scoop.http.HttpMediaType
+import scoop.http.HttpTrailerDeclaration
+import scoop.url.UrlQuery
+
+/** Immutable request bytes. Fetch copies them before returning control to the host. */
+public class RequestBody private constructor(
+    internal val bytes: Array<Byte>,
+    public val contentType: HttpMediaType?
+) {
+    public val contentLength: Long? get() = Some(bytes.size)
+    public val isReplayable: Boolean get() = true
+    public val contentEncodings: Array<String> = []
+    internal val trailerDeclaration = HttpTrailerDeclaration([])
+    public val trailerNames: Array<String> get() = trailerDeclaration.names
+
+    /** Writes to a borrowed sink without closing or flushing it. */
+    public suspend fun writeTo(destination: AsyncByteSink, bufferSize: Long = 8192L): Long {
+        ensureActive()
+        if (bufferSize <= 0L)
+            throw IllegalArgumentException(Some("request body buffer size must be positive"))
+        RequestBytes(bytes).writeTo(destination, bufferSize)
+        return bytes.size
+    }
+
+    /** Buffered bodies have no trailers. */
+    public suspend fun writeWithTrailersTo(
+        destination: AsyncByteSink,
+        bufferSize: Long = 8192L
+    ): RequestBodyWriteResult = RequestBodyWriteResult(writeTo(destination, bufferSize), [])
+
+    public companion object {
+        public val Empty: RequestBody = RequestBody([], None)
+
+        public fun fromByteArray(
+            bytes: List<Byte>,
+            contentType: HttpMediaType? = None
+        ): RequestBody = RequestBody(bytes.toArray(), contentType)
+
+        public fun fromText(text: String, charset: Charset = Charset.Utf8): RequestBody =
+            textRequestBody(text, charset)
+
+        public fun <T> fromJson(value: T, codec: ValueEncoder<T>, maxBytes: Long): RequestBody =
+            jsonRequestBody(value, codec, maxBytes)
+
+        public fun <T> fromJson(value: T, maxBytes: Long): RequestBody
+            where T.Companion : ValueEncoder<T> = fromJson(value, T.Companion, maxBytes)
+
+        public fun fromForm(parameters: UrlQuery): RequestBody = formRequestBody(parameters)
+    }
+}

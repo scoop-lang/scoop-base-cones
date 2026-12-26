@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.asyncio"
-version = "0.1.9"
+version = "0.1.10"
 kind = "library"
 description = "异步读写文件和网络数据，管理计时器与子进程"
 categories = ["base", "io"]
@@ -23,6 +23,7 @@ supported-targets = [
     "aarch64-unknown-linux-musl",
     "aarch64-unknown-linux-ohos",
     "armv7-unknown-linux-gnueabihf",
+    "wasm32-unknown-wasmgc",
     "x86_64-apple-darwin",
     "x86_64-pc-windows-msvc-ucrt",
     "x86_64-unknown-linux-gnu",
@@ -30,6 +31,30 @@ supported-targets = [
     "x86_64-w64-windows-llvm-mingw-msvcrt",
     "x86_64-w64-windows-llvm-mingw-ucrt",
 ]
+
+[[sources]]
+path = "src/streams.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/resources.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/read_all.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/loop/context.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/loop/root_entry.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "platform/wasmgc"
+when = { env = "wasmgc" }
 
 [[sources]]
 path = "src"
@@ -243,6 +268,10 @@ when = { os = "android" }
 path = "test-platform/unix/wait_readable.scoop"
 when = { os = "android" }
 
+[[test.sources]]
+path = "test-platform/wasmgc"
+when = { env = "wasmgc" }
+
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
@@ -253,7 +282,7 @@ when = { os = "android" }
 "scoop:scoop.os.nix" = { version = "0.1.0", when = { os = ["darwin", "linux"] } }
 "scoop:scoop.crypto" = { version = "0.1.0", when = { os = ["darwin", "linux", "windows"] } }
 "scoop:scoop.test" = "0.1.0"
-"scoop.tests:asyncio-native" = { version = "0.1.5", path = "test-native" }
+"scoop.tests:asyncio-native" = { version = "0.1.5", path = "test-native", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
 
 [native]
 include = [
@@ -265,7 +294,12 @@ include = [
 c_flags = ["-std=c11", "-Wall", "-Wextra", "-Wno-unused-parameter", "-fno-strict-aliasing", "-DLIBURING_INTERNAL", "-include", "native/config.h"]
 
 [[native.sources]]
+path = "native/wasmgc/loop.c"
+when = { env = "wasmgc" }
+
+[[native.sources]]
 path = "native/common/batch.c"
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [[native.sources]]
 path = "native/common/tcp_batch.c"
@@ -305,6 +339,7 @@ when = { os = ["darwin", "ios", "linux", "hmos", "android"] }
 
 [[native.sources]]
 path = "native/common/work.c"
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [[native.sources]]
 path = "native/common/pty_work.c"
@@ -529,6 +564,7 @@ when = { os = "android" }
 [[test-cones]]
 name = "consumer"
 path = "consumer-tests"
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [[publish.files]]
 from = "../../vendor/liburing/2.15"

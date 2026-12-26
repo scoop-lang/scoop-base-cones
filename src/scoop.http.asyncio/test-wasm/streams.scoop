@@ -1,0 +1,57 @@
+package scoop.http.asyncio
+
+import scoop.asyncio.*
+import scoop.platform.memory.NativeByteBuffer
+import scoop.test.*
+
+private class ByteInput(text: String) : AsyncByteSource, AsyncCloseable {
+    private val bytes = text.toByteArray()
+    private var offset = 0L
+    var closed = false
+
+    public override suspend fun readInto(buffer: NativeByteBuffer, count: Long): Long {
+        if (closed) throw IoClosedException()
+        if (offset == bytes.size || count == 0L) return 0L
+        buffer.writeInt8(bytes[offset])
+        offset += 1L
+        return 1L
+    }
+
+    public override suspend fun close() {
+        closed = true
+    }
+}
+
+@Test
+private class WebStreamTests {
+    @Test
+    fun `SSE keeps a borrowed source open and stops at an event boundary`() {
+        eventLoop()
+            .run {
+                val input = ByteInput("id:42\ndata:雪\r\n\r\n")
+                SseSource(input)
+                    .useAsync { reader ->
+                        assertEquals("雪", reader.next()!!.data)
+                        assertEquals("42", reader.lastEventId)
+                    }
+                assertFalse(input.closed)
+                input.close()
+            }
+    }
+
+    @Test
+    fun `NDJSON owns the input and returns a final record without a newline`() {
+        eventLoop()
+            .run {
+                val input = ByteInput("1\r\n2")
+                NdjsonSource
+                    .takeOwnership(input)
+                    .useAsync { reader ->
+                        assertEquals(Some("1"), reader.next())
+                        assertEquals(Some("2"), reader.next())
+                        assertEquals(None, reader.next())
+                    }
+                assertTrue(input.closed)
+            }
+    }
+}

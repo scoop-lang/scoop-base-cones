@@ -9,7 +9,7 @@
 #if defined(__APPLE__)
 #define _DARWIN_UNLIMITED_SELECT 1
 #define _DARWIN_USE_64_BIT_INODE 1
-#elif !defined(_WIN32)
+#elif !defined(_WIN32) && !defined(__EMSCRIPTEN__)
 #define _GNU_SOURCE 1
 #define _POSIX_C_SOURCE 200112L
 #if !defined(SCOOP_ASYNCIO_EPOLL)

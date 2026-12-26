@@ -2,6 +2,8 @@
 
 异步文件、网络、计时与进程 I/O 库。`EventLoop` 在所属线程上驱动 core 的结构化协程，读写和定时等待会真正挂起。独立宿主可以通过 `scoop.asyncio.host` 接入已有事件循环。
 
+在 `wasm32-unknown-wasmgc` 上提供异步字节流、`useAsync`、`sleep` 和可取消计时器。独立应用通过 `eventLoop().run` 启动一个返回 `Unit` 的根协程，挂起后由宿主回调驱动。应用可以用它运行 [Fetch 客户端](../scoop.http.client/README.md#wasm-gc)。文件、套接字和子进程接口限原生目标。
+
 在 Android ARM64 API 30 及以上版本，`EventLoop.spawnPty` 支持双向传输、调整终端大小、等待和关闭子进程。应用可以选择有执行权限的程序，例如 `/system/bin/sh`。使用 `openTty()` 时需要进程已经关联终端。
 
 ## 主要 API
@@ -21,7 +23,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.asyncio" = "0.1.9"
+"scoop:scoop.asyncio" = "0.1.10"
 ```
 
 以下片段使用公开 API：

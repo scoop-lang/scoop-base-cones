@@ -1,0 +1,23 @@
+package scoop.http
+
+// CRC-32/ISO-HDLC, with the same incremental convention as zng_crc32_z.
+// Web consumers need no native compression archive to validate framed messages.
+private val eventStreamTable = Array<UInt>(256L) { index ->
+    var value = index.toUInt()
+    for (_ in 0 until 8) {
+        value = if ((value and 1U) == 0U) value shr 1 else (value shr 1) xor 0xedb88320U
+    }
+    value
+}
+
+@Unsafe
+internal fun awsEventStreamCrc32(crc: UInt, data: Ptr<Byte>, size: Long): UInt {
+    var result = crc xor 0xffffffffU
+    var offset = 0L
+    while (offset < size) {
+        val index = (result xor data.load(offset).toUInt()) and 255U
+        result = eventStreamTable[index.toLong()] xor (result shr 8)
+        offset += 1L
+    }
+    return result xor 0xffffffffU
+}

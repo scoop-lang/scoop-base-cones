@@ -2,6 +2,7 @@ package scoop.http
 
 import scoop.platform.memory.NativeByteBuffer
 import scoop.test.*
+import scoop.tests.runtime.exerciseHeap
 
 @Test
 private class SseControlTests {
@@ -53,7 +54,7 @@ private class SseControlTests {
             decoder.endInput(); decoder.endInput()
             assertFalse(decoder.isFinished)
             assertEquals("after", decoder.lastEventId)
-            gcCollect()
+            exerciseHeap()
             assertEquals("done", decoder.nextEvent()!!.data)
             assertTrue(decoder.isFinished)
             assertTrue(when (decoder.nextEvent()) { case None -> true; case Some(_) -> false })

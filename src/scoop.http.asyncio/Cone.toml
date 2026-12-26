@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.http.asyncio"
-version = "0.1.3"
+version = "0.1.4"
 kind = "library"
 description = "在异步字节流上传输 HTTP 和 WebSocket 消息"
 categories = ["base", "network"]
@@ -14,18 +14,55 @@ homepage = "https://scoop-lang.org/"
 documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/scoop.http.asyncio/README.md"
 readme = "README.md"
 
+[[sources]]
+path = "src"
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
+
+[[sources]]
+path = "src/common.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/message_io"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/eventstream"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/multipart"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/ndjson"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/sse"
+when = { env = "wasmgc" }
+
+[[test.sources]]
+path = "tests"
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
+
+[[test.sources]]
+path = "test-wasm"
+when = { env = "wasmgc" }
+
 [dependencies]
-"scoop:scoop.concurrent" = "0.1.0"
+"scoop:scoop.concurrent" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
 "scoop:scoop.platform" = "0.1.0"
-"scoop:scoop.asyncio" = "0.1.0"
+"scoop:scoop.asyncio" = "0.1.10"
 "scoop:scoop.http" = "0.1.0"
-"scoop:scoop.compression" = "0.1.0"
+"scoop:scoop.compression" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
+
 [test-dependencies]
+"scoop:scoop.url" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
 "scoop:scoop.test" = "0.1.0"
-"scoop:scoop.url" = "0.1.0"
-"scoop:scoop.crypto" = "0.1.0"
-"scoop:scoop.tls" = "0.1.0"
-"scoop:scoop.tls.asyncio" = "0.1.0"
-"scoop.tests:crypto-certificates" = {version = "0.1.1", path = "../scoop.crypto/test-certificates"}
+"scoop:scoop.crypto" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
+"scoop:scoop.tls" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
+"scoop:scoop.tls.asyncio" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
+"scoop.tests:crypto-certificates" = { version = "0.1.1", path = "../scoop.crypto/test-certificates", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }

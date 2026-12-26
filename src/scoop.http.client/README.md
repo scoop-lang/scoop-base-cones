@@ -2,6 +2,8 @@
 
 应用层 HTTP/1.x／HTTP/2 客户端，提供请求、响应、连接池、认证、缓存、下载、SSE 和 HTTP/1.1 WebSocket。底层协议、TLS、URL、字符集和压缩由各自的系统库提供。
 
+在 `wasm32-unknown-wasmgc` 上，客户端通过宿主 Fetch 发送请求。下面的 GET 示例以及 [JSON POST](examples/post_json.scoop) 的调用方式保持不变。请求体使用内存快照，响应体按需读取。原生目标的连接池、TLS、代理、文件下载、自动重试和 WebSocket 等接口只在相应目标编译。
+
 ## 主要 API
 
 | 需求 | 入口 |
@@ -19,9 +21,9 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.asyncio" = "0.1.0"
+"scoop:scoop.asyncio" = "0.1.10"
 "scoop:scoop.url" = "0.1.1"
-"scoop:scoop.http.client" = "0.1.1"
+"scoop:scoop.http.client" = "0.1.4"
 ```
 
 以下片段使用公开 API：
@@ -46,7 +48,20 @@ fun main() {
 }
 ```
 
-## 使用约定
+## Wasm GC
+
+在独立应用中，`eventLoop().run` 的协程块返回 `Unit`。请求挂起后调用方把控制权交还给宿主。将异步错误处理放在协程块内，JavaScript 等待应用句柄的 `done`。已有窗口的应用可直接在窗口协程中调用 `withHttpClient`。
+
+Fetch 默认拒绝重定向并省略凭据。允许按宿主规则跳转时可设置 `httpClientConfig { redirect = HttpFetchRedirect.Follow }`。`timeouts` 支持 `total`、`responseHeaders` 和 `readIdle`。响应头受宿主过滤，`version` 为 `HttpVersion.Unknown`。详见[兼容性表和宿主接入](../../docs/specs/SCOOP-HTTP-CLIENT-WASMGC.md)。
+
+本仓库的[独立测试应用](test-web/src/main.scoop) 直接引用工作区源码。安装 Wasm GC SDK、Emscripten 和 Node 后，在仓库根目录运行以下命令。
+
+```sh
+scoop build src/scoop.http.client/test-web --target wasm32-unknown-wasmgc --release --offline
+node src/scoop.http.client/test-web/run.mjs
+```
+
+## 原生目标的使用约定
 
 在长期运行的应用中复用 client，并在所属 CoroutineScope 结束前关闭。`withResponse` 关闭响应；直接 execute 得到的结果由调用者负责。非 2xx 仍是可消费响应，`requireSuccess` 才把它转换为状态异常。
 
