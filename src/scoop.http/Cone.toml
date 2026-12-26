@@ -60,6 +60,14 @@ path = "src/sse"
 when = { env = "wasmgc" }
 
 [[sources]]
+path = "src/multipart"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/eventstream"
+when = { env = "wasmgc" }
+
+[[sources]]
 path = "platform/wasmgc"
 when = { env = "wasmgc" }
 
@@ -83,10 +91,18 @@ when = { env = "wasmgc" }
 path = "tests/ndjson"
 when = { env = "wasmgc" }
 
+[[test.sources]]
+path = "tests/multipart"
+when = { env = "wasmgc" }
+
+[[test.sources]]
+path = "tests/eventstream"
+when = { env = "wasmgc" }
+
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
-"scoop:scoop.platform" = "0.1.0"
+"scoop:scoop.platform" = "0.1.9"
 "scoop:scoop.idna" = "0.1.0"
 "scoop:scoop.url" = "0.1.0"
 "scoop:scoop.charset" = "0.1.0"

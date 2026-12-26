@@ -55,6 +55,18 @@ private class SystemRandomTest {
     }
 
     @Test
+    fun `a request larger than the Web Crypto limit fills only its selected range`() {
+        val array = MutableArray<Byte>(65539L) { 42.toByte() }
+        SystemRandom.nextBytes(array, 1L, 65538L)
+        assertEquals(42.toByte(), array[0L])
+        assertEquals(42.toByte(), array[65538L])
+        NativeByteBuffer.allocate(65537L).use { buffer ->
+            assertEquals(65537L, SystemRandom.fill(buffer))
+            assertEquals(65537L, buffer.readableBytes)
+        }
+    }
+
+    @Test
     fun `system entropy can be passed explicitly to UUID generation`() {
         val value = Uuid.random(SystemRandom)
         assertEquals(4uL, (value.mostSignificantBits shr 12L) and 15uL)

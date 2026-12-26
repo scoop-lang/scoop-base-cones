@@ -1,0 +1,5 @@
+package scoop.http
+
+@GCLeaf
+@Extern(name = "scoop_http_eventstream_crc32")
+internal fun awsEventStreamCrc32(crc: UInt, data: Ptr<Byte>, size: Long): UInt

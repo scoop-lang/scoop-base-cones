@@ -27,6 +27,14 @@ path = "src/message_io"
 when = { env = "wasmgc" }
 
 [[sources]]
+path = "src/eventstream"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/multipart"
+when = { env = "wasmgc" }
+
+[[sources]]
 path = "src/ndjson"
 when = { env = "wasmgc" }
 

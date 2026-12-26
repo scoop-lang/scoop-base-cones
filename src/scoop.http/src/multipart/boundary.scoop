@@ -1,6 +1,6 @@
 package scoop.http
 
-import scoop.crypto.secureRandomBytes
+import scoop.platform.random.SystemRandom
 import scoop.text.toHexString
 
 /**
@@ -43,7 +43,7 @@ public class MultipartBoundary private constructor(
          * Creates a boundary from 24 cryptographically random bytes with a scoop- prefix.
          */
         public fun generate(): MultipartBoundary = MultipartBoundary(
-            "scoop-" + secureRandomBytes(24L).toHexString()
+            "scoop-" + SystemRandom.nextBytes(24L).toHexString()
         )
         /**
          * Extracts and validates the boundary parameter from a multipart media type.

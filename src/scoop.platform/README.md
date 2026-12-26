@@ -10,6 +10,8 @@ WASI Preview 1 的目标查询返回 `Architecture.Wasm32` 与 `OperatingSystem.
 
 Wasm GC 提供词法路径、`resourceBytes(name)`、原生字节缓冲区、同步字节流与文本流，以及宿主的标准输出和错误流。使用 `--web-resource` 打包要读取的资源。用 `use` 或 `close()` 释放线性内存中的缓冲区。
 
+Wasm GC 的 `SystemRandom` 通过宿主 Web Crypto 填充随机字节，支持 UUID 生成。宿主没有安全随机源时会抛出 `PlatformException`。
+
 Wasm GC 在单线程上运行，`currentThreadId` 在实例内保持稳定，`Mutex` 重入会失败。`SystemClock` 和 `MonotonicTimeSource` 分别读取宿主的实时时钟和单调时钟。目标查询返回 `Architecture.Wasm32` 和 `OperatingSystem.Unknown`。
 
 ## 主要 API
@@ -29,7 +31,7 @@ Wasm GC 在单线程上运行，`currentThreadId` 在实例内保持稳定，`Mu
 
 ```toml
 [dependencies]
-"scoop:scoop.platform" = "0.1.8"
+"scoop:scoop.platform" = "0.1.9"
 ```
 
 以下片段使用公开 API：

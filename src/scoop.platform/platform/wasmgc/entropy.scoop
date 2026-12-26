@@ -1,0 +1,17 @@
+package scoop.platform.random
+
+import scoop.platform.system.*
+
+@Unsafe
+internal fun entropy(pointer: Ptr<Byte>, count: Long): Long {
+    val requested = if (count > 65536L) 65536 else count.toInt()
+    val result = webEntropy(pointer, requested)
+    if (result != requested) {
+        val kind = if (result == -1) PlatformErrorKind.Unsupported else PlatformErrorKind.Other
+        throw PlatformException("Web Crypto getRandomValues", kind)
+    }
+    return result.toLong()
+}
+
+@Extern(name = "scoop_platform_web_entropy")
+private fun webEntropy(pointer: Ptr<Byte>, size: Int): Int

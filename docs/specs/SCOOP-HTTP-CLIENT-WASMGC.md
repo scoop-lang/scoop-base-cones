@@ -4,7 +4,7 @@
 
 ## 依赖版本
 
-首次支持 Wasm GC 的版本为 `scoop.asyncio 0.1.10`、`scoop.http 0.1.6`、`scoop.http.asyncio 0.1.4` 和 `scoop.http.client 0.1.4`。在应用清单中声明直接使用的库。仅使用客户端时，无须引入 `scoop.http.asyncio`。
+`scoop.platform 0.1.9` 在 Web 上提供系统随机数。HTTP 栈首次支持 Wasm GC 的版本为 `scoop.asyncio 0.1.10`、`scoop.http 0.1.6`、`scoop.http.asyncio 0.1.4` 和 `scoop.http.client 0.1.4`。在应用清单中声明直接使用的库。仅使用客户端时，无须引入 `scoop.http.asyncio`。
 
 ## 兼容范围
 
@@ -16,9 +16,11 @@
 | `response.head`、`status`、`fields`、`url`、`requireSuccess()` | 以宿主可见的最终响应为准。非 2xx 可读取，调用 `requireSuccess()` 才抛出 `HttpStatusException` |
 | `response.body` | 共用 `HttpResponseBody`。支持 `readInto`、`copyTo`、`readAllBytes`、`bytes`、`text`、两种 `json`、`isComplete` 和 `close` |
 | `httpClientConfig`、`httpCallOptions`、`httpTimeoutOptions` 和 `copy` | 保持构造方式。可设置整次请求、响应头和正文读取超时，重定向和凭据采用下述 Fetch 语义 |
-| SSE 和 NDJSON | 在事件循环中用 `scoop.http.asyncio.SseSource(response.body)` 或 `NdjsonSource(response.body)` 按需读取。需直接依赖 `scoop.http.asyncio` |
+| SSE、NDJSON 与 AWS EventStream | 在事件循环中用 `scoop.http.asyncio.SseSource(response.body)`、`NdjsonSource(response.body)` 或 `AwsEventStreamSource(response.body)` 按需读取。需直接依赖 `scoop.http.asyncio` |
 
-原生专有接口在 Wasm GC 下不参与编译。包括套接字、协议版本选择、TLS 与代理配置、连接池、缓存和认证策略、自动重试、流式上传、multipart、文件下载与续传、自动重连的事件源、WebSocket，以及依赖原始报文或连接信息的 trailers、跳转历史和指标。
+原生专有接口在 Wasm GC 下不参与编译。包括套接字、协议版本选择、TLS 与代理配置、连接池、缓存和认证策略、自动重试、流式上传、客户端 multipart 构造器、文件下载与续传、自动重连的事件源、WebSocket，以及依赖原始报文或连接信息的 trailers、跳转历史和指标。
+
+可使用 `scoop.http.MultipartEncoder` 在内存中编码 multipart 请求，再以 `RequestBody.fromByteArray` 发送。
 
 ## 发送、读取与取消
 
