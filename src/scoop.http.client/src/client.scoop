@@ -155,15 +155,3 @@ public class HttpClient internal constructor(internal val state: ClientState) : 
         closeClient(state)
     }
 }
-
-/**
- * Creates a scoped client, runs the block, and closes it on every exit while awaiting active calls
- * and cleanup.
- */
-public suspend fun <T> withHttpClient(
-    config: HttpClientConfig = httpClientConfig(),
-    block: suspend (HttpClient) -> T
-): T = coroutineScope {
-    val scope = this
-    HttpClient.open(scope, config).useAsync(block)
-}

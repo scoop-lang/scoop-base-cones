@@ -1,0 +1,96 @@
+package scoop.http.client
+
+import scoop.asyncio.*
+import scoop.http.*
+import scoop.url.Url
+
+/** A reusable Fetch client. Shutdown aborts outstanding requests and unread response streams. */
+public class HttpClient private constructor(
+    private val owner: Job,
+    private val config: HttpClientConfig
+) : AsyncCloseable {
+    private val calls = ArrayList<FetchCall>()
+    private var closed = false
+    private val cancellation = owner.invokeOnCancellation { error -> shutdown(error) }
+
+    public companion object {
+        public suspend fun open(
+            scope: CoroutineScope,
+            config: HttpClientConfig = httpClientConfig()
+        ): HttpClient {
+            ensureActive()
+            if (scope.job.isCompleted)
+                throw IllegalStateException(Some("HTTP client requires an active owner"))
+            scope.job.ensureActive()
+            return HttpClient(scope.job, config)
+        }
+    }
+
+    public val isClosed: Boolean get() = closed || owner.isCompleted
+    public val defaultTimeouts: HttpTimeoutOptions get() = config.timeouts
+
+    /** Returns after the final visible headers. The caller owns the response, even for non-2xx. */
+    public suspend fun execute(request: HttpRequest): HttpResponse {
+        ensureActive()
+        if (isClosed) throw HttpClientClosedException()
+        val call = FetchCall(this, request.options.timeouts ?: config.timeouts)
+        calls.add(call)
+        try {
+            return call.execute(request, request.options.redirect ?: config.redirect)
+        } catch (error: Throwable) {
+            call.stop(error)
+            throw error
+        }
+    }
+
+    public suspend fun <T> withResponse(
+        request: HttpRequest,
+        block: suspend (HttpResponse) -> T
+    ): T = execute(request).useAsync(block)
+
+    internal fun finished(call: FetchCall) {
+        var index = 0L
+        while (index < calls.size) {
+            if (calls[index] === call) {
+                calls.removeAt(index)
+                return
+            }
+            index += 1L
+        }
+    }
+
+    private fun shutdown(reason: Throwable) {
+        if (closed) return
+        closed = true
+        for (call in calls.toArray())
+            call.stop(reason)
+    }
+
+    public override suspend fun close() {
+        cancellation.dispose()
+        shutdown(HttpClientClosedException())
+    }
+}
+
+/** Metadata visible to Fetch. Redirect hops and the negotiated HTTP version are hidden. */
+public class HttpResponse internal constructor(
+    public val head: HttpResponseHead,
+    public val url: Url,
+    public val redirected: Boolean,
+    private val input: ClientResponseInput
+) : AsyncCloseable {
+    public val version: HttpVersion get() = head.version
+    public val status: UInt get() = head.status
+    public val fields: Array<HttpField> get() = head.fields
+    public val wireContentLength: Long? get() = input.wireLength
+    public val body: HttpResponseBody = HttpResponseBody(input, head.fields)
+
+    public fun requireSuccess(): HttpResponse {
+        if (status < 200U || status >= 300U) throw HttpStatusException(head, url)
+        return this
+    }
+
+    public override suspend fun close() {
+        body.close()
+    }
+}

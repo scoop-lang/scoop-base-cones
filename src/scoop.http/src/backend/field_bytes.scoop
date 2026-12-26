@@ -29,8 +29,6 @@ internal val httpTransferEncodingName: Array<Byte> = "transfer-encoding".toByteA
 
 internal val httpUpgradeName: Array<Byte> = "upgrade".toByteArray()
 
-internal val httpContentLengthName: Array<Byte> = "content-length".toByteArray()
-
 internal val httpHeadMethod: Array<Byte> = "HEAD".toByteArray()
 
 internal val httpConnectMethod: Array<Byte> = "CONNECT".toByteArray()

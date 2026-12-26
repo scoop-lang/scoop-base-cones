@@ -15,24 +15,6 @@ public enum HttpProtocol {
 }
 
 /**
- * The protocol version represented by a message head.
- */
-public enum HttpVersion {
-    /**
-     * HTTP/1.0 message syntax.
-     */
-    Http10,
-    /**
-     * HTTP/1.1 message syntax.
-     */
-    Http11,
-    /**
-     * HTTP/2 message semantics.
-     */
-    Http2
-}
-
-/**
  * Selects client or server responsibilities for parsing, framing, and masking.
  */
 public enum HttpRole {

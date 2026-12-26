@@ -1,0 +1,286 @@
+package scoop.tests.fetch
+
+import scoop.asyncio.*
+import scoop.bytes.ByteArrayBuilder
+import scoop.charset.Charset
+import scoop.http.*
+import scoop.http.asyncio.SseSource
+import scoop.http.asyncio.NdjsonSource
+import scoop.http.client.*
+import scoop.platform.memory.NativeByteBuffer
+import scoop.time.Duration
+import scoop.url.Url
+import scoop.url.UrlQuery
+
+private fun expect(ok: Boolean, detail: String) {
+    if (!ok) throw IllegalStateException(Some(detail))
+}
+
+private suspend fun <E : Throwable> failure(block: suspend () -> Unit): E {
+    try {
+        block()
+    } catch (error: Throwable) {
+        if (error is E) return error
+        throw error
+    }
+    throw IllegalStateException(Some("expected failure"))
+}
+
+private class ShortSink : AsyncByteSink {
+    val bytes = ByteArrayBuilder()
+    public override suspend fun writeFrom(buffer: NativeByteBuffer, count: Long): Long {
+        val n = if (count < 2L) count else 2L
+        bytes.append(buffer.readBytes(n))
+        return n
+    }
+    public override suspend fun flush() {
+        throw IllegalStateException(Some("borrowed sink flushed"))
+    }
+}
+
+private suspend fun roundTrips(client: HttpClient, base: Url) {
+    val request = httpRequest(base.resolve("echo?q=1#fragment")) {
+        method = "POST"
+        fields { add("X-Check", "123") }
+        body = RequestBody.fromJson("中文", 8L)
+    }
+    client
+        .withResponse(request) { response ->
+            response.requireSuccess()
+            expect(response.status == 201U && response.version == HttpVersion.Unknown, "head")
+            expect(response.url == base.resolve("echo?q=1"), "final URL")
+            expect(response.body.json<String>(8L) == "中文", "typed JSON")
+            expect(response.body.isComplete && response.body.bytes(0L).size == 0L, "EOF")
+        }
+    val binary = request
+        .copy {
+            body = RequestBody.fromByteArray([0.toByte(), 255.toByte(), 128.toByte(), 42.toByte()])
+            fields { set("Content-Length", "4") }
+        }
+    val copy = ShortSink()
+    val written = binary.body.writeWithTrailersTo(copy, 3L)
+    expect(written.transferredBytes == 4L && written.trailers.size == 0L, "write snapshot")
+    val saved = client
+        .withResponse(binary) { response ->
+            expect(
+                response.wireContentLength == Some(4L) && response.body.contentLength == Some(4L),
+                "length"
+            )
+            NativeByteBuffer
+                .allocate(1L)
+                .use suspend { buffer ->
+                    expect(
+                        response.body.readInto(buffer, 0L) == 0L && !response.body.isComplete,
+                        "zero read"
+                    )
+                    expect(
+                        response.body.readInto(buffer, 1L) ==
+                            1L &&
+                            buffer.readBytes(1L)[0L] ==
+                            0.toByte(),
+                        "first byte"
+                    )
+                }
+            val sink = ShortSink()
+            expect(response.body.copyTo(sink, 3L) == 3L, "copy count")
+            val bytes = sink.bytes.toByteArray()
+            expect(
+                bytes[0L] == 255.toByte() && bytes[1L] == 128.toByte() && bytes[2L] == 42.toByte(),
+                "binary tail"
+            )
+            response
+        }
+    failure<IoClosedException> { saved.body.bytes(8L) }
+    saved.close()
+    val form = request.copy { body = RequestBody.fromForm(UrlQuery().add("a", Some("a +b"))) }
+    client.withResponse(form) { response -> expect(response.body.text(16L) == "a=a+%2Bb", "form") }
+    client
+        .withResponse(request.copy { body = RequestBody.fromText("café", Charset.Iso8859_1) }) {
+            response
+            ->
+            expect(response.body.text(4L) == "café", "charset")
+        }
+    client
+        .withResponse(httpRequest(base.resolve("gzip"))) { response ->
+            expect(response.body.contentLength == None, "decoded length")
+            expect(response.body.text(32L) == "decoded", "transparent decoding")
+        }
+    client
+        .withResponse(httpRequest(base.resolve("empty")) { method = "HEAD" }) { response ->
+            expect(response.body.bytes(0L).size == 0L, "HEAD")
+        }
+}
+
+private suspend fun responses(client: HttpClient, base: Url) {
+    client
+        .withResponse(httpRequest(base.resolve("missing"))) { response ->
+            val error = failure<HttpStatusException> { response.requireSuccess() }
+            expect(error.head.status == 404U && error.url == response.url, "status exception")
+            expect(response.body.text(4L) == "gone", "read rejected response")
+        }
+    val redirect = httpRequest(base.resolve("redirect"))
+    failure<HttpFetchException> { client.execute(redirect) }
+    client
+        .withResponse(
+            redirect.copy { options { this.redirect = Some(HttpFetchRedirect.Follow) } }
+        ) { response ->
+            expect(
+                response.redirected && response.url == base.resolve("missing"),
+                "redirect metadata"
+            )
+        }
+    val open = httpRequest(base.resolve("open"))
+    coroutineScope {
+        val pending = async { client.execute(open) }
+        val completed = async {
+            client.withResponse(httpRequest(base.resolve("missing"))) { it -> it.body.text(8L) }
+        }
+        val first = pending.await()
+        expect(completed.await() == "gone", "independent calls")
+        first.close()
+    }
+    val expected = IllegalArgumentException()
+    val actual = failure<IllegalArgumentException> {
+        client.withResponse(open) { _ -> throw expected }
+    }
+    expect(actual === expected, "withResponse preserves failure")
+    client
+        .withResponse(open) { response ->
+            // The server never ends this stream. A full-response buffer would hang.
+            val error = failure<ReadLimitException> { response.body.bytes(2L) }
+            expect(error.maxBytes == 2L, "read limit")
+        }
+    val truncated = httpRequest(base.resolve("truncated"))
+    failure<HttpFetchException> {
+        client
+            .withResponse(truncated) { response ->
+                response.body.text(100L);
+                Unit
+            }
+    }
+}
+
+private suspend fun streams(client: HttpClient, base: Url) {
+    client
+        .withResponse(httpRequest(base.resolve("events"))) { response ->
+            SseSource(response.body, bufferSize = 1L)
+                .useAsync { stream ->
+                    expect(stream.next()!!.data == "雪" && stream.lastEventId == "12", "SSE")
+                }
+        }
+    client
+        .withResponse(httpRequest(base.resolve("records"))) { response ->
+            NdjsonSource(response.body, bufferSize = 1L)
+                .useAsync { stream ->
+                    expect(stream.next() == Some("1") && stream.next() == Some("2"), "NDJSON")
+                    expect(stream.next() == None, "NDJSON EOF")
+                }
+        }
+}
+
+private suspend fun lifetime(client: HttpClient, base: Url) {
+    val open = httpRequest(base.resolve("open"))
+    val stalled = httpRequest(base.resolve("stall"))
+    val limit = Duration.milliseconds(75L)
+    val headers = failure<HttpTimeoutException> {
+        client.execute(stalled.copy { options { timeouts { responseHeaders = Some(limit) } } })
+    }
+    expect(
+        headers.phase == HttpTimeoutPhase.ResponseHeaders && headers.limit == limit,
+        "header timeout"
+    )
+    val idle = failure<HttpTimeoutException> {
+        client
+            .withResponse(open.copy { options { timeouts { readIdle = Some(limit) } } }) {
+                response
+                ->
+                response.body.bytes(100L)
+                Unit
+            }
+    }
+    expect(idle.phase == HttpTimeoutPhase.ReadIdle && idle.responseBodyBytes == 4L, "idle timeout")
+    val totalError = failure<HttpTimeoutException> {
+        client
+            .withResponse(open.copy { options { timeouts { total = Some(limit) } } }) { response ->
+                response.body.bytes(100L)
+                Unit
+            }
+    }
+    expect(totalError.phase == HttpTimeoutPhase.Total, "total timeout")
+
+    val unread = client
+        .execute(open.copy { options { timeouts { total = Some(Duration.milliseconds(250L)) } } })
+    currentEventLoop().sleep(Duration.milliseconds(300L))
+    val expired = failure<HttpTimeoutException> { unread.close() }
+    expect(expired.phase == HttpTimeoutPhase.Total, "unobserved total timeout")
+    unread.close()
+
+    coroutineScope {
+        val response = client.execute(open)
+        val reading = launch { failure<CancellationException> { response.body.bytes(100L) } }
+        failure<IllegalStateException> { response.body.bytes(100L) }
+        reading.cancel()
+        reading.join()
+        response.close()
+        val other = async { client.execute(stalled) }
+        other.cancel()
+        other.join()
+        expect(other.isCancelled, "cancelled header wait")
+        client
+            .withResponse(httpRequest(base.resolve("missing"))) { value ->
+                expect(value.body.text(4L) == "gone", "client after cancellation")
+            }
+        val pending = launch { failure<HttpClientClosedException> { client.execute(stalled) } }
+        client.close()
+        pending.join()
+        expect(client.isClosed, "shutdown")
+        failure<HttpClientClosedException> { client.execute(stalled) }
+    }
+}
+
+fun main(args: Array<String>) {
+    val base = Url.parse(args[1L])
+    if (args.size > 2L && args[2L] == "fail") {
+        // An exception after the first suspension must reach the host through done.
+        eventLoop()
+            .run {
+                withHttpClient { client ->
+                    client
+                        .withResponse(httpRequest(base.resolve("missing"))) { response ->
+                            response.requireSuccess()
+                            Unit
+                        }
+                }
+            }
+        return
+    }
+    if (args.size > 2L) {
+        // The host closes the application while this request is pending.
+        eventLoop()
+            .run {
+                withHttpClient { client ->
+                    client
+                        .withResponse(httpRequest(base.resolve("mounted"))) { _ ->
+                            expect(false, "unexpected response")
+                        }
+                }
+            }
+        return
+    }
+    eventLoop()
+        .run {
+            withHttpClient { client ->
+                roundTrips(client, base)
+                responses(client, base)
+                streams(client, base)
+                lifetime(client, base)
+            }
+            val standalone = HttpClient.open(this)
+            val unread = standalone.execute(httpRequest(base.resolve("open")))
+            standalone.close()
+            failure<HttpClientClosedException> { unread.close() }
+            unread.close()
+            standalone.close()
+            println("fetch passed")
+        }
+}

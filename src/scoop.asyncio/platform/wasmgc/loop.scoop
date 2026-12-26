@@ -1,0 +1,176 @@
+package scoop.asyncio
+
+import scoop.time.Duration
+
+/** The host drives Wasm callbacks on one thread. */
+public interface EventLoop {
+    /** Suspends for a nonnegative duration, cancellable by the current job. */
+    public suspend fun sleep(duration: Duration)
+
+    /** Returns a registration that suppresses an undelivered timer when disposed. */
+    public fun schedule(duration: Duration, completion: (Throwable?) -> Unit): Disposable
+}
+
+/** Creates a single-use root for a standalone Web application. */
+public fun eventLoop(): PlatformEventLoop = PlatformEventLoop()
+
+public class PlatformEventLoop internal constructor() : EventLoop {
+    private var started = false
+
+    /**
+     * Starts the root in this turn. If it suspends, main must return to the host.
+     * The generated app handle's done promise then reports completion.
+     */
+    public fun run(block: suspend CoroutineScope.() -> Unit) {
+        requireLoopRootCaller()
+        if (started) throw IllegalStateException(Some("event loop needs a fresh root"))
+        started = true
+        val root = WebRoot()
+        val loop: EventLoop = this
+        context(loop) {
+            startCoroutine<Unit>(
+                {
+                    coroutineScope {
+                        root.job = Some(job)
+                        block(this)
+                    }
+                },
+                root
+            )
+        }
+        root.mountIfPending()
+    }
+
+    public override suspend fun sleep(duration: Duration) {
+        suspendCancellableCoroutine<Unit> { continuation ->
+            val timer = schedule(duration) { _ ->
+                continuation.tryResume(Unit);
+                Unit
+            }
+            continuation.invokeOnCancellation { _ -> timer.dispose() }
+        }
+    }
+
+    public override fun schedule(duration: Duration, completion: (Throwable?) -> Unit): Disposable {
+        if (duration < Duration.ZERO)
+            throw IllegalArgumentException(Some("negative timer duration"))
+        val job = currentJobOrNone() ?: throw IllegalStateException(Some("timer requires a Job"))
+        job.ensureActive()
+        return WebTimer(job, duration, completion)
+    }
+}
+
+private class WebRoot : Continuation<Unit> {
+    var job: Job? = None
+    private var mounted = false
+    private var completed = false
+    private var failure: Throwable? = None
+
+    public override fun resume(value: Unit) {
+        completed = true
+        if (mounted) {
+            @Unsafe {
+                finishRoot()
+            }
+        }
+    }
+
+    public override fun resumeWithException(exception: Throwable) {
+        failure = Some(exception)
+        resume(Unit)
+    }
+
+    fun mountIfPending() {
+        if (completed) {
+            when (failure) {
+                case Some(val error) -> throw error
+                case None -> return
+            }
+        }
+        @Unsafe {
+            val retire = foreignCallback<(Ptr<Unit>) -> Int>(
+                { retireRoot() }, 0, ForeignCallbackMode.OneShot
+            )
+            mounted = mountRoot(retire.function, retire.context) != 0
+            if (!mounted) {
+                releaseForeignCallback(retire)
+                job?.cancel()
+                throw IllegalStateException(Some("Web application already has a root"))
+            }
+        }
+    }
+
+    private fun retireRoot(): Int {
+        mounted = false
+        if (!completed) job?.cancel()
+        when (failure) {
+            case Some(val error) -> {
+                if (error is CancellationException) return 1
+                if (error is Exception) eprintln(error.message ?: "Web coroutine failed")
+                error.printStackTrace()
+                return 0
+            }
+
+            case None -> return 1
+        }
+    }
+}
+
+private class WebTimer(job: Job, duration: Duration, private val completion: (Throwable?) -> Unit) :
+    Disposable {
+    private var pending = true
+    private var callback: ForeignCallback<(Ptr<Unit>) -> Int>? = None
+    private var listener: Disposable? = None
+
+    init {
+        @Unsafe {
+            val registration = foreignCallback<(Ptr<Unit>) -> Int>(
+                { fire() },
+                0,
+                ForeignCallbackMode.OneShot
+            )
+            callback = Some(registration)
+            startTimer(
+                registration.function,
+                registration.context,
+                duration.floorSeconds,
+                duration.nanosecondsOfSecond
+            )
+        }
+        listener = Some(job.invokeOnCancellation { _ -> dispose() })
+    }
+
+    private fun fire(): Int {
+        pending = false
+        listener?.dispose()
+        completion(None)
+        return 1
+    }
+
+    public override fun dispose() {
+        if (!pending) return
+        pending = false
+        listener?.dispose()
+        @Unsafe {
+            stopTimer(callback!!.context)
+            releaseForeignCallback(callback!!)
+        }
+    }
+}
+
+@Extern(name = "scoop_web_loop_mount")
+private fun mountRoot(retire: FunPtr<(Ptr<Unit>) -> Int>, data: Ptr<Unit>): Int
+
+@Extern(name = "scoop_web_loop_finish")
+private fun finishRoot()
+
+@Extern(name = "scoop_web_loop_timer")
+private fun startTimer(
+    entry: FunPtr<(Ptr<Unit>) -> Int>,
+    data: Ptr<Unit>,
+    seconds: Long,
+    nanos: Int
+)
+
+@Extern(name = "scoop_web_loop_cancel_timer")
+private fun stopTimer(data: Ptr<Unit>)

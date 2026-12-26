@@ -94,7 +94,7 @@ CI 使用 Ubuntu 26.04 的 `libc6-dev-armhf-cross` 和 `wasi-libc` 交叉编译�
 
 ## Wasm GC 验证
 
-CI 在 `wasm32-unknown-wasmgc` 上测试 [30 个 Cone](scripts/registry/test_target.py)。复现时准备与上节相同的编译器源码目录，安装对应目标 SDK、Node.js 26、Emscripten 7.0.5、Python 3.13、tomli-w、CMake 和 Ninja。
+CI 在 `wasm32-unknown-wasmgc` 上测试 [34 个 Cone](scripts/registry/test_target.py)。复现时准备与上节相同的编译器源码目录，安装对应目标 SDK、Node.js 26、Emscripten 7.0.5、Python 3.13、tomli-w、CMake 和 Ninja。
 
 ```sh
 compiler=../scoop
@@ -106,7 +106,7 @@ tar xf "$work/$target.tar" -C "$work/$target"
 python3 scripts/registry/test_target.py "$target" "$work" "$work/test-base"
 ```
 
-测试在独立工作区使用本地依赖和发布用的静态库。浏览器音频输出依赖 Web Audio。线程池、文件历史、终端设备访问以及依赖 `scoop.asyncio` 的接口只在相应的原生目标启用。`scoop.crypto` 和 `scoop.asyncio` 暂不支持 Wasm GC。
+测试在独立工作区使用本地依赖和发布用的静态库。浏览器音频输出依赖 Web Audio。`scoop.asyncio` 提供宿主计时器和异步字节流。HTTP 相关测试还会用 Node 启动本地服务，运行 [Fetch 客户端](src/scoop.http.client/README.md#wasm-gc) 的独立应用。套接字、线程池、文件历史、终端设备访问和 `scoop.crypto` 仍限原生目标。
 
 ## CI 与 registry 发布
 

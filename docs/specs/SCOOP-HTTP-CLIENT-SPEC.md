@@ -1,12 +1,14 @@
 # Scoop HTTP client 库规范
 
+本规范描述原生目标的完整客户端。`wasm32-unknown-wasmgc` 使用同一个 Cone 和 package，提供[基于 Fetch 的客户端](SCOOP-HTTP-CLIENT-WASMGC.md)。两者共享请求快照、正文读取和作用域接口。协议、连接管理及可见的响应信息按目标区分。
+
 本规范基于 [HTTP 协议库](SCOOP-HTTP-SPEC.md)、[异步 I/O](SCOOP-ASYNCIO-SPEC.md)、[TLS](SCOOP-TLS-SPEC.md)、[URL](SCOOP-URL-SPEC.md)、[IDNA](SCOOP-IDNA-SPEC.md)、[压缩](SCOOP-COMPRESSION-SPEC.md)与[字符集](SCOOP-CHARSET-SPEC.md)的公共合同。
 
 启动所有者的工厂必须等待子任务完成状态安装和取消监听登记后才交付对象；不能从 launch 返回或未立即写入的字段推断启动失败。等待初始化期间的取消先使子任务停止接管，再沿已有所有权边界清理；跨 executor 由同一状态锁与明确的初始化完成通知协调。
 
 ## 1. 目标与边界
 
-提供普通 Cone `scoop:scoop.http.client:0.1.0`，公共 package 为 `scoop.http.client`。全部实现使用普通 Scoop，不声明 Extern／Intrinsic、不携带 native source、不调用依赖库的 Unsafe／native 私有入口。依赖库负责系统、密码和协议后端；纯 Scoop 指 client Cone 本身，不指整个网络栈没有 C 依赖。
+提供普通 Cone `scoop:scoop.http.client`，公共 package 为 `scoop.http.client`。原生目标的客户端使用普通 Scoop，由依赖库负责系统、密码和协议后端。Wasm GC 目标允许使用内部 Extern 和 Emscripten 绑定访问宿主 Fetch、ReadableStream 和 AbortController。绑定仅在该目标编译，公共接口不暴露宿主句柄和指针。
 
 统一接口覆盖 HTTP/1.0、HTTP/1.1 与 HTTP/2，提供连接复用、流式请求／响应、协商、超时、取消、重定向、重试、认证、代理、Cookie、缓存、文本／JSON／表单／multipart、SSE 与 HTTP/1.1 WebSocket。异步 I/O 是主要执行接口，不在内部运行嵌套 EventLoop、阻塞等候 suspend 结果或逐调用建立线程池。
 

@@ -288,20 +288,6 @@ public class RequestBody internal constructor(
     }
 }
 
-/**
- * The actual body bytes transferred and trailers produced after successful body completion.
- */
-public class RequestBodyWriteResult internal constructor(
-    /**
-     * The actual outgoing body bytes accepted by the sink.
-     */
-    public val transferredBytes: Long,
-    /**
-     * Validated trailers produced after the body.
-     */
-    public val trailers: Array<HttpField>
-)
-
 private fun checkedBodyLength(length: Long?): Long? {
     if (length != None && length!! < 0L)
         throw IllegalArgumentException(Some("negative request body length"))

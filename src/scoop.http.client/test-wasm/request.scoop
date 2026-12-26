@@ -1,0 +1,85 @@
+package scoop.http.client
+
+import scoop.asyncio.*
+import scoop.http.*
+import scoop.test.*
+import scoop.time.Duration
+import scoop.url.Url
+
+@Test
+private class FetchRequestTests {
+    private val url = Url.parse("https://example.com/")
+
+    @Test
+    fun `copy preserves user fields and recomputes the body metadata`() {
+        val json = httpRequest(url) {
+            method = "POST"
+            fields { add("X-Name", "first") }
+            body = RequestBody.fromJson("雪", 5L)
+            options { useCookies = true }
+        }
+        val text = json
+            .copy {
+                fields { add("X-Name", "second") }
+                body = RequestBody.fromText("abc")
+            }
+        assertEquals(1L, json.fields.findAll("X-Name".toByteArray()).size)
+        assertEquals(2L, text.fields.findAll("x-name".toByteArray()).size)
+        assertEquals(1L, text.fields.findAll("Content-Type".toByteArray()).size)
+        assertEquals(Some(5L), json.body.contentLength)
+        assertEquals(Some(3L), text.body.contentLength)
+        assertTrue(text.options.useCookies)
+        assertTrue(text.body.isReplayable)
+        val error = assertFailsWith<RequestBodyLimitException> { RequestBody.fromJson("雪", 4L) }
+        assertEquals(5L, error.actualBytes)
+        assertFailsWith<IllegalArgumentException> {
+            text.copy { fields { add("Content-Length", "8") } }
+        }
+    }
+
+    @Test
+    fun `reject unsupported Fetch operations before invoking the host`() {
+        for (verb in ["CONNECT", "track", "Trace", "HEAD", "get"]) {
+            val request = httpRequest(url) {
+                method = verb
+                body = RequestBody.fromText("body")
+            }
+            assertFailsWith<IllegalArgumentException> { validateFetchRequest(request) }
+        }
+        for (
+            field in ["Origin", "Cookie", "Sec-Fetch-Mode", "Proxy-Connection", "ACCEPT-encoding"]
+        ) {
+            val request = httpRequest(url) { fields { add(field, "value") } }
+            assertFailsWith<IllegalArgumentException> { validateFetchRequest(request) }
+        }
+        val overridden = httpRequest(url) {
+            fields { add("X-HTTP-Method-Override", "POST, TRACE") }
+        }
+        assertFailsWith<IllegalArgumentException> { validateFetchRequest(overridden) }
+        validateFetchRequest(httpRequest(url))
+    }
+
+    @Test
+    fun `timeout overrides replace the entire set and zero fails before the network request`() {
+        val config = httpClientConfig { timeouts { total = Some(Duration.seconds(3L)) } }
+        val request = httpRequest(url) {
+            options { timeouts { responseHeaders = Some(Duration.ZERO) } }
+        }
+        assertEquals(None, request.options.timeouts!!.total)
+        assertEquals(HttpFetchRedirect.Error, config.redirect)
+        assertFalse(request.options.useCookies)
+        assertFailsWith<IllegalArgumentException> {
+            config.copy { timeouts { readIdle = Some(Duration.seconds(-1L)) } }
+        }
+        val error = assertFailsWith<HttpTimeoutException> {
+            eventLoop()
+                .run {
+                    withHttpClient(config) { client ->
+                        client.execute(request)
+                        Unit
+                    }
+                }
+        }
+        assertEquals(HttpTimeoutPhase.ResponseHeaders, error.phase)
+    }
+}

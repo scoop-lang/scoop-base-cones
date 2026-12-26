@@ -101,6 +101,16 @@ class TargetTests(unittest.TestCase):
                 with self.subTest(path=path):
                     self.assertIsNone(supported_targets(doc, FACTS))
 
+    def test_wasm_http_stack_uses_the_host_transport(self):
+        target = "wasm32-unknown-wasmgc"
+        facts = {"arch": "wasm32", "os": "none", "env": "wasmgc"}
+        for name in ("asyncio", "http", "http.asyncio", "http.client"):
+            with self.subTest(name=name):
+                doc = read_manifest(ROOT / f"src/scoop.{name}")
+                if doc.get("native"):
+                    self.assertIn(target, supported_targets(doc, FACTS))
+                self.assertEqual(recipes(doc, facts), [])
+
     def test_compression_includes_wasm_archives(self):
         doc = read_manifest(ROOT / "src/scoop.compression")
         self.assertIn("wasm32-unknown-wasmgc", supported_targets(doc, FACTS))

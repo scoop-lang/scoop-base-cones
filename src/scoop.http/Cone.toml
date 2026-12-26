@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.http"
-version = "0.1.5"
+version = "0.1.6"
 kind = "library"
 description = "编解码 HTTP 报文，处理 HTTP/2 会话和 WebSocket 帧"
 categories = ["base", "network"]
@@ -22,6 +22,7 @@ supported-targets = [
     "aarch64-unknown-linux-musl",
     "aarch64-unknown-linux-ohos",
     "armv7-unknown-linux-gnueabihf",
+    "wasm32-unknown-wasmgc",
     "x86_64-apple-darwin",
     "x86_64-pc-windows-msvc-ucrt",
     "x86_64-unknown-linux-gnu",
@@ -34,6 +35,54 @@ supported-targets = [
 path = "src"
 when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
+[[sources]]
+path = "src/model.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/fields.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/message"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/proxy.scoop"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/ndjson"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "src/sse"
+when = { env = "wasmgc" }
+
+[[sources]]
+path = "platform/wasmgc"
+when = { env = "wasmgc" }
+
+[[test.sources]]
+path = "tests"
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
+
+[[test.sources]]
+path = "tests/message/field_operations.scoop"
+when = { env = "wasmgc" }
+
+[[test.sources]]
+path = "tests/message/content.scoop"
+when = { env = "wasmgc" }
+
+[[test.sources]]
+path = "tests/sse"
+when = { env = "wasmgc" }
+
+[[test.sources]]
+path = "tests/ndjson"
+when = { env = "wasmgc" }
+
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
 "scoop:scoop.std" = "0.1.0"
@@ -41,24 +90,31 @@ when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 "scoop:scoop.idna" = "0.1.0"
 "scoop:scoop.url" = "0.1.0"
 "scoop:scoop.charset" = "0.1.0"
-"scoop:scoop.crypto" = "0.1.0"
-"scoop:scoop.compression" = "0.1.0"
+"scoop:scoop.crypto" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
+"scoop:scoop.compression" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
 
 [test-dependencies]
+"scoop.tests:runtime" = { path = "../test-runtime", version = "0.1.1" }
 "scoop:scoop.test" = "0.1.0"
 
 [native]
-include = [{sysroot = "include"}, "../../vendor/publicsuffix"]
+include = [
+    { sysroot = "include", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } },
+    { path = "../../vendor/publicsuffix", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } },
+]
 c_flags = ["-Wextra", "-Werror", "-Wno-unused-parameter"]
 
 [[native.libraries]]
 name = "z-ng"
 kind = "static"
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [[native.sources]]
 path = "native/eventstream.c"
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 [[native.sources]]
 path = "native/psl.c"
+when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [[publish.files]]
 from = "../../vendor/publicsuffix"

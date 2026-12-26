@@ -1,0 +1,132 @@
+package scoop.http.client
+
+import scoop.http.*
+import scoop.url.Url
+
+@Extern(name = "scoop_fetch_create")
+private fun create(
+    entry: FunPtr<(Ptr<Unit>, Int) -> Int>,
+    key: Ptr<Unit>,
+    url: Ptr<UInt8>,
+    size: Int,
+    follow: Int,
+    cookies: Int
+)
+
+@Extern(name = "scoop_fetch_field")
+private fun addField(
+    key: Ptr<Unit>,
+    name: Ptr<Byte>,
+    nameSize: Int,
+    value: Ptr<Byte>,
+    valueSize: Int
+)
+
+@Extern(name = "scoop_fetch_start")
+private fun start(key: Ptr<Unit>, method: Ptr<Byte>, methodSize: Int, bytes: Ptr<Byte>, size: Int)
+
+@Extern(name = "scoop_fetch_status")
+private fun status(key: Ptr<Unit>): Int
+
+@Extern(name = "scoop_fetch_redirected")
+private fun redirected(key: Ptr<Unit>): Int
+
+@Extern(name = "scoop_fetch_cors")
+private fun cors(key: Ptr<Unit>): Int
+
+@Extern(name = "scoop_fetch_meta")
+private fun meta(key: Ptr<Unit>, index: Int, output: Ptr<Byte>?): Int
+
+@Extern(name = "scoop_fetch_pull")
+internal fun pullFetch(key: Ptr<Unit>)
+
+@Extern(name = "scoop_fetch_copy")
+internal fun copyFetch(key: Ptr<Unit>, output: Ptr<Byte>, capacity: Int): Int
+
+@Extern(name = "scoop_fetch_drop")
+internal fun dropFetch(key: Ptr<Unit>, abort: Int)
+
+@Unsafe
+internal fun startFetch(
+    callback: ForeignCallback<(Ptr<Unit>, Int) -> Int>,
+    request: HttpRequest,
+    redirect: HttpFetchRedirect
+) {
+    val key = callback.context
+    request
+        .url
+        .httpAbsoluteTarget()
+        .withUtf8Bytes { url, size ->
+            @Unsafe {
+                create(
+                    callback.function, key, url, size.toInt(),
+                    if (redirect == HttpFetchRedirect.Follow) 1 else 0,
+                    if (request.options.useCookies) 1 else 0
+                )
+            }
+        }
+    for (field in request.fields) {
+        // The shared request validator already checked the length against the snapshot.
+        if (field.hasName("Content-Length".toByteArray())) continue
+        field
+            .name
+            .withDataPointer { name, n ->
+                @Unsafe {
+                    field
+                        .value
+                        .withDataPointer { value, m ->
+                            @Unsafe {
+                                addField(key, name, n.toInt(), value, m.toInt())
+                            }
+                        }
+                }
+            }
+    }
+    request
+        .methodBytes
+        .withDataPointer { method, n ->
+            @Unsafe {
+                request
+                    .body
+                    .bytes
+                    .withDataPointer { bytes, count ->
+                        @Unsafe {
+                            start(key, method, n.toInt(), bytes, count.toInt())
+                        }
+                    }
+            }
+        }
+}
+
+@Unsafe
+internal fun fetchBytes(key: Ptr<Unit>, index: Int): Array<Byte> {
+    val size = meta(key, index, None)
+    if (size < 0) throw HttpFetchException("missing Fetch response metadata")
+    val bytes = MutableArray<Byte>(size.toLong()) { _ -> 0 }
+    if (size > 0) {
+        bytes
+            .withDataPointer { pointer, _ ->
+                @Unsafe {
+                    meta(key, index, Some(pointer))
+                }
+            }
+    }
+    return bytes.toArray()
+}
+
+@Unsafe
+internal fun fetchResponse(key: Ptr<Unit>): HttpFetchHead {
+    val url = Url.parse(String.fromUtf8(fetchBytes(key, 0)))
+    val reason = fetchBytes(key, 1)
+    val fields = ArrayList<HttpField>()
+    var index = 2
+    while (meta(key, index, None) >= 0) {
+        fields.add(HttpField(fetchBytes(key, index), fetchBytes(key, index + 1)))
+        index += 2
+    }
+    val head = HttpResponseHead(
+        HttpVersion.Unknown, status(key).toUInt(),
+        if (reason.size == 0L) None else Some(reason), fields
+    )
+    return HttpFetchHead(head, url, redirected(key) != 0, cors(key) != 0)
+}
