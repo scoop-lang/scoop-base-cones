@@ -166,6 +166,12 @@ private class ByteInputListTest {
                 assertEquals(1L, file.position())
                 assertEquals(1L, file.size())
             }
+            val path = tree.child("bytes")
+            assertSame(failure, assertFailsWith<IllegalStateException> {
+                path.writeAtomically(bytes, replaceExisting = true)
+            })
+            assertSame(failure, assertFailsWith<IllegalStateException> { path.replaceInPlace(bytes, 1L) })
+            assertEquals("A", path.readText())
         }
     }
 }

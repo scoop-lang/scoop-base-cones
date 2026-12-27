@@ -1,0 +1,162 @@
+package scoop.platform.fs
+
+import scoop.platform.io.*
+import scoop.platform.system.PlatformErrorKind
+import scoop.platform.system.PlatformException
+import scoop.test.*
+
+private fun hasSibling(path: Path): Boolean = path
+    .parent!!
+    .entries()
+    .use { entries ->
+        for (entry in entries) {
+            if (entry.name != path.fileName!!) return@use true
+        }
+        false
+    }
+
+@Test
+private class FileReplacementTest {
+    @Test
+    fun `atomic publication is exclusive by default and cleans up failed moves`() {
+        TestDirectory()
+            .use { tree ->
+                val path = tree.child("工作簿.xlsx")
+                path.writeAtomically("first".toByteArray())
+                val conflict = assertFailsWith<PlatformException> {
+                    path.writeAtomically("second".toByteArray())
+                }
+                assertTrue(conflict.kind == PlatformErrorKind.AlreadyExists)
+                assertEquals(path.toOsString(), conflict.context!!)
+                assertEquals("first", path.readText())
+                assertFalse(hasSibling(path))
+                path.writeAtomically("短".toByteArray(), replaceExisting = true)
+                assertEquals("短", path.readText())
+                assertFalse(hasSibling(path))
+            }
+    }
+
+    @Test
+    fun `cancelling a staged write keeps the original entry and removes the sibling`() {
+        TestDirectory()
+            .use { tree ->
+                val path = tree.child("document")
+                path.writeText("original")
+                assertFailsWith<CancellationException> {
+                    path
+                        .writeAtomically("other".toByteArray(), replaceExisting = true) {
+                            assertEquals("original", path.readText())
+                            hasSibling(path)
+                        }
+                }
+                assertEquals("original", path.readText())
+                assertFalse(hasSibling(path))
+            }
+    }
+
+    @Test
+    fun `single file writes keep an empty picker entry and truncate stale tails`() {
+        TestDirectory()
+            .use { tree ->
+                val path = tree.child("文档.docx")
+                path.writeText("")
+                val bytes = "first version".toByteArray()
+                File
+                    .open(path)
+                    .use { observer ->
+                        path
+                            .replaceInPlace(bytes, maxBackupBytes = 0L) {
+                                assertFalse(hasSibling(path))
+                                false
+                            }
+                        assertEquals("first version", observer.readText())
+                        path.replaceInPlace("二".toByteArray(), maxBackupBytes = bytes.size)
+                        observer.seek(0L)
+                        assertEquals("二", observer.readText())
+                    }
+                assertEquals("二", path.readText())
+                path.replaceInPlace("".toByteArray(), maxBackupBytes = 3L)
+                assertEquals(0L, path.metadata().size)
+            }
+    }
+
+    @Test
+    fun `single file replacement refuses missing files and out of budget backups`() {
+        TestDirectory()
+            .use { tree ->
+                val path = tree.child("document")
+                val data = "new".toByteArray()
+                assertFailsWith<CancellationException> { path.replaceInPlace(data, 0L) { true } }
+                val missing = assertFailsWith<PlatformException> { path.replaceInPlace(data, 0L) }
+                assertTrue(missing.kind == PlatformErrorKind.NotFound)
+                assertFalse(path.exists())
+                path.writeText("old")
+                assertFailsWith<IllegalArgumentException> { path.replaceInPlace(data, -1L) }
+                assertFailsWith<IllegalArgumentException> { path.replaceInPlace(data, 2L) }
+                assertEquals("old", path.readText())
+            }
+    }
+
+    @Test
+    fun `cancellation after truncation restores a multiple chunk backup`() {
+        TestDirectory()
+            .use { tree ->
+                val path = tree.child("document")
+                val data = Array<Byte>(65539L) { index -> (65L + index % 26L).toByte() }
+                path.writeAtomically(data)
+                assertFailsWith<CancellationException> {
+                    path.replaceInPlace("x".toByteArray(), data.size) { path.metadata().size == 1L }
+                }
+                assertEquals(String.fromUtf8(data), path.readText())
+                assertFalse(hasSibling(path))
+            }
+    }
+
+    @Test
+    fun `an interrupted write restores the original length and preserves the failure`() {
+        TestDirectory()
+            .use { tree ->
+                val path = tree.child("document")
+                path.writeText("old")
+                val failure = Throwable()
+                File
+                    .open(path, OpenOptions(write = true))
+                    .use { file ->
+                        val error = assertFailsWith<Throwable> {
+                            file
+                                .withContentBackup(3L, { false }) {
+                                    file.writeText("longer")
+                                    throw failure
+                                }
+                        }
+                        assertSame(failure, error)
+                    }
+                assertEquals("old", path.readText())
+            }
+    }
+
+    @Test
+    fun `a lost handle reports both the original failure and the failure to restore`() {
+        TestDirectory()
+            .use { tree ->
+                val path = tree.child("document")
+                path.writeText("old")
+                val failure = Throwable()
+                File
+                    .open(path, OpenOptions(write = true))
+                    .use { file ->
+                        val error = assertFailsWith<FileRecoveryException> {
+                            file
+                                .withContentBackup(3L, { false }) {
+                                    file.writeText("new")
+                                    file.close()
+                                    throw failure
+                                }
+                        }
+                        assertSame(failure, error.writeFailure)
+                        assertTrue(error.recoveryFailure is IllegalStateException)
+                    }
+                assertEquals("new", path.readText())
+            }
+    }
+}
