@@ -10,7 +10,7 @@ Unix 文件身份和 FIFO、FSEvents、eventfd、Windows 注册表与 UIKit 受�
 
 IO 端点、文件／进程观察权和 native buffer 使用 core Closeable.close，状态为 isClosed；继承的 dispose 默认转交 close，use 沿用语言规范 11.18。第 10 节的一般同步资源继续使用 Disposable。
 
-`scoop:scoop.platform:0.1.8` 是普通 library Cone，由 scoop-base-cones 仓库的 `src/scoop.platform/` 通过 registry 发布，生产依赖为 core 与 std，测试依赖为 scoop.test。应用显式声明依赖与 import；不默认导入，单文件按需声明 `//! dep: scoop:scoop.platform:0.1.8`。公共逻辑用 Scoop 实现，C11 shim 只承担实际 OS、native allocation 与 ABI 操作，通过既有 native sources 发布，不新增 compiler-known role 或平台后端注册框架。
+`scoop:scoop.platform:0.1.10` 是普通 library Cone，由 scoop-base-cones 仓库的 `src/scoop.platform/` 通过 registry 发布，生产依赖为 core 与 std，测试依赖为 scoop.test。应用显式声明依赖与 import，单文件按需声明 `//! dep: scoop:scoop.platform:0.1.10`。公共逻辑用 Scoop 实现，C11 shim 只承担实际 OS、native allocation 与 ABI 操作，通过既有 native sources 发布，不新增 compiler-known role 或平台后端注册框架。
 
 本期目标为 `aarch64-apple-darwin`、`x86_64-unknown-linux-gnu`、`x86_64-unknown-linux-musl`。路径、参数与环境使用 POSIX 原始字节。阻塞操作走 NativeSafe FFI，只有符合语言规范 14 章的短操作才标记 GCLeaf。native 返回的错误在调用边界保存，不能晚些时候重新读取 errno。
 
@@ -215,6 +215,14 @@ Windows 使用 LockFileEx／UnlockFileEx 锁定从零开始、长度为 UINT64_M
 - readSymbolicLink 不解析目标。Windows 读取符号链接或 junction 的实际 reparse substitute name，保留 UTF-16 code units；相对名称保留 OS 存储的拼写，绝对名称的 NT `\??\` 前缀转为可供 Win32 使用的 `\\?\`。不使用仅供显示的 print name；其他 reparse tag 报错。POSIX 返回 readlink 的原始字节。目标可以不存在。
 - canonicalize 解析实际存在的文件或目录与链接。Windows 打开目标后使用 GetFinalPathNameByHandleW 的 normalized DOS 路径，保留返回的 `\\?\` 前缀与 UTF-16；POSIX 使用 realpath。结果是 OS 的规范名称，不保证与输入字面相等。不存在、访问失败或不支持的路径查询照常报告；原生分配的结果在复制期间保持有效，并在所有出口释放。
 - createTempFile/createTempDirectory(parent: Path? = None, prefix: String = "scoop-") 使用 OS 排他创建，prefix 不含 NUL 或 `/`，Windows 还拒绝 `\` 与 `:`，防止前缀改变父目录或选择 alternate data stream。默认 parent 使用系统临时目录查询，失败照常报告；返回实际 Path，不因关闭或 GC 自动删除。POSIX 临时文件 mode 为 0600，目录为 0700，仍受 umask 约束。Windows 使用系统随机后缀及 CREATE_NEW／CreateDirectoryW，只在名称已存在时重试，ACL 沿系统默认规则；先规范化实际 parent 并在返回的 extended 路径下创建，以保留完整前缀并避免 DOS device 名称被当作临时文件。临时文件关闭失败时尝试删除刚创建的文件，错误沿正常清理组合规则报告。
+
+#### 6.2.1 按授权范围写入完整文件
+
+原生文件系统目标提供两个同步入口，调用方显式选择。两者都先取得不可变输入快照，保留传入的 `Array<Byte>` 或复制其他 `List<Byte>`。调用方负责保持路径稳定，排除并发写入和替换。接口不探测、授予或延长权限，也不在失败后切换保存方式。
+
+- `Path.writeAtomically(bytes: List<Byte>, replaceExisting: Boolean = false, cancelled: () -> Boolean = { false })` 要求能在父目录内创建、移动和删除文件。用随机名称和 `createNew` 独占创建同目录临时文件，POSIX 请求 0600，Windows 沿默认 ACL。一直使用创建时取得的句柄，写完后执行 `syncData` 并关闭，最后调用一次 `moveTo` 发布。重名、目标不支持排他移动等错误原样传播。写入或移动失败时尝试删除临时文件。可见性的原子性取决于文件系统对该移动的保证。替换的是目录项，旧文件的权限和其他元数据不会随之复制，也不保证目录项已持久化。
+- `Path.replaceInPlace(bytes: List<Byte>, maxBackupBytes: Long, cancelled: () -> Boolean = { false })` 只需要现有普通文件的读写授权，支持选择器预建的空文件。按 `File.open` 的路径解析规则打开一次，禁止创建或在打开时截断。先检查旧大小并限量备份到内存，负上限、超限或检测到非常规文件抛 `IllegalArgumentException`。未读满或检测到文件大小、修改时间变化时在写入前失败。随后从偏移 0 写入，截断到新长度并 `syncData`。一旦开始修改，写入、截断、取消或同步失败都在同一句柄上尽力回写原内容、恢复长度并同步。恢复成功重抛原异常，恢复失败抛 `FileRecoveryException(writeFailure, recoveryFailure)`，文件内容可能不完整。同步成功后关闭失败仍报错，句柄已被消费，不能再恢复。原地更新不提供原子性、读隔离或崩溃恢复。
+- `cancelled` 是协作式取消检查。调用在当前线程执行，返回 `true` 时抛 `CancellationException`。取消不打断进行中的系统调用，分块传输期间检查，原地写入在最终同步前、目录写入在移动前最后检查。恢复与清理不再查询取消。操作和关闭或清理同时失败时沿 `ResourceUseException` 规则保留两次异常。
 
 ### 6.3 DirectoryEntries
 

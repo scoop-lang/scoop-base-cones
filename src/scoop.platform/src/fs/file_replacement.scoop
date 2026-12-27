@@ -1,0 +1,170 @@
+package scoop.platform.fs
+
+import scoop.platform.io.*
+import scoop.platform.memory.NativeByteBuffer
+import scoop.platform.random.SystemRandom
+import scoop.platform.system.PlatformErrorKind
+import scoop.platform.system.PlatformException
+
+/**
+ * A failed in-place replacement whose previous content could not be fully restored and synced.
+ * The target may contain partial data.
+ */
+public class FileRecoveryException public constructor(
+    /** The original write, cancellation, truncate or sync failure. */
+    public val writeFailure: Throwable,
+    /** The failure encountered while restoring the previous content. */
+    public val recoveryFailure: Throwable
+) : Exception(Some("file replacement and recovery both failed"))
+
+/**
+ * Writes a private sibling file, syncs and closes it, then publishes it with one native move.
+ * Requires directory access. A failed move never falls back to copying or in-place writes.
+ * Atomic visibility depends on the filesystem's rename guarantees. The directory is not synced.
+ *
+ * @throws scoop.platform.system.PlatformException If creation, writing or publication fails,
+ *   including a name conflict when replaceExisting is false.
+ * @throws CancellationException If cancelled returns true before publication.
+ */
+public fun Path.writeAtomically(
+    bytes: List<Byte>,
+    replaceExisting: Boolean = false,
+    cancelled: () -> Boolean = { false }
+) {
+    checkCancellation(cancelled)
+    if (fileName == None) throw IllegalArgumentException(Some("expected a file name"))
+    val data = snapshotBytes(bytes)
+    val directory = parent!!
+    val options = OpenOptions(read = false, write = true, createNew = true, mode = 0x180)
+    while (true) {
+        checkCancellation(cancelled)
+        val name = ".scoop-" + SystemRandom.nextLong().toULong().toString()
+        val temporary = directory.resolve(Path.fromString(name))
+        if (temporary == this) continue
+        // Keep the exclusive handle until the data has been synced. Never reopen by name.
+        val output = try {
+            File.open(temporary, options)
+        } catch (failure: PlatformException) {
+            if (failure.kind != PlatformErrorKind.AlreadyExists) throw failure
+            continue
+        }
+        try {
+            output
+                .use { file ->
+                    file.writeSnapshot(data, cancelled)
+                    file.syncData()
+                }
+            checkCancellation(cancelled)
+            temporary.moveTo(this, replaceExisting)
+            return
+        } catch (failure: Throwable) {
+            try {
+                temporary.delete()
+            } catch (cleanup: Throwable) {
+                throw ResourceUseException(failure, cleanup)
+            }
+            throw failure
+        }
+    }
+}
+
+/**
+ * Replaces an existing regular file using only read/write access to that file. A picker-created
+ * empty file is valid. No sibling is created. The caller must exclude concurrent modifications.
+ * This operation is non-atomic: readers may see partial writes and a crash can interrupt recovery.
+ *
+ * Before changing the file, saves its original bytes in memory, up to maxBackupBytes. On write,
+ * truncate, cancellation or sync failure, attempts to restore the bytes and length on the same
+ * handle and sync them before rethrowing the failure. A close failure after sync cannot roll back.
+ *
+ * @throws IllegalArgumentException For a negative or exceeded backup limit or non-regular file.
+ * @throws CancellationException If cancelled returns true before the final sync.
+ * @throws scoop.platform.fs.FileRecoveryException If restoration itself fails.
+ */
+public fun Path.replaceInPlace(
+    bytes: List<Byte>,
+    maxBackupBytes: Long,
+    cancelled: () -> Boolean = { false }
+) {
+    if (maxBackupBytes < 0L) throw IllegalArgumentException(Some("negative backup limit"))
+    checkCancellation(cancelled)
+    val data = snapshotBytes(bytes)
+    File
+        .open(this, OpenOptions(write = true))
+        .use { file ->
+            file
+                .withContentBackup(maxBackupBytes, cancelled) {
+                    file.writeSnapshot(data, cancelled)
+                    file.truncate(data.size)
+                    checkCancellation(cancelled)
+                }
+        }
+}
+
+private fun snapshotBytes(bytes: List<Byte>): Array<Byte> = if (bytes is Array<Byte>)
+    bytes as Array<Byte>
+else
+    bytes.toArray()
+
+private fun checkCancellation(cancelled: () -> Boolean) {
+    if (cancelled()) throw CancellationException()
+}
+
+private fun chunkSize(remaining: Long): Long = if (remaining > 65536L) 65536L else remaining
+
+private fun File.writeSnapshot(data: Array<Byte>, cancelled: () -> Boolean) {
+    NativeByteBuffer
+        .allocate(chunkSize(data.size))
+        .use { buffer ->
+            var offset = 0L
+            while (offset < data.size) {
+                val count = chunkSize(data.size - offset)
+                buffer.clear()
+                buffer.writeBytes(data, offset, count)
+                writeFully(buffer)
+                offset += count
+                checkCancellation(cancelled)
+            }
+        }
+}
+
+// Only called on a freshly opened, owned read/write handle with append disabled.
+internal fun File.withContentBackup(
+    maxBackupBytes: Long,
+    cancelled: () -> Boolean,
+    write: () -> Unit
+) {
+    val before = metadata()
+    if (before.kind != FileKind.Regular || before.size < 0L)
+        throw IllegalArgumentException(Some("expected a regular file"))
+    if (before.size > maxBackupBytes)
+        throw IllegalArgumentException(Some("file exceeds backup limit"))
+    NativeByteBuffer
+        .allocate(before.size)
+        .use { backup ->
+            while (backup.writableBytes > 0L) {
+                checkCancellation(cancelled)
+                readFully(backup, chunkSize(backup.writableBytes))
+            }
+            checkCancellation(cancelled)
+            val after = metadata()
+            if (after.size != before.size || after.modifiedAt != before.modifiedAt)
+                throw IllegalStateException(Some("file changed while backing up"))
+            seek(0L)
+            try {
+                write()
+                syncData()
+            } catch (failure: Throwable) {
+                // Cancellation must not interrupt recovery or mask the original failure.
+                try {
+                    seek(0L)
+                    writeFully(backup)
+                    truncate(before.size)
+                    syncData()
+                } catch (recovery: Throwable) {
+                    throw FileRecoveryException(failure, recovery)
+                }
+                throw failure
+            }
+        }
+}

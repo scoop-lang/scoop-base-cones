@@ -31,7 +31,7 @@ Wasm GC 在单线程上运行，`currentThreadId` 在实例内保持稳定，`Mu
 
 ```toml
 [dependencies]
-"scoop:scoop.platform" = "0.1.9"
+"scoop:scoop.platform" = "0.1.10"
 ```
 
 以下片段使用公开 API：
@@ -45,6 +45,29 @@ fun main() {
     println(path.exists())
 }
 ```
+
+## 按文件授权保存
+
+先完成序列化，再根据实际授权选择保存方式。两种写入都在调用线程上执行。请在工作线程上处理大文件，并确保写入期间没有其他写入者。
+
+| 授权 | 调用 | 保证 |
+| --- | --- | --- |
+| 能在目标目录创建、移动和删除文件 | `path.writeAtomically(bytes, replaceExisting = true)` | 排他创建同目录临时文件，写完并同步、关闭后用一次原生移动提交。默认拒绝覆盖重名文件。 |
+| 只能读写选择器交付的现有普通文件 | `path.replaceInPlace(bytes, maxBackupBytes = limit)` | 只打开目标一次，备份旧字节，写入并截断到新长度，最后同步。保存失败时尽力恢复旧内容和长度。 |
+
+例如，鸿蒙文档选择器可能已经创建零字节文件。只要有该文件的读写权限，就可以用下面的函数保存。示例中的 128 MiB 限制针对原内容的内存备份，可按应用预算调整。
+
+```scoop
+import scoop.platform.fs.*
+
+fun saveSelected(path: Path, bytes: Array<Byte>) {
+    path.replaceInPlace(bytes, maxBackupBytes = 128L * 1024L * 1024L)
+}
+```
+
+- `writeAtomically` 依赖文件系统的重命名语义，失败会尝试删除临时文件，绝不自动改成原地覆盖。新文件使用创建时的权限，目录本身没有同步。
+- `replaceInPlace` 无原子性保证。缺少读写权限、目标不存在或旧文件超过备份上限时，写入前即失败。恢复成功时重抛原异常。恢复也失败时，`FileRecoveryException` 的 `writeFailure` 与 `recoveryFailure` 分别保留两次异常，此时应提醒用户检查文件。读者可能看到中间状态，进程崩溃和断电也可能留下部分内容。
+- 两个入口都接受可选的末尾回调 `cancelled = { token.isCancelled }`。当回调返回 `true` 时抛出 `CancellationException`，已开始的原地修改仍尝试恢复。目录模式在移动前最后检查一次，原地模式在同步前最后检查一次。提交完成后到达的取消不会撤销保存。
 
 ## 配置线程
 
