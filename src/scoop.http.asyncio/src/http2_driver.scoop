@@ -24,12 +24,13 @@ internal fun driveH2(state: H2State) {
                         try {
                             state.ownerJob?.ensureActive()
                             changed = receiveH2Events(state, actions)
-                            if (!state.closing)
+                            if (!present(state.primary)) {
                                 changed = checkH2Idle(state, actions) || changed
-                            if (!state.closing)
-                                changed = finishH2Operations(state, actions) || changed
-                            if (!state.closing)
-                                changed = reconcileH2Idle(state, actions) || changed
+                                if (!state.closing)
+                                    changed = finishH2Operations(state, actions) || changed
+                                if (!state.closing)
+                                    changed = reconcileH2Idle(state, actions) || changed
+                            }
                             if (!state.closing)
                                 changed = planH2Transfers(state, actions) || changed
                             if (!state.closing)

@@ -3,7 +3,9 @@ package scoop.http.asyncio
 import scoop.asyncio.*
 import scoop.bytes.ByteArrayBuilder
 import scoop.http.*
+import scoop.platform.memory.NativeByteBuffer
 import scoop.test.*
+import scoop.time.Duration
 
 // Explicit wire records exercise receive failures without the production sender.
 private fun wireFrame(
@@ -18,6 +20,63 @@ private fun wireFrame(
 
 @Test
 private class AsyncHttp2FailureTests {
+    @Test
+    fun `invalid settings flush GOAWAY across short writes and fail all pending streams`() {
+        val loop = eventLoop()
+        loop
+            .run {
+                val scope = this
+                val(a, b) = rawPair(loop, scope)
+                val log = NoticeLog()
+                val client = AsyncHttp2Connection
+                    .takeOwnershipAsClient(
+                        a, scope,
+                        ioTimeouts = HttpIoTimeoutOptions(readIdle = Some(Duration.seconds(5L))),
+                        onEvent = { event -> log.receive(event) }
+                    )
+                try {
+                    val first = client.openRequest(request2())
+                    val second = client.openRequest(request2())
+                    a.writeLimit = 2L
+                    val invalid: Array<Byte> = [0, 2, 0, 0, 0, 1]
+                    sendBytes(b, wireFrame(4, 0, 0, invalid))
+                    try {
+                        first.receiveResponse()
+                        fail(Some("accepted invalid SETTINGS"))
+                    } catch (error: HttpException) {
+                        assertTrue(error.scope == HttpFailureScope.Connection)
+                        assertEquals(1, error.code)
+                        assertTrue(first.failure!! === error && second.failure!! === error)
+                    }
+                    assertTrue(client.isClosed)
+                    assertEquals(2L, failureNotices(log).size)
+                    val sent = receiveBytes(b)
+                    Http2Session
+                        .server()
+                        .use { peer ->
+                            NativeByteBuffer
+                                .allocate(sent.size)
+                                .use { buffer ->
+                                    buffer.writeBytes(sent)
+                                    assertEquals(sent.size, peer.receive(buffer))
+                                }
+                            var received = false
+                            while (true) {
+                                val event = peer.nextEvent() ?: break
+                                when (event) {
+                                    case GoAway(_, 1U, _, false) -> received = true
+                                    else -> {}
+                                }
+                            }
+                            assertTrue(received)
+                        }
+                } finally {
+                    client.close()
+                    b.close()
+                }
+            }
+    }
+
     @Test
     fun `a later receive failure preserves the completed response earlier in the same input`() {
         val loop = eventLoop()

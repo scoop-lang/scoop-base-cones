@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.http.asyncio"
-version = "0.1.4"
+version = "0.1.5"
 kind = "library"
 description = "在异步字节流上传输 HTTP 和 WebSocket 消息"
 categories = ["base", "network"]
@@ -56,7 +56,7 @@ when = { env = "wasmgc" }
 "scoop:scoop.std" = "0.1.0"
 "scoop:scoop.platform" = "0.1.0"
 "scoop:scoop.asyncio" = "0.1.10"
-"scoop:scoop.http" = "0.1.0"
+"scoop:scoop.http" = "0.1.7"
 "scoop:scoop.compression" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
 
 [test-dependencies]

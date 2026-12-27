@@ -69,7 +69,12 @@ internal fun receiveH2Events(state: H2State, actions: ArrayList<() -> Unit>): Bo
             case IgnoredField(val id, val field) -> notifyH2(state, Http2Notice.IgnoredField(id, field), actions)
             case Failure(val error) -> {
                 val stream = state.streams[error.streamId]
-                if (error.scope == HttpFailureScope.Connection) terminateH2(state, error)
+                if (error.scope == HttpFailureScope.Connection) {
+                    // Keep the transport open until the session's GOAWAY has been flushed.
+                    state.primary = Some(error)
+                    state.acceptingEnded = true
+                    for (active in state.streams.values) stopH2Idle(active, actions)
+                }
                 else if (present(stream)) resetH2Stream(state, stream!!, error, 2U, actions)
                 notifyH2(state, Http2Notice.Failure(error), actions)
             }

@@ -56,14 +56,15 @@ internal fun Http2State.produceOutput(): Boolean {
         }
         return true
     }
+    // Finish any frame already in progress and send GOAWAY, then stop stream output.
+    if (terminated) return false
     while (
         waiting.size !=
             0L &&
             localActive <
             peerConcurrentStreams &&
             !localGoAway &&
-            !remoteGoAway &&
-            !terminated
+            !remoteGoAway
     ) {
         val stream = waiting.removeFirst()
         if (stream.closed) continue

@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.http.client"
-version = "0.1.4"
+version = "0.1.5"
 kind = "library"
 description = "发送 HTTP 请求，管理连接池、缓存和下载"
 categories = ["base", "network"]
@@ -91,8 +91,8 @@ when = { env = "wasmgc" }
 "scoop:scoop.std" = "0.1.0"
 "scoop:scoop.platform" = "0.1.0"
 "scoop:scoop.asyncio" = "0.1.10"
-"scoop:scoop.http" = "0.1.0"
-"scoop:scoop.http.asyncio" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
+"scoop:scoop.http" = "0.1.7"
+"scoop:scoop.http.asyncio" = { version = "0.1.5", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
 "scoop:scoop.tls" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
 "scoop:scoop.tls.asyncio" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
 "scoop:scoop.compression" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }

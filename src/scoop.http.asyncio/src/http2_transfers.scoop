@@ -7,7 +7,7 @@ import scoop.platform.time.MonotonicTimeSource
 internal fun planH2Transfers(state: H2State, actions: ArrayList<() -> Unit>): Boolean {
     var changed = false
     if (!state.outputBusy) {
-        if (state.output.readableBytes == 0L && selectH2Flush(state)) {
+        if (state.output.readableBytes == 0L && !present(state.primary) && selectH2Flush(state)) {
             state.outputBusy = true
             actions.add { startH2Flush(state) }
         } else {
@@ -25,6 +25,9 @@ internal fun planH2Transfers(state: H2State, actions: ArrayList<() -> Unit>): Bo
             } else if (state.outputDirty) {
                 state.outputBusy = true
                 actions.add { startH2Flush(state) }
+            } else if (present(state.primary)) {
+                terminateH2(state, state.primary!!)
+                return true
             }
         }
     }
@@ -123,7 +126,7 @@ private class H2FlushCompletion(val state: H2State) : Continuation<Unit> {
             state.outputBusy = false
             state.outputDirty = false
             if (!state.closing && present(failure)) terminateH2(state, failure!!)
-            if (!state.closing) {
+            if (!state.closing && !present(state.primary)) {
                 checkH2Idle(state, actions)
                 for (stream in state.streams.values) stream.outputDirty = false
                 for ((stream, entry) in state.flushing) {
