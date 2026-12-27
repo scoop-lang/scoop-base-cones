@@ -1,0 +1,76 @@
+package scoop.http.client
+
+import scoop.asyncio.*
+import scoop.http.*
+import scoop.test.*
+import scoop.time.Duration
+
+private fun serverPushSettings(value: Byte): Array<Byte> = [
+    0,
+    0,
+    6,
+    4,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    0,
+    0,
+    0,
+    value
+]
+
+// Hold the peer open so neither EOF nor a header timeout can mask a protocol failure.
+private fun withServerPushSetting(value: Byte, check: suspend (HttpClient, HttpRequest) -> Unit) {
+    val timeouts = httpTimeoutOptions { this.responseHeaders = Some(Duration.seconds(5L)) }
+    withClientTimeoutTest(timeouts, HttpVersion.Http2) suspend { _, scope, listener, config ->
+        val done = BodyTestGate()
+        val serving = scope
+            .launch suspend {
+                listener
+                    .accept()
+                    .useAsync suspend { socket ->
+                        RetryTestHttp2Peer(socket)
+                            .use suspend { peer ->
+                                val(id, _) = peer.request()
+                                writeResponseTestBytes(socket, serverPushSettings(value))
+                                if (value == 0.toByte()) peer.respond(id)
+                                done.await()
+                            }
+                    }
+            }
+        try {
+            withHttpClient(config) suspend { client ->
+                check(client, httpRequest(clientTestUrl(listener)))
+            }
+        } finally {
+            done.signal()
+        }
+        serving.join()
+    }
+}
+
+@Test private class HttpClientHttp2SettingsTest {
+    @Test fun `server ENABLE_PUSH zero allows the HTTP2 response to complete`() {
+        withServerPushSetting(0.toByte()) suspend { client, request ->
+            client
+                .withResponse(request) suspend { response ->
+                    assertTrue(response.version == HttpVersion.Http2)
+                    assertEquals(200U, response.status)
+                    assertEquals("done", response.body.text(4L))
+                }
+        }
+    }
+
+    @Test fun `server ENABLE_PUSH one fails pending headers with a connection error`() {
+        withServerPushSetting(1.toByte()) suspend { client, request ->
+            val error = expectBodyFailure<HttpException> suspend { client.execute(request).close() }
+            assertTrue(error.scope == HttpFailureScope.Connection)
+            assertEquals(1, error.code)
+            assertEquals("invalid HTTP/2 ENABLE_PUSH", error.detail)
+        }
+    }
+}

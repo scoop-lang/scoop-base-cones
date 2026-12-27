@@ -1,0 +1,62 @@
+package scoop.http
+
+import scoop.test.*
+
+private fun enablePushFrame(value: Int): Array<Byte> = frame2(
+    4, 0, 0, [0.toByte(), 2.toByte(), 0.toByte(), 0.toByte(), 0.toByte(), value.toByte()]
+)
+
+@Test private class Http2EnablePushTests {
+    @Test fun `a server can explicitly disable push and the client can still receive a response`() {
+        Http2Session
+            .client()
+            .use { client ->
+                val id = client.submitRequest(request2())
+                val _ = output2(client)
+                receive2(client, enablePushFrame(0))
+                assertTrue(client.wantsRead)
+                val ack = output2(client)
+                assertEquals(9L, ack.size)
+                assertEquals(4.toByte(), ack[3L])
+                assertEquals(1.toByte(), ack[4L])
+                receive2(client, frame2(1, 5, id, [136.toByte()]))
+                assertEquals(200U, responses2(events2(client))[0L].status)
+            }
+    }
+
+    @Test fun `only clients may send ENABLE_PUSH one and neither endpoint may send two`() {
+        for (value in [1, 2]) {
+            Http2Session
+                .client()
+                .use { client ->
+                    val id = client.submitRequest(request2("POST"), false)
+                    val _ = output2(client)
+                    assertEquals(1L, write2(client, id, [1.toByte()]))
+                    receive2(client, enablePushFrame(value))
+                    when (client.nextEvent()!!) {
+                        case Failure(val error) -> {
+                            assertTrue(error.scope == HttpFailureScope.Connection)
+                            assertEquals(1, error.code)
+                        }
+
+                        else -> fail(Some("missing connection failure"))
+                    }
+                    val output = output2(client)
+                    assertEquals(7.toByte(), output[3L])
+                    assertEquals(9L + output[2L].toLong(), output.size)
+                    assertFalse(client.wantsWrite)
+                    assertTrue(localGoAway2(events2(client), 1U))
+                }
+        }
+        for (value in [0, 1, 2]) {
+            Http2Session
+                .server()
+                .use { server ->
+                    receive2(server, clientPreface2())
+                    receive2(server, enablePushFrame(value))
+                    val _ = output2(server)
+                    assertEquals(value == 2, localGoAway2(events2(server), 1U))
+                }
+        }
+    }
+}

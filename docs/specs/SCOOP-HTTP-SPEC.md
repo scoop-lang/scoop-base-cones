@@ -98,7 +98,7 @@ receiveWithProgress 返回独立的 Http2InputProgress 数组，记录本次确�
 
 hasPendingOutput(streamId) 返回该流未序列化的头、DATA、结束标记和未取完 Headers／Data 片段。其他流或 Control 不计入；窗口为零时 wantsWrite 可以为 false 而本流仍 pending。bufferedOutputBytes 只计已经序列化未取出的字节；查询不推进协议或 I/O。wantsRead 在未 EOF、未终止且连接尚需输入时为 true，GOAWAY 后已无活动流可为 false。endInput 幂等；仍需输入时报告 -507 和 unexpected EOF，close 只释放状态，不隐含 GOAWAY。
 
-Http2Settings 声明 headerTableSize、maxConcurrentStreams、initialWindowSize、maxFrameSize、maxHeaderListSize，客户端固定 ENABLE_PUSH=0。Http2Limits 独立限制字段数据、CONTINUATION 数量、发送压缩块字节和每流待发 DATA。超过 CONTINUATION 限制的接收操作报连接错误 -905。窗口更新累计达到具体接收窗口阈值后合并发送，零窗口也必须能得到已消费信用；窗口调整可使发送窗口暂为负数，不能按 UInt 回绕。
+Http2Settings 声明 headerTableSize、maxConcurrentStreams、initialWindowSize、maxFrameSize、maxHeaderListSize，客户端固定 ENABLE_PUSH=0。按 [RFC 9113 §6.5.2](https://www.rfc-editor.org/rfc/rfc9113.html#section-6.5.2)，服务端可以省略 ENABLE_PUSH 或显式发送 0。收到服务端发送的 1 或任一端发送的其他非零值时，会话报告连接级 PROTOCOL_ERROR。Http2Limits 独立限制字段数据、CONTINUATION 数量、发送压缩块字节和每流待发 DATA。超过 CONTINUATION 限制的接收操作报连接错误 -905。窗口更新累计达到具体接收窗口阈值后合并发送，零窗口也必须能得到已消费信用；窗口调整可使发送窗口暂为负数，不能按 UInt 回绕。
 
 Http2ReceiveOptions 的 allowFieldValueEdgeWhitespace 只允许普通字段首尾 SP／HTAB；invalidRegularField 的 Ignore 将非法普通值作为 IgnoredField 交付并移出正常字段，RejectStream 只结束该流。非法名称／伪头和消息一致性错误不可忽略。发送字段始终严格校验，普通字段名转小写并保持顺序，neverIndex 在伪头 indexing 和 HttpField 上保留。
 
@@ -161,6 +161,8 @@ HTTP/2 的 upgraded 所有权工厂另外接收已完成 HTTP/1 请求的方法�
 关闭期间新发起的流操作可以立即报告已经选择的连接失败；收到这个异常不表示异步收尾已经完成。需要观察已完成关闭时，调用并等待 `close`，再检查 `isClosed`；已正常完成的其他流仍按下文保留可读取的响应。
 
 Http2Notice.StreamFailure(streamId, cause) 在已存在的流因协议错误、请求取消、I/O 或时限而异常结束时交付一次原始 Throwable，包括连接结束时尚未正常完成的流；即使没有正在等待的 read／write／receiveResponse，也必须交付。它在流状态定稿后、锁外执行，不取代描述线上事件的 StreamClosed 或后端 Failure。正常完成和调用者显式 close 本流不额外产生 StreamFailure；close 仍按原有合同放弃数据并完成本地清理。AsyncHttp2Stream.failure 是该流已选择的终止原因快照，显式 close 的本地原因是 IoClosedException，正常完成不设置失败；异常结束后的快照与通知引用同一原因，后续 close 不覆盖它。使用者可在登记流之后查询一次快照，衔接此前已经交付的通知，不需要轮询或另建计时器。
+
+收到非法 SETTINGS 等导致会话终止的帧时，Http2Event.Failure 携带连接级 HttpException。异步驱动停止提交新工作，尝试写完并刷新本地 GOAWAY，随后关闭传输，让未完成的流收到原始连接错误。普通 GOAWAY 仍允许已接受的流继续完成。
 
 HTTP/2 已正常关闭的流保留尚未被应用取走的完整响应头与 body，即使连接随后结束也可读取；连接已经释放后不再归还无效窗口。未完成或收到错误 reset 的流在关闭时释放排队数据并报告相应异常。
 

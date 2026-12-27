@@ -4,7 +4,7 @@ import scoop.asyncio.IoClosedException
 import scoop.collections.toMutableList
 
 internal fun terminateH2(state: H2State, error: Throwable) {
-    if (!state.closing) state.primary = Some(error)
+    if (!present(state.primary)) state.primary = Some(error)
     state.closing = true
 }
 

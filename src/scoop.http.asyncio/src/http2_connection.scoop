@@ -146,7 +146,7 @@ public class AsyncHttp2Connection internal constructor(internal val state: H2Sta
     /**
      * Whether connection shutdown has begun, before cleanup completes.
      */
-    public val isClosing: Boolean get() = state.lock.withLock { state.closing }
+    public val isClosing: Boolean get() = state.lock.withLock { present(state.primary) }
     /**
      * Whether connection cleanup has completed.
      */

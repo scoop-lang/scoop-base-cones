@@ -248,6 +248,9 @@ internal class Http2State(
         if (terminated) return
         terminated = true
         queueGoAway(code, detail.toByteArray(), lastProcessedStream)
+        val error = failure ?:
+            http2Failure("receive HTTP/2", code.toInt(), detail, 0, HttpFailureScope.Connection)
+        events.addLast(Http2Event.Failure(error))
     }
 
     internal fun queueGoAway(code: UInt, debug: Array<Byte>, last: Int) {
@@ -276,8 +279,7 @@ internal class Http2State(
             } ||
             controls.size !=
             0L ||
-            ready.size !=
-            0L ||
+            (!terminated && ready.size != 0L) ||
             (
                 !terminated &&
                     !localGoAway &&

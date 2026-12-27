@@ -138,7 +138,8 @@ internal fun Http2State.applySettings(bytes: Array<Byte>, acknowledge: Boolean) 
         when (setting.id.toInt()) {
             case 1 -> encoder.resize(setting.value)
             case 2 ->
-                if (role != HttpRole.Server || setting.value > 1U) {
+                // RFC 9113 §6.5.2 allows a server to explicitly disable push.
+                if (setting.value > 1U || (role == HttpRole.Client && setting.value != 0U)) {
                     connectionError(1U, "invalid HTTP/2 ENABLE_PUSH");
                     return
                 }

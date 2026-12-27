@@ -122,6 +122,7 @@ internal class H2State(
     var adopted: Boolean = false
     var closing: Boolean = false
     var closed: Boolean = false
+    // A protocol failure is recorded before closing so only the final GOAWAY can drain.
     var primary: Throwable? = None
     var closeFailure: Throwable? = None
     var transportClosing: Boolean = false
@@ -135,7 +136,7 @@ internal class H2State(
 }
 
 internal fun h2Open(state: H2State) {
-    if (state.closing) throw (state.primary ?: IoClosedException())
+    if (present(state.primary)) throw state.primary!!
 }
 
 internal fun h2StreamOpen(state: H2State, stream: H2Stream) {
