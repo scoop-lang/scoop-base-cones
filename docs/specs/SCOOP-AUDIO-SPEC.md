@@ -1,6 +1,6 @@
 # Scoop 音频播放库规范
 
-`scoop.audio` 是显式依赖的普通系统库，使用 miniaudio 0.11.26。Android ARM64 API 30 起通过 AAudio、macOS 通过 Core Audio、Linux GNU 通过 PulseAudio（含 PipeWire 的 PulseAudio 兼容服务）或 ALSA、Windows 通过共享模式 WASAPI 打开默认输出。Linux 优先尝试 PulseAudio。没有可用设备时报告打开失败。命令行与窗口程序共用接口，所有声部按设备时钟混音。[平台后端调研](../audio/DESIGN.md)
+`scoop.audio` 是显式依赖的普通系统库，使用 miniaudio 0.11.26。Android ARM64 API 30 起通过 AAudio、macOS 和 iOS 通过 Core Audio、Linux GNU 通过 PulseAudio（含 PipeWire 的 PulseAudio 兼容服务）或 ALSA、Windows 通过共享模式 WASAPI 打开默认输出。Linux 优先尝试 PulseAudio。没有可用设备时报告打开失败。命令行与窗口程序共用接口，所有声部按设备时钟混音。[平台后端调研](../audio/DESIGN.md)
 
 ## 1. 输出与短音效
 
@@ -25,6 +25,10 @@ Android ARM64（API 30 起）可在 Activity 主线程的 JNI 调用中使用 `o
 | `Destroyed` | Activity 已销毁或会话、输出已关闭。撤销请求、注销监听并释放设备，过期回调无效 |
 
 `requestFocus()` 只在立即获焦时返回 true，后台调用记录下次恢复时的播放意图。暂停整路输出保留混音器、各声部的手动暂停状态、未消费的 PCM 和音效位置。设备已经取走的样本不回退。仅在主线程控制会话和输出。托管输出在主线程调用 `write` 或 `drain` 若需等待则抛出 `AudioException`，以便主线程能继续处理焦点和生命周期回调。工作线程仍可等待；销毁、设备失败或关闭会唤醒等待者。设备启动或路由切换失败后，下一次状态查询或依赖设备的操作抛出 `AudioException`。Activity 销毁后仍须调用会话的 `close()` 释放所有资源。关闭会话和直接关闭其输出均幂等。
+
+### 1.2 iOS 音频会话
+
+iOS 17.4 起的 ARM64 真机和模拟器通过 Remote I/O 播放。宿主拥有进程共享的 `AVAudioSession`，决定类别、激活时机和中断后的恢复策略。`AudioOutput.open()` 保留现有类别和选项，打开和关闭输出时不显式激活或停用会话。设备停止后由下一次需要设备的操作报告错误，宿主可以在恢复会话后重新打开输出。
 
 ## 2. 流式提交 PCM
 
