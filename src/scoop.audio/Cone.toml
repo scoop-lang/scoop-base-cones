@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.audio"
-version = "0.1.7"
+version = "0.1.8"
 kind = "library"
 description = "播放 WAV 音效，混合多路 PCM 音频流"
 categories = ["base", "multimedia"]
@@ -16,6 +16,8 @@ documentation = "https://github.com/scoop-lang/scoop-base-cones/blob/main/src/sc
 readme = "README.md"
 supported-targets = [
     "aarch64-apple-darwin",
+    "aarch64-apple-ios",
+    "aarch64-apple-ios-sim",
     "aarch64-linux-android",
     "aarch64-unknown-linux-gnu",
     "armv7-unknown-linux-gnueabihf",
@@ -44,10 +46,16 @@ when = { os = "android" }
 
 [native]
 c_flags = ["-std=gnu11"]
+objc_flags = ["-std=gnu11"]
 include = ["../../vendor/miniaudio"]
 
 [[native.sources]]
 path = "native/audio.c"
+when = { os = ["android", "darwin", "linux", "windows", "none"] }
+
+[[native.sources]]
+path = "native/audio_ios.m"
+when = { os = "ios" }
 
 [[native.libraries]]
 name = "m"
@@ -62,13 +70,17 @@ name = "CoreAudio"
 kind = "framework"
 when = { os = "darwin" }
 [[native.libraries]]
+name = "AVFAudio"
+kind = "framework"
+when = { os = "ios" }
+[[native.libraries]]
 name = "AudioToolbox"
 kind = "framework"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 [[native.libraries]]
 name = "CoreFoundation"
 kind = "framework"
-when = { os = "darwin" }
+when = { os = ["darwin", "ios"] }
 
 [[native.libraries]]
 name = "m"
@@ -92,7 +104,7 @@ when = { os = "windows" }
 
 [[test.sources]]
 path = "tests"
-when = { os = ["android", "darwin", "linux", "windows"], env = ["bionic", "none", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
+when = { os = ["android", "darwin", "ios", "linux", "windows"], env = ["bionic", "none", "simulator", "gnu", "msvc-ucrt", "llvm-mingw-msvcrt", "llvm-mingw-ucrt"] }
 
 [[test.sources]]
 path = "tests/mixing.scoop"

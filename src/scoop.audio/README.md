@@ -1,6 +1,6 @@
 # scoop.audio
 
-默认设备的音频播放库，可预载短 WAV 音效，并把连续 PCM 流与多个音效共同混音。macOS 使用 Core Audio，Linux GNU 使用 PulseAudio／ALSA，Windows 使用 WASAPI，Android ARM64（API 30 起）使用 AAudio。
+默认设备的音频播放库，可预载短 WAV 音效，并把连续 PCM 流与多个音效共同混音。macOS 和 iOS 使用 Core Audio，Linux GNU 使用 PulseAudio／ALSA，Windows 使用 WASAPI，Android ARM64（API 30 起）使用 AAudio。
 
 Wasm GC 在浏览器中通过 Web Audio 播放。请在用户交互后打开设备，使用 `tryWrite` 写入 PCM。队列已满时让出事件循环，稍后继续写入。如果需要等待浏览器回调，`write` 和 `drain` 会抛出 `AudioException`。
 
@@ -21,7 +21,7 @@ Wasm GC 在浏览器中通过 Web Audio 播放。请在用户交互后打开设�
 
 ```toml
 [dependencies]
-"scoop:scoop.audio" = "0.1.7"
+"scoop:scoop.audio" = "0.1.8"
 ```
 
 以下片段使用公开 API：
@@ -33,6 +33,23 @@ fun playAlert(output: AudioOutput, wav: Array<Byte>): AudioPlayback = output
     .loadWav(wav)
     .use { sound -> sound.play(volume = 0.15) }
 ```
+
+## iOS 真机和模拟器
+
+从 0.1.8 起支持 `aarch64-apple-ios` 和 `aarch64-apple-ios-sim`。将宿主和 Scoop framework 的最低部署版本都设为 iOS 17.4 或以上。播放器用 `AudioOutput.open()` 打开默认输出，沿用上面的 WAV 和 PCM 接口。
+
+由宿主设置和激活共享的 `AVAudioSession`。例如视频应用可以选择 `.playback` 类别和 `.moviePlayback` 模式。打开输出会保留宿主配置，关闭输出也不会主动停用共享会话。宿主负责处理中断和路由变化，设备已停止时请关闭旧输出，在恢复会话后重新打开。
+
+在 macOS 上从仓库根目录构建并链接两套测试可执行文件。
+
+```sh
+scoopup target add aarch64-apple-ios aarch64-apple-ios-sim --skip-docs
+for target in aarch64-apple-ios aarch64-apple-ios-sim; do
+    scoop test src/scoop.audio --target "$target" --ios-deployment-target 17.4 --release --no-run
+done
+```
+
+如果已有启动的模拟器，可运行 `xcrun simctl spawn booted "$PWD/target/aarch64-apple-ios-sim/release/scoop/scoop.audio/tests/scoop.audio"` 验证离线混音与 PCM 队列。
 
 ## Android 前台播放
 

@@ -117,6 +117,14 @@ jobs:
         run: |
           scoop test src/scoop.jni --release
           bash examples/jni/run.sh
+      - name: Test Core Audio and link the iOS device and simulator test suites
+        if: runner.os == 'macOS'
+        run: |
+          scoop test src/scoop.audio --release
+          scoopup target add aarch64-apple-ios aarch64-apple-ios-sim --skip-docs
+          for target in aarch64-apple-ios aarch64-apple-ios-sim; do
+            scoop test src/scoop.audio --target "$target" --ios-deployment-target 17.4 --release --no-run
+          done
       - name: Run release-mode Cone tests
         run: |
           cd "${TEST_WORKSPACE:-$GITHUB_WORKSPACE}"

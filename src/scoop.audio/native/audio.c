@@ -208,7 +208,17 @@ int32_t scoop_audio_start(Output *out) {
   config.dataCallback = render;
   config.notificationCallback = notify;
   config.pUserData = out;
+#if defined(MA_APPLE_MOBILE)
+  // The host owns the process-wide AVAudioSession, including its lifetime.
+  ma_context_config context = ma_context_config_init();
+  context.coreaudio.sessionCategory = ma_ios_session_category_none;
+  context.coreaudio.noAudioSessionActivate = MA_TRUE;
+  context.coreaudio.noAudioSessionDeactivate = MA_TRUE;
+  ma_result result =
+      ma_device_init_ex(NULL, 0, &context, &config, &out->device);
+#else
   ma_result result = ma_device_init(NULL, &config, &out->device);
+#endif
   if (result != MA_SUCCESS)
     return result;
   out->has_device = true;
