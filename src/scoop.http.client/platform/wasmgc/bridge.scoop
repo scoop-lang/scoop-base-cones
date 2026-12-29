@@ -11,7 +11,7 @@ private fun create(
     size: Int,
     follow: Int,
     cookies: Int
-)
+) !{}
 
 @Extern(name = "scoop_fetch_field")
 private fun addField(
@@ -20,31 +20,32 @@ private fun addField(
     nameSize: Int,
     value: Ptr<Byte>,
     valueSize: Int
-)
+) !{}
 
 @Extern(name = "scoop_fetch_start")
 private fun start(key: Ptr<Unit>, method: Ptr<Byte>, methodSize: Int, bytes: Ptr<Byte>, size: Int)
+    !{}
 
 @Extern(name = "scoop_fetch_status")
-private fun status(key: Ptr<Unit>): Int
+private fun status(key: Ptr<Unit>): Int !{}
 
 @Extern(name = "scoop_fetch_redirected")
-private fun redirected(key: Ptr<Unit>): Int
+private fun redirected(key: Ptr<Unit>): Int !{}
 
 @Extern(name = "scoop_fetch_cors")
-private fun cors(key: Ptr<Unit>): Int
+private fun cors(key: Ptr<Unit>): Int !{}
 
 @Extern(name = "scoop_fetch_meta")
-private fun meta(key: Ptr<Unit>, index: Int, output: Ptr<Byte>?): Int
+private fun meta(key: Ptr<Unit>, index: Int, output: Ptr<Byte>?): Int !{}
 
 @Extern(name = "scoop_fetch_pull")
-internal fun pullFetch(key: Ptr<Unit>)
+internal fun pullFetch(key: Ptr<Unit>) !{}
 
 @Extern(name = "scoop_fetch_copy")
-internal fun copyFetch(key: Ptr<Unit>, output: Ptr<Byte>, capacity: Int): Int
+internal fun copyFetch(key: Ptr<Unit>, output: Ptr<Byte>, capacity: Int): Int !{}
 
 @Extern(name = "scoop_fetch_drop")
-internal fun dropFetch(key: Ptr<Unit>, abort: Int)
+internal fun dropFetch(key: Ptr<Unit>, abort: Int) !{}
 
 @Unsafe
 internal fun startFetch(

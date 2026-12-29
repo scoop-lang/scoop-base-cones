@@ -100,7 +100,7 @@ private class WaitReadableTest {
                         fail()
                     } catch (_: IllegalArgumentException) {}
                     val other: EventLoop = eventLoop()
-                    context(other) {
+                    handle(Context(other)) {
                         try {
                             loop.waitReadable(-1)
                             fail()

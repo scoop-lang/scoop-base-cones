@@ -16,7 +16,7 @@ public class TarWriter internal constructor(
     private val sink: ByteSink,
     private val options: TarWriteOptions,
     private val encoder: Closeable?,
-    private val finishStream: () -> Unit
+    private val finishStream: () -> Unit !{Throw<Throwable>}
 ) : ArchiveWriter {
     public constructor(sink: ByteSink, options: TarWriteOptions = TarWriteOptions()) :
     this(sink, options, None, { sink.flush() }) {}

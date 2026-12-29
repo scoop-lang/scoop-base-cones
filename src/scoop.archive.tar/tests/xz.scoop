@@ -7,26 +7,6 @@ import scoop.platform.memory.NativeByteBuffer
 import scoop.test.*
 import scoop.text.hexToByteArray
 
-// The same USTAR archive as the gzip vector compressed with Python lzma.compress (CRC64).
-private val xzVector = (
-    "fd377a585a000004e6d6b4460200210116000000742fe5a3e027ff00605d00321bc88e74d3a7bdaa" +
-        "e8a9f957928af0f9e9ce7c8e396f80c99f7cf9148cc3c9c2af2e7e61f538c0c885b7002839313cbc" +
-        "120b64bf036c63af47f93dd4a9a4ea74b7c038d215af5d2fb38f367d80eb6c09a02482428694bad7" +
-        "17605176b21400002c7ba953d1ffca6100017c805000000057a65ec5b1c467fb020000000004595a"
-)
-    .hexToByteArray()
-
-// xz --threads=1 --check=crc32 --block-size=512 on the first 2048 bytes.
-private val xzBlocks = (
-    "fd377a585a0000016922de360200210116000000742fe5a3e001ff00355d00321bc88e74d3a7bdaa" +
-        "e8a9f957928af0f9e9ce7c8e396f80c99f7cf9148cc3c9c2af2e7e61f538c0c885b7002839313cbc" +
-        "10a53300000000001fb2b6920200210116000000742fe5a3e001ff000b5d00309888908823688513" +
-        "9b800000290543320200210116000000742fe5a3e001ff00085d00006ffdfeb35fa800007875aab2" +
-        "0200210116000000742fe5a3e001ff00085d00006ffdfeb35fa800007875aab200044d8004238004" +
-        "20800420800400007efd1f5623d3545d040000000001595a"
-)
-    .hexToByteArray()
-
 private fun verifyXz(input: ArchiveReader) {
     input
         .use { reader ->
@@ -39,6 +19,26 @@ private fun verifyXz(input: ArchiveReader) {
 
 @Test
 private class TarXzTests {
+    // The same USTAR archive as the gzip vector compressed with Python lzma.compress (CRC64).
+    private val xzVector = (
+        "fd377a585a000004e6d6b4460200210116000000742fe5a3e027ff00605d00321bc88e74d3a7bdaa" +
+            "e8a9f957928af0f9e9ce7c8e396f80c99f7cf9148cc3c9c2af2e7e61f538c0c885b7002839313cbc" +
+            "120b64bf036c63af47f93dd4a9a4ea74b7c038d215af5d2fb38f367d80eb6c09a02482428694bad7" +
+            "17605176b21400002c7ba953d1ffca6100017c805000000057a65ec5b1c467fb020000000004595a"
+    )
+        .hexToByteArray()
+
+    // xz --threads=1 --check=crc32 --block-size=512 on the first 2048 bytes.
+    private val xzBlocks = (
+        "fd377a585a0000016922de360200210116000000742fe5a3e001ff00355d00321bc88e74d3a7bdaa" +
+            "e8a9f957928af0f9e9ce7c8e396f80c99f7cf9148cc3c9c2af2e7e61f538c0c885b7002839313cbc" +
+            "10a53300000000001fb2b6920200210116000000742fe5a3e001ff000b5d00309888908823688513" +
+            "9b800000290543320200210116000000742fe5a3e001ff00085d00006ffdfeb35fa800007875aab2" +
+            "0200210116000000742fe5a3e001ff00085d00006ffdfeb35fa800007875aab200044d8004238004" +
+            "20800420800400007efd1f5623d3545d040000000001595a"
+    )
+        .hexToByteArray()
+
     @Test
     fun `external XZ streams with CRC64 and four independently checked CRC32 blocks`() {
         val source = SmallInput(xzVector)

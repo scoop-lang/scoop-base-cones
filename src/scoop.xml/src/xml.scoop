@@ -4,9 +4,10 @@ package scoop.xml
 public object Xml {
     public fun parse(text: String): XmlDocument = read(XmlReader(text))
     public fun parse(bytes: Array<Byte>): XmlDocument = read(XmlReader(bytes))
-    public fun parse(readInto: (MutableArray<Byte>) -> Long): XmlDocument = read(
-        XmlReader(readInto)
-    )
+    public fun parse(readInto: (MutableArray<Byte>) -> Long !{Throw<Throwable>}): XmlDocument =
+        read(
+            XmlReader(readInto)
+        )
 
     private fun read(reader: XmlReader): XmlDocument {
         val before = ArrayList<XmlNode>()
@@ -70,7 +71,7 @@ public object Xml {
     }
 
     /** Writes directly to the supplied destination. No implicit flush or close. */
-    public fun write(document: XmlDocument, emit: (String) -> Unit) {
+    public fun write(document: XmlDocument, emit: (String) -> Unit !{Throw<Throwable>}) {
         val writer = XmlWriter(emit)
         when (document.declaration) {
             case Some(val declaration) -> writer.declaration(declaration)

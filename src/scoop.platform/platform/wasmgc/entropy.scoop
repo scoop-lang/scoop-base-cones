@@ -14,4 +14,4 @@ internal fun entropy(pointer: Ptr<Byte>, count: Long): Long {
 }
 
 @Extern(name = "scoop_platform_web_entropy")
-private fun webEntropy(pointer: Ptr<Byte>, size: Int): Int
+private fun webEntropy(pointer: Ptr<Byte>, size: Int): Int !{}

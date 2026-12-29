@@ -4,7 +4,7 @@ import scoop.text.contains
 import scoop.text.lowercaseAscii
 
 // Reader and writer use the same document, element stack, and namespace constraints.
-internal class XmlStructure(private val error: (String) -> XmlException) {
+internal class XmlStructure(private val error: (String) -> XmlException !{Throw<Throwable>}) {
     private val stack = ArrayList<XmlFrame>()
     private var first = true
     private var hasRoot = false

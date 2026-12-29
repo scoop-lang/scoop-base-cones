@@ -5,7 +5,7 @@ import scoop.platform.concurrent.currentThreadId
 /** Owns the default device, preloaded clips and their independent playbacks on its creating thread. */
 public class AudioOutput internal constructor() : Closeable {
     private val owner = currentThreadId()
-    internal var detachHost: (() -> Unit)? = None
+    internal var detachHost: (() -> Unit !{Throw<Throwable>})? = None
     private val clips = ArrayList<AudioClip>()
     private val streams = ArrayList<AudioStream>()
     private val playing = ArrayList<AudioPlayback>()

@@ -11,4 +11,4 @@ import scoop.jni.JavaVM
 }
 
 @Extern(name = "scoop_tls_android_set_vm")
-private fun nativeInstallTrust(vm: Ptr<Unit>)
+private fun nativeInstallTrust(vm: Ptr<Unit>) !{}

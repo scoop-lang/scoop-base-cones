@@ -9,6 +9,8 @@
 | [TarGzip](../scoop.archive.tar/README.md#压缩流) | `CompressedTarReadOptions` | `TarGzipWriteOptions` | 边解压 gzip 边读取 TAR |
 | [TarXz](../scoop.archive.tar/README.md#压缩流) | `CompressedTarReadOptions` | `TarWriteOptions` | 按 LZMA2 数据块解压并读取 TAR |
 
+实现 `ArchiveProvider`、`ArchiveFormat`、`ArchiveReader` 或 `ArchiveWriter` 时，打开、创建、读取和写入操作允许传播异常，效应上界为 `!{Throw<Throwable>}`。需要任务绑定的实现可在构造读写器时保存具体值，或在操作内部提供绑定。
+
 ## 跨格式复制
 
 使用默认选项时，`ArchiveProvider` 可在运行时接收任意格式。下面的函数把当前条目的读取器直接交给目标写入器，避免把每个文件都转成数组。调用前在应用的 `Cone.toml` 中声明直接使用的库。

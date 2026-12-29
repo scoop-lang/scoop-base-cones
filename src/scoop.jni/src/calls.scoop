@@ -23,7 +23,7 @@ private fun nativeCallVoid(
     method: Ptr<Unit>,
     args: Ptr<JniValue>,
     isStatic: Boolean
-): Unit
+): Unit !{}
 
 /** Calls a Java method returning object. The object result is a local reference or None for Java null. */
 @Unsafe public fun JniEnv.callObjectMethod(
@@ -54,7 +54,7 @@ private fun nativeCallObject(
     method: Ptr<Unit>,
     args: Ptr<JniValue>,
     isStatic: Boolean
-): Ptr<Unit>?
+): Ptr<Unit>? !{}
 
 /** Calls a Java method returning boolean. Use the declaring class as target for a static method. */
 @Unsafe public fun JniEnv.callBooleanMethod(
@@ -85,7 +85,7 @@ private fun nativeCallBoolean(
     method: Ptr<Unit>,
     args: Ptr<JniValue>,
     isStatic: Boolean
-): Boolean
+): Boolean !{}
 
 /** Calls a Java method returning byte. Use the declaring class as target for a static method. */
 @Unsafe public fun JniEnv.callByteMethod(
@@ -110,7 +110,7 @@ private fun nativeCallByte(
     method: Ptr<Unit>,
     args: Ptr<JniValue>,
     isStatic: Boolean
-): Byte
+): Byte !{}
 
 /** Calls a Java method returning short. Use the declaring class as target for a static method. */
 @Unsafe public fun JniEnv.callShortMethod(
@@ -141,7 +141,7 @@ private fun nativeCallShort(
     method: Ptr<Unit>,
     args: Ptr<JniValue>,
     isStatic: Boolean
-): Short
+): Short !{}
 
 /** Calls a Java method returning char. Use the declaring class as target for a static method. */
 @Unsafe public fun JniEnv.callCharMethod(
@@ -166,7 +166,7 @@ private fun nativeCallChar(
     method: Ptr<Unit>,
     args: Ptr<JniValue>,
     isStatic: Boolean
-): UShort
+): UShort !{}
 
 /** Calls a Java method returning int. Use the declaring class as target for a static method. */
 @Unsafe public fun JniEnv.callIntMethod(
@@ -191,7 +191,7 @@ private fun nativeCallInt(
     method: Ptr<Unit>,
     args: Ptr<JniValue>,
     isStatic: Boolean
-): Int
+): Int !{}
 
 /** Calls a Java method returning long. Use the declaring class as target for a static method. */
 @Unsafe public fun JniEnv.callLongMethod(
@@ -216,7 +216,7 @@ private fun nativeCallLong(
     method: Ptr<Unit>,
     args: Ptr<JniValue>,
     isStatic: Boolean
-): Long
+): Long !{}
 
 /** Calls a Java method returning float. Use the declaring class as target for a static method. */
 @Unsafe public fun JniEnv.callFloatMethod(
@@ -247,7 +247,7 @@ private fun nativeCallFloat(
     method: Ptr<Unit>,
     args: Ptr<JniValue>,
     isStatic: Boolean
-): Float
+): Float !{}
 
 /** Calls a Java method returning double. Use the declaring class as target for a static method. */
 @Unsafe public fun JniEnv.callDoubleMethod(
@@ -278,4 +278,4 @@ private fun nativeCallDouble(
     method: Ptr<Unit>,
     args: Ptr<JniValue>,
     isStatic: Boolean
-): Double
+): Double !{}

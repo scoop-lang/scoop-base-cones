@@ -61,7 +61,7 @@ for (item in result.items) println(result.keep + item.text)
 这个请求输出 `--mode=Thorough`。传入已经分词、去掉引号的参数，省略程序名。光标前的完整参数放在 `before`，当前词拆成光标左侧的 `prefix` 和右侧的 `suffix`。输入 `--mode ` 后，`before` 为 `["--mode"]`，当前前缀为空。
 
 - 自动提供选项、正负别名、帮助和枚举候选。已使用的单值选项及其别名不再出现。已提交的 `--` 关闭选项补全。已提交的语法错误和帮助请求返回空结果。扫描不执行 `bind`、值转换或构造器默认值。
-- 用 `onValue("字段名") { ctx -> ... }` 注册回调。通过 `ctx.values.optional("其他字段")` 读取已出现的参数。`ctx.prefix` 不含选项名或分隔符。返回 `None` 使用内建候选，返回 `Some(CliCompletionResult())` 明确不给建议。回调异常向调用方传播。
+- 用 `onValue("字段名") { ctx -> ... }` 注册回调。通过 `ctx.values.optional("其他字段")` 读取已出现的参数。`ctx.prefix` 不含选项名或分隔符。返回 `None` 使用内建候选，返回 `Some(CliCompletionResult())` 明确不给建议。`CliValueCompleter` 的效应上界为 `!{Throw<Throwable>}`，回调异常向调用方传播。需要当前绑定时，可以在注册前读取并捕获值。
 - `items` 按插入文本去重，保留首次出现的说明。选择型字段只能建议布局允许的值。`keep` 在回调中相对于值，在最终结果中相对于整个词，可用来保留 `--partial=card=` 这样的前缀。词中补全时，`item.text` 已包含相容的右侧文本。
 - `files`、`directories` 仅给文本字段设置路径提示。宿主根据 `result.files` 查询路径，负责转义，并参考 `appendSpace` 决定是否结束当前词。库本身不读文件系统，也不会注册 shell 脚本。
 

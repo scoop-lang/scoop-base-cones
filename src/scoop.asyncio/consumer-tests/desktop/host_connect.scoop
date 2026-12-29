@@ -55,8 +55,10 @@ private class GuestLoop(
         yieldCoroutine()
     }
 
-    public override fun schedule(duration: Duration, completion: (Throwable?) -> Unit): Disposable =
-        fail()
+    public override fun schedule(
+        duration: Duration,
+        completion: (Throwable?) -> Unit !{Throw<Throwable>}
+    ): Disposable = fail()
     public override suspend fun openFile(path: Path, options: OpenOptions): AsyncFile = fail()
     public override suspend fun openTty(): AsyncTty = fail()
     public override suspend fun spawnPty(
@@ -103,7 +105,7 @@ private class HostConnectTest {
                 for (stage in [CancelAt.Resolve, CancelAt.Connect, CancelAt.Timer]) {
                     val guest = GuestLoop(currentEventLoop().executor, stage)
                     val loop: EventLoop = guest
-                    context(loop) {
+                    handle(Context(loop)) {
                         try {
                             if (stage == CancelAt.Timer) {
                                 loop

@@ -1,5 +1,5 @@
 //! dep: scoop:scoop.std:0.1.2
-//! dep: scoop:scoop.charset:0.1.5
+//! dep: scoop:scoop.charset:0.1.6
 
 import scoop.charset.*
 import scoop.text.toHexString

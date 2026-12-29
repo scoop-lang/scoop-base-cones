@@ -1,5 +1,5 @@
-//! dep: scoop:scoop.compression:0.1.3
-//! dep: scoop:scoop.platform:0.1.5
+//! dep: scoop:scoop.compression:0.1.5
+//! dep: scoop:scoop.platform:0.1.10
 
 import scoop.compression.*
 import scoop.platform.fs.*

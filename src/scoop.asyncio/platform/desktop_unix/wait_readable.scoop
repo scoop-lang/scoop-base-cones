@@ -41,7 +41,7 @@ public suspend fun PlatformEventLoop.waitReadable(fd: Int) {
 }
 
 @Extern(name = "scoop_io_wait_readable_start")
-private fun nativeWaitReadable(loop: Ptr<Unit>, id: Long, fd: Int): NativeIoStatus
+private fun nativeWaitReadable(loop: Ptr<Unit>, id: Long, fd: Int): NativeIoStatus !{}
 
 @Extern(name = "scoop_io_request_cancel")
-private fun nativeCancelWait(loop: Ptr<Unit>, id: Long)
+private fun nativeCancelWait(loop: Ptr<Unit>, id: Long) !{}

@@ -4,7 +4,8 @@ import scoop.collections.HashMap
 
 internal interface WireParent {
     val childDepth: Int
-    fun pathFor(index: Long): String
+        get() !{Throw<Throwable>}
+    fun pathFor(index: Long): String !{Throw<Throwable>}
 }
 
 /**

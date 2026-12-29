@@ -3,7 +3,9 @@ package scoop.xml
 import scoop.text.lowercaseAscii
 
 /** Supply short reads directly from a synchronous byte source. Zero denotes the end. */
-internal class XmlStreamBytes(private val readInto: (MutableArray<Byte>) -> Long) : Iterator<Byte> {
+internal class XmlStreamBytes(
+    private val readInto: (MutableArray<Byte>) -> Long !{Throw<Throwable>}
+) : Iterator<Byte> {
     private val buffer = MutableArray<Byte>(8192L) { _ -> 0.toByte() }
     private var position = 0L
     private var count = 0L

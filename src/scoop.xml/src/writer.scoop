@@ -41,7 +41,7 @@ private fun externalId(value: String): String {
  * Call finish to check completeness. The writer does not flush or close the destination.
  * After an error, discard the writer and any incomplete output.
  */
-public class XmlWriter public constructor(private val emit: (String) -> Unit) {
+public class XmlWriter public constructor(private val emit: (String) -> Unit !{Throw<Throwable>}) {
     private val structure = XmlStructure { reason -> XmlException(reason) }
     private var finished = false
 

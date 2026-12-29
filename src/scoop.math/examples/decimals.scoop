@@ -1,5 +1,5 @@
 //! dep: scoop:scoop.std:0.1.2
-//! dep: scoop:scoop.math:0.1.4
+//! dep: scoop:scoop.math:0.1.6
 
 import scoop.math.*
 import scoop.collections.HashMap

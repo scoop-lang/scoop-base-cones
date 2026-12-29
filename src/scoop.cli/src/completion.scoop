@@ -59,6 +59,7 @@ public struct CliCompletionContext(
 
 /** Return None to use the declared choices, or an explicit result to override the suggestions. */
 public typealias CliValueCompleter = (CliCompletionContext) -> CliCompletionResult?
+    !{Throw<Throwable>}
 
 /** Field completion rules for one checked layout. Configure before sharing across callers. */
 public class CliCompleter internal constructor(private val layout: CliLayout) {

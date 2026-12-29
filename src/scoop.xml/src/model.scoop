@@ -26,7 +26,7 @@ public struct XmlDocType(
 
 /** An application-supplied validator. Signal validation errors by throwing an exception. */
 public interface XmlDtdValidator {
-    public fun validate(document: XmlDocument)
+    public fun validate(document: XmlDocument) !{Throw<Throwable>}
 }
 
 /** Qualified spelling and resolved namespace. Namespace declarations are retained as attributes. */
