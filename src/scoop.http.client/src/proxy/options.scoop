@@ -1,5 +1,7 @@
 package scoop.http.client
 
+import scoop.asyncio.EventLoop
+
 import scoop.collections.Map
 import scoop.asyncio.Socks5Credentials
 import scoop.asyncio.Socks5Resolution
@@ -31,7 +33,7 @@ public enum HttpProxy {
  * explicit environment selector.
  */
 public class HttpProxySelector public constructor(
-    internal val select: suspend (HttpRequest) -> HttpProxy
+    internal val select: suspend (HttpRequest) -> HttpProxy !{Context<EventLoop>, Throw<Throwable>}
 ) {
     /**
      * Explicit direct, fixed, and environment-derived selectors.

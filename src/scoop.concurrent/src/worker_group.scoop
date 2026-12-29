@@ -12,7 +12,9 @@ import scoop.platform.concurrent.currentThreadId
 internal class WorkerGroup private constructor() {
     private val lock = Mutex()
     private val changed = ConditionVariable(lock)
-    private val queue = ArrayDeque<() -> Unit>()
+    private val queue: ArrayDeque<() -> Unit !{Throw<Throwable>}> = ArrayDeque<
+        () -> Unit !{Throw<Throwable>}
+    >()
     private val workers = ArrayList<WorkerRecord>()
     private val terminated = Channel<Unit>(0L)
     private val terminationListeners = TerminationListeners(lock)
@@ -24,8 +26,7 @@ internal class WorkerGroup private constructor() {
 
     internal companion object {
         internal fun create(threads: Int, attributes: (Int) -> ThreadAttributes): WorkerGroup {
-            if (threads <= 0)
-                throw IllegalArgumentException(Some("worker count must be positive"))
+            if (threads <= 0) throw IllegalArgumentException(Some("worker count must be positive"))
             val group = WorkerGroup()
             group.start(threads, attributes)
             return group
@@ -37,10 +38,11 @@ internal class WorkerGroup private constructor() {
         try {
             while (index < threads) {
                 val record = WorkerRecord()
-                lock.withLock {
-                    workers.add(record)
-                    live += 1
-                }
+                lock
+                    .withLock {
+                        workers.add(record)
+                        live += 1
+                    }
                 try {
                     val thread = Thread.start(attributes(index)) { run(record) }
                     lock.withLock { record.thread = Some(thread) }
@@ -58,31 +60,31 @@ internal class WorkerGroup private constructor() {
     }
 
     internal fun ensureOpen() {
-        lock.withLock {
-            if (stopping)
-                throw ExecutorClosedException()
-            Unit
-        }
+        lock
+            .withLock {
+                if (stopping) throw ExecutorClosedException()
+                Unit
+            }
     }
 
-    internal fun submit(work: () -> Unit) {
-        lock.withLock {
-            if (stopping)
-                throw ExecutorClosedException()
-            queue.addLast(work)
-            changed.signal()
-        }
+    internal fun submit(work: () -> Unit !{Throw<Throwable>}) {
+        lock
+            .withLock {
+                if (stopping) throw ExecutorClosedException()
+                queue.addLast(work)
+                changed.signal()
+            }
     }
 
     internal val isTerminated: Boolean get() = lock.withLock { stopped }
     internal val isShutdown: Boolean get() = lock.withLock { stopping }
 
-    internal fun onTermination(listener: () -> Unit): Disposable =
+    internal fun onTermination(listener: () -> Unit !{Throw<Throwable>}): Disposable =
         terminationListeners.subscribe(listener)
 
     internal fun requestShutdown() {
-        val notifications =
-            lock.withLock {
+        val notifications = lock
+            .withLock {
                 stopping = true
                 changed.broadcast()
                 finishIfEmpty()
@@ -90,19 +92,20 @@ internal class WorkerGroup private constructor() {
         notifications.deliver()
     }
 
-    internal val isCurrentWorker: Boolean get() {
-        val current = currentThreadId()
-        return lock.withLock {
-            for (record in workers) {
-                when (record.id) {
-                    case Some(val id) -> if (id == current)
-                        return@withLock true
-                    case None -> {}
+    internal val isCurrentWorker: Boolean
+        get() {
+            val current = currentThreadId()
+            return lock
+                .withLock {
+                    for (record in workers) {
+                        when (record.id) {
+                            case Some(val id) -> if (id == current) return@withLock true
+                            case None -> {}
+                        }
+                    }
+                    false
                 }
-            }
-            false
         }
-    }
 
     internal fun checkNotWorker() {
         if (isCurrentWorker)
@@ -116,39 +119,39 @@ internal class WorkerGroup private constructor() {
 
     internal fun join() {
         checkNotWorker()
-        val perform =
-            lock.withLock {
-                if (!stopping)
-                    throw IllegalStateException(Some("request shutdown before join"))
+        val perform = lock
+            .withLock {
+                if (!stopping) throw IllegalStateException(Some("request shutdown before join"))
                 while (joining)
                     changed.await()
-                if (joined)
-                    return@withLock false
+                if (joined) return@withLock false
                 joining = true
                 true
             }
-        if (!perform)
-            return
+        if (!perform) return
         try {
             for (record in workers) {
                 val handle = lock.withLock { record.thread }
                 when (handle) {
                     case Some(val thread) -> {
                         thread.join()
-                        lock.withLock {
-                            record.thread = None;
-                            record.id = None
-                        }
+                        lock
+                            .withLock {
+                                record.thread = None;
+                                record.id = None
+                            }
                     }
+
                     case None -> {}
                 }
             }
             lock.withLock { joined = true }
         } finally {
-            lock.withLock {
-                joining = false;
-                changed.broadcast()
-            }
+            lock
+                .withLock {
+                    joining = false;
+                    changed.broadcast()
+                }
         }
     }
 
@@ -157,8 +160,8 @@ internal class WorkerGroup private constructor() {
             lock.withLock { record.id = Some(currentThreadId()) }
             try {
                 while (true) {
-                    val next =
-                        lock.withLock {
+                    val next = lock
+                        .withLock {
                             while (queue.size == 0L && !stopping)
                                 changed.await()
                             queue.removeFirstOrNone()
@@ -169,8 +172,8 @@ internal class WorkerGroup private constructor() {
                     }
                 }
             } finally {
-                val notifications =
-                    lock.withLock {
+                val notifications = lock
+                    .withLock {
                         live -= 1;
                         finishIfEmpty()
                     }

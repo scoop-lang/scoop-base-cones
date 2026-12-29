@@ -3,7 +3,7 @@ package scoop.db
 import scoop.time.Duration
 
 /** Lazily maps values and takes responsibility for consuming and closing the source stream. */
-public fun <S, T> ResultStream<S>.mapRecords(decode: (S) -> T): ResultStream<T> =
+public fun <S, T> ResultStream<S>.mapRecords(decode: (S) -> T !{Throw<Throwable>}): ResultStream<T> =
     MappedResultStream(this, decode)
 
 private class MappingLock {
@@ -20,7 +20,7 @@ private class MappingLock {
 
 private class MappedResultStream<S, T>(
     private val source: ResultStream<S>,
-    private val decode: (S) -> T
+    private val decode: (S) -> T !{Throw<Throwable>}
 ) : ResultStream<T> {
     private val lock = MappingLock()
     private var reading = false

@@ -107,7 +107,7 @@ private class HttpClientRetryHttp1Test {
                     }
                 }.compressed()
             withHttpClient(config) suspend {
-                client -> context(BodyTestContext("retry context")) {
+                client -> handle(Context(BodyTestContext("retry context"))) {
                     client.withResponse(
                         httpRequest(clientTestUrl(listener)) {
                             this.method = "PUT"

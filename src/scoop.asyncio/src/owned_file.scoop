@@ -21,7 +21,7 @@ internal class OwnedFile(
     private var inputTransfer: ByteTransfer? = None
     private var outputTransfer: ByteTransfer? = None
     private var closing: Boolean = false
-    private var waiters = ArrayList<(Throwable?) -> Unit>()
+    private var waiters: ArrayList<(Throwable?) -> Unit !{Throw<Throwable>}> = ArrayList<(Throwable?) -> Unit !{Throw<Throwable>}>()
 
     val isClosed: Boolean get() = (state.load(MemoryOrder.Acquire) and FILE_PHASE) == FILE_CLOSED
     val isClosing: Boolean get() = (state.load(MemoryOrder.Acquire) and FILE_PHASE) != 0
@@ -75,7 +75,7 @@ internal class OwnedFile(
         }
     }
 
-    fun closeOnLoop(waiter: (Throwable?) -> Unit) {
+    fun closeOnLoop(waiter: (Throwable?) -> Unit !{Throw<Throwable>}) {
         val previous = state.load(MemoryOrder.Acquire) and FILE_PHASE
         if (previous == FILE_CLOSED) {
             loop.enqueueReady { waiter(None) }
@@ -119,7 +119,7 @@ internal class OwnedFile(
                     outputTransfer?.closeSlot()
                     state.store(FILE_CLOSED, MemoryOrder.Release)
                     val callbacks = waiters
-                    waiters = ArrayList<(Throwable?) -> Unit>()
+                    waiters = ArrayList<(Throwable?) -> Unit !{Throw<Throwable>}>()
                     loop.forget(this)
                     for (callback in callbacks)
                         loop.enqueueReady { callback(error) }

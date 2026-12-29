@@ -99,7 +99,7 @@ internal class H2State(
     val output: NativeByteBuffer,
     val requestCapacity: Long,
     val ioTimeouts: HttpIoTimeoutOptions,
-    val onEvent: (Http2Notice) -> Unit,
+    val onEvent: (Http2Notice) -> Unit !{Throw<Throwable>},
     val captureTimings: Boolean
 ) {
     val lock: HttpLock = HttpLock()

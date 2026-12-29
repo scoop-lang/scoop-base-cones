@@ -1,5 +1,7 @@
 package scoop.http.server
 
+import scoop.asyncio.EventLoop
+
 import scoop.asyncio.useAsync
 import scoop.http.asyncio.SseSink
 import scoop.time.Duration
@@ -24,7 +26,7 @@ public class SseOptions public constructor(
 /** Builds an SSE stream that flushes its headers before running the producer. */
 public fun sse(
     options: SseOptions = SseOptions(),
-    produce: suspend (SseWriter) -> Unit
+    produce: suspend (SseWriter) -> Unit !{Context<EventLoop>, Throw<Throwable>}
 ): HttpResult = httpResult {
     this.status = 200U
     this.fields = [
@@ -39,7 +41,7 @@ public fun sse(
 private suspend fun produceSse(
     body: HttpBodyWriter,
     options: SseOptions,
-    produce: suspend (SseWriter) -> Unit
+    produce: suspend (SseWriter) -> Unit !{Context<EventLoop>, Throw<Throwable>}
 ) {
     SseSink(body)
         .useAsync suspend { sink ->

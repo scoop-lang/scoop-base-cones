@@ -45,13 +45,13 @@ private class HttpClientContinueHttp2Test {
                 client ->
                 val first =
                     scope.launch suspend {
-                        context(BodyTestContext("first")) {
+                        handle(Context(BodyTestContext("first"))) {
                             checkContinueStream(client, listener, "first", "a", firstStarted)
                         }
                     }
                 val second =
                     scope.launch suspend {
-                        context(BodyTestContext("second")) {
+                        handle(Context(BodyTestContext("second"))) {
                             checkContinueStream(client, listener, "second", "b", secondStarted)
                         }
                     }

@@ -20,8 +20,8 @@ internal fun registerClientWebSocket(state: ClientWebSocketState) {
             state.client.scope!!.job
         }
     val loop = state.client.loop
-    context(owner) {
-        context(loop) {
+    handle(Context(owner)) {
+        handle(Context(loop)) {
             startCoroutine<Unit>(
                 suspend { nonCancellableScope<Unit> { state.session.awaitClosed() } },
                 ClientWebSocketCompletion(state)
@@ -42,8 +42,8 @@ internal fun stopClientWebSocket(state: ClientWebSocketState) {
         return
     val job = owner!!
     val loop = state.client.loop
-    context(job) {
-        context(loop) {
+    handle(Context(job)) {
+        handle(Context(loop)) {
             startCoroutine<Unit>(
                 suspend { nonCancellableScope<Unit> { state.session.close() } },
                 ClientWebSocketCompletion(state)
@@ -82,7 +82,7 @@ private class ClientWebSocketCompletion(val state: ClientWebSocketState): Contin
 }
 
 internal fun checkClientWebSocketClose(client: ClientState) {
-    val source = contextOrNone<ClientWebSocketSource>()
+    val source = askOrNone<Context<ClientWebSocketSource>>()
     if (
         clientPresent(source) &&
             source!!.client ===

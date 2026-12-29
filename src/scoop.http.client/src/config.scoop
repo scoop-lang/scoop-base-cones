@@ -1,5 +1,7 @@
 package scoop.http.client
 
+import scoop.asyncio.EventLoop
+
 import scoop.asyncio.tcpConnectOptions
 
 import scoop.asyncio.TcpConnectOptions
@@ -152,7 +154,7 @@ public class HttpClientConfig internal constructor(
     /**
      * Optional suspend callback producing extra fields for each actual attempt.
      */
-    public val onAttempt: (suspend (HttpAttempt) -> List<HttpField>)? = None,
+    public val onAttempt: (suspend (HttpAttempt) -> List<HttpField> !{Context<EventLoop>, Throw<Throwable>})? = None,
     /**
      * Optional suspend observer for call progress and timing snapshots.
      */
@@ -210,7 +212,7 @@ public class HttpCallOptions internal constructor(
     /**
      * Suspend callback for informational response heads before the final response.
      */
-    public val onInformational: suspend (HttpResponseHead) -> Unit = suspend { _ -> },
+    public val onInformational: suspend (HttpResponseHead) -> Unit !{Context<EventLoop>, Throw<Throwable>} = suspend { _ -> },
     /**
      * Overrides the client's redirect count, enablement, and HTTPS downgrade policy. None inherits
      * the client default.

@@ -7,7 +7,7 @@ public interface AsyncCloseable {
     /**
      * Closes the resource under its implementation's cleanup and repeat-call contract.
      */
-    public suspend fun close()
+    public suspend fun close() !{Context<EventLoop>, Throw<Throwable>}
 }
 
 /**

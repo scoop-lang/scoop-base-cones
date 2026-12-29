@@ -24,7 +24,7 @@ internal fun h2PendingOutput(state: H2State, stream: H2Stream): Boolean =
         ) ||
         state.session.hasPendingOutput(stream.id)
 
-internal fun reconcileH2Idle(state: H2State, actions: ArrayList<() -> Unit>): Boolean {
+internal fun reconcileH2Idle(state: H2State, actions: ArrayList<HttpAction>): Boolean {
     var changed = false
     for (stream in state.streams.values.toMutableList()) {
         changed =
@@ -55,7 +55,7 @@ private fun updateH2Idle(
     stream: H2Stream,
     reading: Boolean,
     pending: Boolean,
-    actions: ArrayList<() -> Unit>
+    actions: ArrayList<HttpAction>
 ): Boolean {
     val limit =
         if (reading)
@@ -99,7 +99,7 @@ private fun updateH2Idle(
     return false
 }
 
-internal fun stopH2Idle(stream: H2Stream, reading: Boolean, actions: ArrayList<() -> Unit>) {
+internal fun stopH2Idle(stream: H2Stream, reading: Boolean, actions: ArrayList<HttpAction>) {
     val idle =
         (
             if (reading)
@@ -119,14 +119,14 @@ internal fun stopH2Idle(stream: H2Stream, reading: Boolean, actions: ArrayList<(
         actions.add { timer!!.cancel() }
 }
 
-internal fun stopH2Idle(stream: H2Stream, actions: ArrayList<() -> Unit>) {
+internal fun stopH2Idle(stream: H2Stream, actions: ArrayList<HttpAction>) {
     stopH2Idle(stream, true, actions);
     stopH2Idle(stream, false, actions)
 }
 
 internal fun checkH2Idle(
     state: H2State,
-    actions: ArrayList<() -> Unit>,
+    actions: ArrayList<HttpAction>,
     now: TimeMark = MonotonicTimeSource.markNow()
 ): Boolean {
     if (state.idleTimers == 0L)

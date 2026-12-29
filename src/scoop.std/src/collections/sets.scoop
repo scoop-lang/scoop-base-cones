@@ -8,7 +8,7 @@ public interface Set<T> : Collection<T>, Contains<T> {
     /**
      * Tests membership using this set's equality or comparator rule.
      */
-    public override operator fun contains(value: T): Boolean
+    public override operator fun contains(value: T): Boolean !{Throw<Throwable>}
 }
 
 /**
@@ -18,18 +18,18 @@ public interface MutableSet<T> : Set<T> {
     /**
      * Adds an absent member and returns true only when membership changes.
      */
-    public fun add(value: T): Boolean
+    public fun add(value: T): Boolean !{Throw<Throwable>}
     /**
      * Removes a member and returns true only when it was present.
      */
-    public fun remove(value: T): Boolean
+    public fun remove(value: T): Boolean !{Throw<Throwable>}
     /**
      * Removes all members.
      */
-    public fun clear(): Unit
+    public fun clear(): Unit !{Throw<Throwable>}
     /**
      * Retains only members also present in the supplied elements and reports whether the set
      * changed.
      */
-    public fun retainAll(elements: Iterable<T>): Boolean
+    public fun retainAll(elements: Iterable<T>): Boolean !{Throw<Throwable>}
 }

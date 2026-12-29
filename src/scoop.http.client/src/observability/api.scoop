@@ -1,5 +1,7 @@
 package scoop.http.client
 
+import scoop.asyncio.EventLoop
+
 import scoop.http.HttpVersion
 import scoop.time.Instant
 import scoop.time.TimeMark
@@ -8,7 +10,7 @@ import scoop.time.TimeMark
  * A suspend observer of immutable call-event snapshots. Callbacks run outside the shared HTTP/2
  * driver; callback failures participate in call failure and cleanup.
  */
-public class HttpObserver public constructor(internal val onEvent: suspend (HttpCallEvent) -> Unit)
+public class HttpObserver public constructor(internal val onEvent: suspend (HttpCallEvent) -> Unit !{Context<EventLoop>, Throw<Throwable>})
 
 /**
  * The stage or progress change reported to the observer.

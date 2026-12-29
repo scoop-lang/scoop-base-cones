@@ -11,6 +11,7 @@ public interface AsyncUdpSocket: AsyncCloseable {
      * The actual bound UDP endpoint.
      */
     public val localAddress: SocketAddress
+        get() !{Throw<Throwable>}
     /**
      * Sends one datagram from count readable buffer bytes to the destination.
      */
@@ -18,12 +19,13 @@ public interface AsyncUdpSocket: AsyncCloseable {
         buffer: NativeByteBuffer,
         destination: SocketAddress,
         count: Long
-    ): Long
+    ): Long !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Receives one datagram into at most count writable bytes and reports its source and
      * truncation status.
      */
     public suspend fun receiveFrom(buffer: NativeByteBuffer, count: Long): Datagram
+        !{Context<EventLoop>, Throw<Throwable>}
 }
 
 internal class UdpSocket(

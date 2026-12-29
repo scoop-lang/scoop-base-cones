@@ -44,6 +44,8 @@ fun main() {
 
 ## 使用约定
 
+`HttpHandler`、`HttpMiddleware`、`HttpNext` 和 `HttpExtractor<T>` 的效应上界为 `!{Context<EventLoop>, Throw<Throwable>}`。回调可使用当前事件循环，也可以抛出异常。若还需要其他动态绑定，请在回调内安装，或先读取所需的值再捕获到闭包中。
+
 listen 默认绑定回环地址，端口 0 可让系统分配端口，实际地址通过 localAddress 读取。调用方提供事件循环与父 scope；正常退出可排空请求，close 取消并等待实际清理。
 
 请求 body 和 multipart part 都按单次消费处理。普通流式响应在 middleware 的资源作用域内执行；WebSocket 在 HTTP 清理后启动独立会话，所需业务数据应先复制。

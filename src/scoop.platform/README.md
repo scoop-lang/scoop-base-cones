@@ -14,6 +14,8 @@ Wasm GC 的 `SystemRandom` 通过宿主 Web Crypto 填充随机字节，支持 U
 
 Wasm GC 在单线程上运行，`currentThreadId` 在实例内保持稳定，`Mutex` 重入会失败。`SystemClock` 和 `MonotonicTimeSource` 分别读取宿主的实时时钟和单调时钟。目标查询返回 `Architecture.Wasm32` 和 `OperatingSystem.Unknown`。
 
+线程设置可以重复用于多次启动。`ThreadAttributes.onStart` 和 POSIX 的 `withPthreadAttributes` 会保存传入的函数，回调的行上界是 `!{Throw<Throwable>}`。需要使用上下文的值时，在创建设置时读取并捕获该值。
+
 ## 主要 API
 
 | 需求 | 入口 |

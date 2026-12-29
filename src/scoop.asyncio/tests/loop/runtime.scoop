@@ -11,7 +11,7 @@ import scoop.time.Duration
 
 private class RuntimeLabel(val value: Int)
 
-context(label: RuntimeLabel)
+using(label: Context<RuntimeLabel>)
 private fun runtimeLabel(): Int = label.value
 
 private struct RuntimeValue(val label: RuntimeLabel, val detail: (String, Long))
@@ -29,7 +29,7 @@ private class AsyncRuntimeTest {
                 blocking { threads = 1 }
             }
         val value =
-            context(RuntimeLabel(42)) {
+            handle(Context(RuntimeLabel(42))) {
                 runtime.run {
                     val workers = currentCoroutineExecutorOrNone()!!
                     val loop = currentEventLoop()
@@ -66,7 +66,7 @@ private class AsyncRuntimeTest {
         assertEquals(42, value.label.value)
         assertEquals(("managed runtime", 7L), value.detail)
         assertNoLoopValue(currentJobOrNone())
-        assertFailsWith<MissingContextException> { currentEventLoop() }
+        assertFalse(hasEventLoop())
     }
 
     @Test

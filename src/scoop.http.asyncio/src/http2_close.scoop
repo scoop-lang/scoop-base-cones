@@ -23,7 +23,7 @@ internal suspend fun closeH2(state: H2State) {
     }
 }
 
-internal fun advanceH2Close(state: H2State, actions: ArrayList<() -> Unit>): Boolean {
+internal fun advanceH2Close(state: H2State, actions: ArrayList<HttpAction>): Boolean {
     if (!state.transportClosing) {
         state.transportClosing = true
         for (stream in state.streams.values) stopH2Idle(stream, actions)
@@ -77,7 +77,7 @@ internal fun advanceH2Close(state: H2State, actions: ArrayList<() -> Unit>): Boo
 private fun startH2Close(state: H2State) {
     val job = state.ownerJob!!
     val loop = state.loop
-    context(job) { context(loop) { startCoroutine<Unit>(suspend { state.owner.close() }, H2CloseCompletion(state)) } }
+    handle(Context(job)) { handle(Context(loop)) { startCoroutine<Unit>(suspend { state.owner.close() }, H2CloseCompletion(state)) } }
 }
 
 private class H2CloseCompletion(val state: H2State) : Continuation<Unit> {

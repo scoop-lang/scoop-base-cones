@@ -2,7 +2,7 @@ package scoop.http.asyncio
 
 import scoop.http.*
 
-internal fun advanceWsInput(state: WsState, actions: ArrayList<() -> Unit>): Boolean {
+internal fun advanceWsInput(state: WsState, actions: ArrayList<HttpAction>): Boolean {
     if (state.inputBusy || state.inputFailed || present(state.peerClose)) return false
     var changed = false
     while (!state.closing && !present(state.peerClose)) {
@@ -42,7 +42,7 @@ internal fun wsInputBlocked(state: WsState): Boolean {
     return present(message.data) || (message.ended && !message.taken)
 }
 
-private fun deliverWsInput(state: WsState, actions: ArrayList<() -> Unit>): Boolean {
+private fun deliverWsInput(state: WsState, actions: ArrayList<HttpAction>): Boolean {
     if (!present(state.incoming)) return false
     val message = state.incoming!!
     var changed = false
@@ -79,7 +79,7 @@ private fun deliverWsInput(state: WsState, actions: ArrayList<() -> Unit>): Bool
     return changed
 }
 
-private fun receiveWsEvent(state: WsState, event: WebSocketFrameEvent, actions: ArrayList<() -> Unit>) {
+private fun receiveWsEvent(state: WsState, event: WebSocketFrameEvent, actions: ArrayList<HttpAction>) {
     when (event) {
         case FrameStarted(val head) -> {
             state.frameFinal = head.isFinal
@@ -122,7 +122,7 @@ private fun receiveWsEvent(state: WsState, event: WebSocketFrameEvent, actions: 
     }
 }
 
-private fun matchWsPong(state: WsState, bytes: Array<Byte>, actions: ArrayList<() -> Unit>) {
+private fun matchWsPong(state: WsState, bytes: Array<Byte>, actions: ArrayList<HttpAction>) {
     if (!present(state.writer) || !state.writer!!.prepared) return
     val request = state.writer!!
     when (request.action) {

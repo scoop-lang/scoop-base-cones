@@ -36,7 +36,7 @@ public class WebSocketOptionsBuilder internal constructor() {
     /** Rejects an upgrade when none of the configured protocols was offered. */
     public var requireProtocol: Boolean = false
     /** Receives every original Origin field; absence, duplicates and invalid values remain explicit. */
-    public var originAllowed: (List<HttpField>) -> Boolean = { _ -> true }
+    public var originAllowed: (List<HttpField>) -> Boolean !{Throw<Throwable>} = { _ -> true }
     /** Bounded frame buffers and the finite WebSocket close deadline. */
     public var session: WebSocketSessionOptions = webSocketSessionOptions()
     /** Optional compression response policy; unmatched offers leave compression disabled. */

@@ -142,7 +142,7 @@ private class AsyncSocks5LifecycleTest {
             val scope = this;
             val tunnel = AsyncSocks5Tunnel.takeOwnership(script, socks5IpTarget())
             val foreign: EventLoop = eventLoop()
-            context(foreign) {
+            handle(Context(foreign)) {
                 try {
                     tunnel.flush();
                     fail()

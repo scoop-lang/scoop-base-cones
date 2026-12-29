@@ -104,14 +104,14 @@ public fun Path.delete() {
 }
 
 @Extern(name = "scoop_platform_path_mkdir_result")
-private fun nativePathMkdir(path: Ptr<Byte>, mode: Int): NativeFileResult
+private fun nativePathMkdir(path: Ptr<Byte>, mode: Int): NativeFileResult !{}
 
 @Extern(name = "scoop_platform_path_delete_result")
-private fun nativePathDelete(path: Ptr<Byte>): NativeFileResult
+private fun nativePathDelete(path: Ptr<Byte>): NativeFileResult !{}
 
 @Extern(name = "scoop_platform_path_move_result")
 private fun nativePathMove(
     source: Ptr<Byte>,
     destination: Ptr<Byte>,
     replace: Boolean
-): NativeFileResult
+): NativeFileResult !{}

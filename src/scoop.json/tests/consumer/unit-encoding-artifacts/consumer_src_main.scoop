@@ -16,8 +16,11 @@ private fun check(value: Boolean, code: Int, location: SourceLocation = currentS
     assertTrue(value, location = location)
 }
 
-private class UsesReference(private val body: (Unit, Encoder) -> Unit) : ValueEncoder<Unit> {
-    public override fun encode(value: Unit, encoder: Encoder) { body(value, encoder) }
+private class UsesReference(private val body: (Unit, Encoder) -> Unit !{Throw<Throwable>}) :
+    ValueEncoder<Unit> {
+    public override fun encode(value: Unit, encoder: Encoder) {
+        body(value, encoder)
+    }
 }
 
 private fun exerciseConsumer() {
@@ -34,11 +37,12 @@ private fun exerciseConsumer() {
     check(Json.encodeToString(makeBox(Unit), boxCodec) == "{\"value\":null}", 8)
     check(Json.encodeToString(Unit, UsesReference(unitEncoder())) == "null", 9)
     check(Json.decodeFromString("null", UnitDecoder) == Unit, 10)
-
 }
 
 @Test
 private class ConsumerTests {
     @Test
-    fun behavior() { exerciseConsumer() }
+    fun behavior() {
+        exerciseConsumer()
+    }
 }

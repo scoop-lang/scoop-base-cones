@@ -11,7 +11,7 @@ import scoop.platform.concurrent.ThreadAttributes
  */
 @Unsafe
 public fun ThreadAttributes.withPthreadAttributes(
-    configure: (Ptr<Unit>) -> Int
+    configure: (Ptr<Unit>) -> Int !{Throw<Throwable>}
 ): ThreadAttributes = ThreadAttributes(
     name, stackSize, priority, cpuAffinity, onStart,
     Some(
@@ -24,4 +24,4 @@ public fun ThreadAttributes.withPthreadAttributes(
 )
 
 @Extern(name = "scoop_platform_pthread_attributes")
-private fun pthreadAttributes(settings: Ptr<Unit>): Ptr<Unit>
+private fun pthreadAttributes(settings: Ptr<Unit>): Ptr<Unit> !{}

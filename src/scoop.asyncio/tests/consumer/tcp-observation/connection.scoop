@@ -36,14 +36,11 @@ internal fun tcpTraceConnection(mode: String, host: String) {
                         }
                     }
                 )
-        if (!success)
-            listener.close()
-        val running =
-            scope.launch suspend {
-                val caller = currentJobOrNone()!!
-                val callback: (TcpConnectEvent) -> Unit =
-                    {
-                        event ->
+            if (!success) listener.close()
+            val running = scope
+                .launch suspend {
+                    val caller = currentJobOrNone()!!
+                    val callback: (TcpConnectEvent) -> Unit !{Throw<Throwable>} = { event ->
                         assertEquals("connection", tcpTraceMarker())
                         state.events.add(event)
                         if (
@@ -85,7 +82,7 @@ internal fun tcpTraceConnection(mode: String, host: String) {
                             else
                                 Some(callback)
                     }
-                context(TcpTraceMarker("connection")) {
+                handle(Context(TcpTraceMarker("connection"))) {
                     if (success) {
                         loop.connectTcp(OsString.fromString(host), port, options).useAsync suspend {
                             stream -> assertEquals(port, stream.peerAddress.port)

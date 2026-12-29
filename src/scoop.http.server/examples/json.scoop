@@ -1,5 +1,5 @@
-//! dep: scoop:scoop.asyncio:0.1.2
-//! dep: scoop:scoop.http.server:0.1.1
+//! dep: scoop:scoop.asyncio:0.1.4
+//! dep: scoop:scoop.http.server:0.1.3
 
 import scoop.asyncio.*
 import scoop.http.server.*

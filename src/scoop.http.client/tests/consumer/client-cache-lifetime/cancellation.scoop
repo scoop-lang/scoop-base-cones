@@ -52,7 +52,7 @@ internal fun cacheCancellation(
         val executing =
             scope.launch suspend {
                 try {
-                    context(CacheMarker("cache-context")) {
+                    handle(Context(CacheMarker("cache-context"))) {
                         val options =
                             httpCallOptions {
                                 this.timeouts =

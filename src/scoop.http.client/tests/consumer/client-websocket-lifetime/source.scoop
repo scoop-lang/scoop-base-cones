@@ -70,7 +70,7 @@ internal fun clientWsSourceStop(trust: TrustStore, mode: String, child: Boolean,
         val sending =
             scope.launch suspend {
                 try {
-                    context(ClientWsMarker("source")) {
+                    handle(Context(ClientWsMarker("source"))) {
                         session.send(WebSocketMessageType.Binary, source)
                     }
                 }

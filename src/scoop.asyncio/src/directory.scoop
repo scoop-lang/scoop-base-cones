@@ -10,7 +10,7 @@ public interface AsyncDirectoryEntries: AsyncCloseable {
     /**
      * Returns the next directory entry, or None when the cursor is exhausted.
      */
-    public suspend fun next(): DirectoryEntry?
+    public suspend fun next(): DirectoryEntry? !{Context<EventLoop>, Throw<Throwable>}
 }
 
 internal class WorkerDirectory(private val owner: OwnedDirectory): AsyncDirectoryEntries {
@@ -112,4 +112,4 @@ internal suspend fun openDirectoryOnLoop(loop: LoopOwner, path: Path): AsyncDire
 }
 
 @Extern(name = "scoop_io_directory_open")
-private fun nativeDirectoryOpen(loop: Ptr<Unit>, id: Long, path: Ptr<Byte>): Int
+private fun nativeDirectoryOpen(loop: Ptr<Unit>, id: Long, path: Ptr<Byte>): Int !{}

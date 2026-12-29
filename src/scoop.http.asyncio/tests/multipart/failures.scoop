@@ -95,7 +95,7 @@ private class MultipartSourceFailureTests {
                 }
             cancelled.join()
             expectMessageFailure<IllegalStateException> suspend {
-                context(other) {
+                handle(Context(other)) {
                     source.nextPart()
                 }
             }

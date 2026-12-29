@@ -18,9 +18,12 @@ public struct MarkdownAttribute(val name: String, val value: String)
 /** Matches a token in mapped input; no I/O or document mutation occurs during parsing. */
 public interface MarkdownExtension {
     public val name: String
+        get() !{Throw<Throwable>}
     public val trigger: String
+        get() !{Throw<Throwable>}
     public val locations: MarkdownExtensionLocations
-    public fun parse(input: MarkdownExtensionInput, offset: Long): MarkdownExtensionMatch?
+        get() !{Throw<Throwable>}
+    public fun parse(input: MarkdownExtensionInput, offset: Long): MarkdownExtensionMatch? !{Throw<Throwable>}
 }
 
 /** All positions in this object are UTF-8 bytes in source.text, not in the original file. */

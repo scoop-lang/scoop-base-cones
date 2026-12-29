@@ -89,13 +89,13 @@ internal class WorkFence(private val loop: PlatformEventLoop) {
 }
 
 @Extern(name = "scoop_test_fence_create")
-private fun createFence(loop: Ptr<Unit>, id: Long, pool: UInt, spare: UInt): NativeCreated
+private fun createFence(loop: Ptr<Unit>, id: Long, pool: UInt, spare: UInt): NativeCreated !{}
 
 @Extern(name = "scoop_test_fence_wait")
-private fun waitFence(fence: Ptr<Unit>)
+private fun waitFence(fence: Ptr<Unit>) !{}
 
 @Extern(name = "scoop_test_fence_release")
-private fun releaseFence(fence: Ptr<Unit>)
+private fun releaseFence(fence: Ptr<Unit>) !{}
 
 // These tests use the default four-thread managed pool.
 internal fun testPoolSize(): UInt = 4u

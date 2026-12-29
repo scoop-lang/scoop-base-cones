@@ -17,73 +17,83 @@ public interface EventLoop {
      */
     /** The active owner executor. Access before startup or after its termination is rejected. */
     public val executor: CoroutineExecutor
+        get() !{Throw<Throwable>}
     /**
      * Suspends for a nonnegative duration and follows current-job cancellation.
      */
-    public suspend fun sleep(duration: Duration)
+    public suspend fun sleep(duration: Duration) !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Schedules one owner-thread notification without creating a coroutine. None means elapsed;
      * an error reports timer failure. Disposal or current-job cancellation suppresses an unselected
      * notification. The callback does not inherit Context and must not block the owner.
      */
-    public fun schedule(duration: Duration, completion: (Throwable?) -> Unit): Disposable
+    public fun schedule(
+        duration: Duration,
+        completion: (Throwable?) -> Unit !{Throw<Throwable>}
+    ): Disposable !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Resolves the host and port, optionally restricted to one address family.
      */
     public suspend fun resolve(host: OsString, port: Int, family: AddressFamily? = None): Array<
         SocketAddress
-    >
+    > !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Opens an owned asynchronous file using explicit access, creation, and truncation options.
      */
     public suspend fun openFile(path: Path, options: OpenOptions = OpenOptions()): AsyncFile
+        !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Opens an owned asynchronous terminal handle.
      */
-    public suspend fun openTty(): AsyncTty
+    public suspend fun openTty(): AsyncTty !{Context<EventLoop>, Throw<Throwable>}
     /** Launches a child on an owned pseudoterminal using cell dimensions. */
     public suspend fun spawnPty(
         command: Command,
         columns: Long,
         rows: Long,
         searchPath: Boolean = false
-    ): AsyncPty
+    ): AsyncPty !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Queries filesystem metadata, optionally following symbolic links.
      */
     public suspend fun metadata(path: Path, followLinks: Boolean = true): FileMetadata
+        !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Moves a filesystem entry, replacing the destination only when requested.
      */
     public suspend fun moveFile(source: Path, destination: Path, replaceExisting: Boolean = false)
+        !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Deletes the selected filesystem entry.
      */
-    public suspend fun deleteFile(path: Path)
+    public suspend fun deleteFile(path: Path) !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Creates missing parent directories with the requested mode, subject to the process umask.
      */
     public suspend fun createDirectories(path: Path, mode: Int = 0x1ff)
+        !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Creates a unique temporary file and returns both its path and open handle.
      */
     public suspend fun createTempFile(
         parent: Path? = None,
         prefix: String = "scoop-"
-    ): TemporaryFile
+    ): TemporaryFile !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Opens an owned directory enumeration cursor.
      */
     public suspend fun openDirectory(path: Path): AsyncDirectoryEntries
+        !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Binds an owned UDP socket, optionally enabling address reuse.
      */
     public suspend fun bindUdp(
         address: SocketAddress,
         reuseAddress: Boolean = false
-    ): AsyncUdpSocket
+    ): AsyncUdpSocket !{Context<EventLoop>, Throw<Throwable>}
     /** Connects to a single IP endpoint and returns an independently owned stream. */
     public suspend fun connectTcp(address: SocketAddress): AsyncTcpStream
+        !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Resolves both families and races addresses using this loop's resolve, connectTcp and sleep.
      * The caller owns the winning stream.
@@ -92,7 +102,7 @@ public interface EventLoop {
         host: OsString,
         port: Int,
         options: TcpConnectOptions = tcpConnectOptions()
-    ): AsyncTcpStream = connectTcpHost(this, host, port, options)
+    ): AsyncTcpStream !{Context<EventLoop>, Throw<Throwable>} = connectTcpHost(this, host, port, options)
     /**
      * Binds and listens for TCP connections with the requested backlog and address-reuse setting.
      */
@@ -100,5 +110,5 @@ public interface EventLoop {
         address: SocketAddress,
         backlog: Int = 128,
         reuseAddress: Boolean = false
-    ): AsyncTcpListener
+    ): AsyncTcpListener !{Context<EventLoop>, Throw<Throwable>}
 }

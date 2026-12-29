@@ -10,7 +10,8 @@ public class AsyncRuntimeBuilder public constructor() : WorkerThreadBuilder() {
     /** Number of coroutine workers; initially the logical processor count. */
     public var workers: Int = defaultRuntimeWorkers()
     private var blockingThreads: Int = 4
-    private var blockingAttributes = BlockingPoolBuilder().snapshotThreadAttributes()
+    private var blockingAttributes: (Int) -> ThreadAttributes !{Throw<Throwable>} =
+        BlockingPoolBuilder().snapshotThreadAttributes()
 
     /**
      * Replaces the configuration of the pool shared by coroutine and I/O work.
@@ -38,9 +39,9 @@ public class AsyncRuntimeBuilder public constructor() : WorkerThreadBuilder() {
 
 internal struct AsyncRuntimeConfig(
     val workers: Int,
-    val attributes: (Int) -> ThreadAttributes,
+    val attributes: (Int) -> ThreadAttributes !{Throw<Throwable>},
     val blockingThreads: Int,
-    val blockingAttributes: (Int) -> ThreadAttributes
+    val blockingAttributes: (Int) -> ThreadAttributes !{Throw<Throwable>}
 )
 
 private fun defaultRuntimeWorkers(): Int {

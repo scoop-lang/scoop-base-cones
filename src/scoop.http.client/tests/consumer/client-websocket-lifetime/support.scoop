@@ -35,8 +35,8 @@ internal class ClientWsFailure {
 
 internal class ClientWsMarker(val value: String)
 
-context(marker: ClientWsMarker)
-internal fun clientWsMarker(): String = marker.value
+internal fun clientWsMarker(): String =
+    (askOrNone<Context<ClientWsMarker>>() ?: throw MissingContextException(None)).value
 
 internal fun <T> clientWsPresent(value: T?): Boolean =
     when (value) {

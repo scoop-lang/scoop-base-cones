@@ -8,10 +8,10 @@ internal class MessageIo<T>(
     endpoint: T,
     var owner: AsyncCloseable?,
     val loop: EventLoop,
-    cleanup: () -> Unit
+    cleanup: HttpAction
 ) {
     var endpoint: T? = Some(endpoint)
-    var cleanup: (() -> Unit)? = Some(cleanup)
+    var cleanup: HttpAction? = Some(cleanup)
     val lock: HttpLock = HttpLock()
     var running: Boolean = false
     var active: Job? = None

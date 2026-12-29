@@ -25,7 +25,7 @@ internal suspend fun acceptH2(state: H2State): Http2IncomingRequest? {
 internal suspend fun receiveH2Response(state: H2State, stream: H2Stream): HttpResponseHead {
     val job = httpJob(state.loop, true)
     return suspendCoroutine<HttpResponseHead> { continuation ->
-        val actions = ArrayList<() -> Unit>()
+        val actions = ArrayList<HttpAction>()
         val waiting = state.lock.withLock {
             job.ensureActive()
             if (state.session.role != HttpRole.Client) throw IllegalStateException(Some("only HTTP/2 clients receive responses"))
@@ -51,7 +51,7 @@ internal suspend fun receiveH2Response(state: H2State, stream: H2Stream): HttpRe
     }
 }
 
-internal fun finishH2Accept(state: H2State, actions: ArrayList<() -> Unit>): Boolean {
+internal fun finishH2Accept(state: H2State, actions: ArrayList<HttpAction>): Boolean {
     val wait = state.accepting ?: return false
     if (state.requests.size == 0L && !state.acceptingEnded) return false
     state.accepting = None

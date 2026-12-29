@@ -103,8 +103,10 @@ internal class RuntimeEventLoop private constructor(count: Int) :
         sleepOnLoop(owner(), duration)
     }
     /** Schedules completion on the caller's physical loop owner and returns its cancellation handle. */
-    public override fun schedule(duration: Duration, completion: (Throwable?) -> Unit): Disposable =
-        scheduleOnLoop(owner(), duration, completion)
+    public override fun schedule(
+        duration: Duration,
+        completion: (Throwable?) -> Unit !{Throw<Throwable>}
+    ): Disposable = scheduleOnLoop(owner(), duration, completion)
     /** Resolves the host and port using the caller's event-loop owner. */
     public override suspend fun resolve(host: OsString, port: Int, family: AddressFamily?): Array<
         SocketAddress

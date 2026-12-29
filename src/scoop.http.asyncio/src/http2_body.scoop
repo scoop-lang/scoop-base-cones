@@ -8,7 +8,7 @@ internal suspend fun h2BodyRequest(state: H2State, stream: H2Stream, kind: H2Bod
     buffer: NativeByteBuffer?, count: Long, prepare: () -> Unit): Long {
     val job = httpJob(state.loop, true)
     return suspendCoroutine<Long> { continuation ->
-        val actions = ArrayList<() -> Unit>()
+        val actions = ArrayList<HttpAction>()
         val operation = state.lock.withLock {
             job.ensureActive()
             if (present(stream.failure)) throw stream.failure!!
@@ -58,14 +58,14 @@ internal fun readH2Available(state: H2State, stream: H2Stream, buffer: NativeByt
 }
 
 internal fun finishH2Body(state: H2State, stream: H2Stream, entry: H2BodyOperation,
-    count: Long, failure: Throwable?, actions: ArrayList<() -> Unit>) {
+    count: Long, failure: Throwable?, actions: ArrayList<HttpAction>) {
     if (entry.kind == H2BodyKind.Read) stream.reader = None else stream.writer = None
     entry.buffer = None
     if (present(failure)) failH2Wait(entry.wait, failure!!, actions) else succeedH2Wait(entry.wait, count, actions)
     retireH2Stream(state, stream, actions)
 }
 
-internal fun finishH2Operations(state: H2State, actions: ArrayList<() -> Unit>): Boolean {
+internal fun finishH2Operations(state: H2State, actions: ArrayList<HttpAction>): Boolean {
     var changed = finishH2Accept(state, actions)
     for (stream in state.streams.values.toMutableList()) {
         if (present(stream.responseWaiter) && stream.responses.size != 0L) {

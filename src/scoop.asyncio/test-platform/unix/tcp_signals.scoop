@@ -106,28 +106,28 @@ private class AsyncTcpSignalTest {
 }
 
 @Extern(name = "signal")
-private fun signalInstall(number: Int, handler: FunPtr<(Int) -> Unit>?): FunPtr<(Int) -> Unit>?
+private fun signalInstall(number: Int, handler: FunPtr<(Int) -> Unit>?): FunPtr<(Int) -> Unit>? !{}
 
 @Extern(name = "pthread_sigmask")
-private fun signalMask(how: Int, set: Ptr<Byte>?, old: Ptr<Byte>?): Int
+private fun signalMask(how: Int, set: Ptr<Byte>?, old: Ptr<Byte>?): Int !{}
 
 @Extern(name = "sigemptyset")
-private fun signalEmpty(set: Ptr<Byte>): Int
+private fun signalEmpty(set: Ptr<Byte>): Int !{}
 
 @Extern(name = "sigaddset")
-private fun signalAdd(set: Ptr<Byte>, number: Int): Int
+private fun signalAdd(set: Ptr<Byte>, number: Int): Int !{}
 
 @Extern(name = "sigismember")
-private fun signalMember(set: Ptr<Byte>, number: Int): Int
+private fun signalMember(set: Ptr<Byte>, number: Int): Int !{}
 
 @Extern(name = "sigpending")
-private fun signalPending(set: Ptr<Byte>): Int
+private fun signalPending(set: Ptr<Byte>): Int !{}
 
 @Extern(name = "sigwait")
-private fun signalWait(set: Ptr<Byte>, number: Ptr<Int>): Int
+private fun signalWait(set: Ptr<Byte>, number: Ptr<Int>): Int !{}
 
 @Extern(name = "raise")
-private fun signalRaise(number: Int): Int
+private fun signalRaise(number: Int): Int !{}
 
 @Extern(name = "scoop_test_socket_break_output")
-private fun nativeBreakOutput(endpoint: Ptr<Unit>): Int
+private fun nativeBreakOutput(endpoint: Ptr<Unit>): Int !{}

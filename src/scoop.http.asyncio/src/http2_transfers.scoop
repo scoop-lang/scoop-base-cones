@@ -4,7 +4,7 @@ import scoop.asyncio.IoClosedException
 import scoop.platform.io.WriteZeroException
 import scoop.platform.time.MonotonicTimeSource
 
-internal fun planH2Transfers(state: H2State, actions: ArrayList<() -> Unit>): Boolean {
+internal fun planH2Transfers(state: H2State, actions: ArrayList<HttpAction>): Boolean {
     var changed = false
     if (!state.outputBusy) {
         if (state.output.readableBytes == 0L && !present(state.primary) && selectH2Flush(state)) {
@@ -57,7 +57,7 @@ private fun startH2Transfer(state: H2State, input: Boolean, count: Long) {
     if (state.lock.withLock { state.closing }) { completion.resume(0L); return }
     val job = state.ownerJob!!
     val loop = state.loop
-    context(job) { context(loop) {
+    handle(Context(job)) { handle(Context(loop)) {
         startCoroutine<Long>(suspend {
             if (input) state.transport.readInto(state.input, count) else state.transport.writeFrom(state.output, count)
         }, completion)
@@ -68,7 +68,7 @@ private class H2TransferCompletion(val state: H2State, val input: Boolean, val r
     public override fun resume(value: Long) { finish(value, None) }
     public override fun resumeWithException(exception: Throwable) { finish(0L, Some(exception)) }
     private fun finish(count: Long, failure: Throwable?) {
-        val actions = ArrayList<() -> Unit>()
+        val actions = ArrayList<HttpAction>()
         state.lock.withLock {
             if (input) state.inputBusy = false else state.outputBusy = false
             if (!state.closing) {
@@ -114,14 +114,14 @@ private fun startH2Flush(state: H2State) {
     if (state.lock.withLock { state.closing }) { completion.resume(Unit); return }
     val job = state.ownerJob!!
     val loop = state.loop
-    context(job) { context(loop) { startCoroutine<Unit>(suspend { state.transport.flush() }, completion) } }
+    handle(Context(job)) { handle(Context(loop)) { startCoroutine<Unit>(suspend { state.transport.flush() }, completion) } }
 }
 
 private class H2FlushCompletion(val state: H2State) : Continuation<Unit> {
     public override fun resume(value: Unit) { finish(None) }
     public override fun resumeWithException(exception: Throwable) { finish(Some(exception)) }
     private fun finish(failure: Throwable?) {
-        val actions = ArrayList<() -> Unit>()
+        val actions = ArrayList<HttpAction>()
         state.lock.withLock {
             state.outputBusy = false
             state.outputDirty = false

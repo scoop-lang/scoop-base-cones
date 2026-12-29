@@ -30,7 +30,7 @@ private class SseSourceFailureTests {
                 }
             cancelled.join()
             expectMessageFailure<IllegalStateException> suspend {
-                context(other) {
+                handle(Context(other)) {
                     source.next()
                 }
             }

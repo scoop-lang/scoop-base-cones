@@ -22,7 +22,7 @@ private class DarwinNotificationTest {
 }
 
 @Extern(name = "scoop_test_darwin_notification_burst")
-private fun testNotificationBurst(): Int
+private fun testNotificationBurst(): Int !{}
 
 @Extern(name = "scoop_test_darwin_notification_race")
-private fun testNotificationRace(): Int
+private fun testNotificationRace(): Int !{}

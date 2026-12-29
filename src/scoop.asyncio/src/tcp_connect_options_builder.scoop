@@ -45,7 +45,7 @@ public class TcpConnectOptionsBuilder internal constructor() {
     /** Optional deadline shared by all attempts, starting at the first candidate. */
     public var connectTimeout: Duration? = None
     /** Optional callback receiving connection trace events. */
-    public var onEvent: ((TcpConnectEvent) -> Unit)? = None
+    public var onEvent: ((TcpConnectEvent) -> Unit !{Throw<Throwable>})? = None
     internal fun snapshot(): TcpConnectOptions = TcpConnectOptions(
         resolutionDelay,
         attemptDelay,

@@ -48,7 +48,7 @@ private class HttpClientHttp1Test {
                             }
                         }
                     val client =
-                        context(BodyTestContext("client")) {
+                        handle(Context(BodyTestContext("client"))) {
                             HttpClient.open(scope, clientTestConfig(trust))
                         }
                     try {
@@ -69,7 +69,7 @@ private class HttpClientHttp1Test {
                                         calls.add("observed")
                                     }
                             }
-                        context(BodyTestContext("request")) {
+                        handle(Context(BodyTestContext("request"))) {
                             client.withResponse(
                                 httpRequest(clientTestUrl(listener, "/actual?q=1#fragment")) {
                                     this.method = "POST"

@@ -137,16 +137,16 @@ private fun isolatedWork(client: TlsEngine): IsolatedVerification =
     }
 
 @Extern(name = "scoop_test_tls_isolated_work_new")
-private fun newIsolated(work: Ptr<Unit>, root: ULong): Ptr<Unit>
+private fun newIsolated(work: Ptr<Unit>, root: ULong): Ptr<Unit> !{}
 
 @Extern(name = "scoop_test_tls_isolated_work_result")
-private fun isolatedResult(work: Ptr<Unit>): Ptr<Unit>
+private fun isolatedResult(work: Ptr<Unit>): Ptr<Unit> !{}
 
 @Extern(name = "scoop_test_tls_isolated_work_run")
-private fun isolatedRun(work: Ptr<Unit>)
+private fun isolatedRun(work: Ptr<Unit>) !{}
 
 @Extern(name = "scoop_test_tls_isolated_work_free")
-private fun isolatedFree(work: Ptr<Unit>)
+private fun isolatedFree(work: Ptr<Unit>) !{}
 
 private class IsolatedVerification(val pointer: Ptr<Unit>): Closeable {
     fun run() {

@@ -4,18 +4,18 @@ import scoop.collections.HashSet
 
 /** Writes one record as complete named database values. */
 public interface RowWriter<T> {
-    public fun writeRow(value: T, row: RowBuilder)
+    public fun writeRow(value: T, row: RowBuilder) !{Throw<Throwable>}
 }
 
 /** Reads one record by column name. Call finish before construction to check for unknown columns early. */
 public interface RowReader<T> {
-    public fun readRow(row: RowInput): T
+    public fun readRow(row: RowInput): T !{Throw<Throwable>}
 }
 
 /** Chooses the database representation of a single application value. */
 public interface ColumnCodec<T> {
-    public fun toValue(value: T): RowValue
-    public fun fromValue(cell: RowCell): T
+    public fun toValue(value: T): RowValue !{Throw<Throwable>}
+    public fun fromValue(cell: RowCell): T !{Throw<Throwable>}
 }
 
 @Target([AnnotationTarget.Field, AnnotationTarget.Property])

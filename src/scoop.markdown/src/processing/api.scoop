@@ -2,9 +2,9 @@ package scoop.markdown
 
 /** Application I/O adapter. Versions change whenever the UTF-8 resource contents change. */
 public interface MarkdownResourceResolver {
-    public fun resolve(baseUri: String, reference: String): String
-    public fun version(uri: String): String?
-    public fun read(uri: String): MarkdownResourceData
+    public fun resolve(baseUri: String, reference: String): String !{Throw<Throwable>}
+    public fun version(uri: String): String? !{Throw<Throwable>}
+    public fun read(uri: String): MarkdownResourceData !{Throw<Throwable>}
 }
 
 /** Contents and version from the same completed read. */
@@ -55,7 +55,8 @@ public enum MarkdownProcessingResult {
 /** A statically registered, synchronous content processor for one extension name. */
 public interface MarkdownProcessor {
     public val name: String
-    public fun process(input: MarkdownProcessingInput): MarkdownProcessingResult
+        get() !{Throw<Throwable>}
+    public fun process(input: MarkdownProcessingInput): MarkdownProcessingResult !{Throw<Throwable>}
 }
 
 /** Current directive syntax and its containing resource context, supplied to a processor. */

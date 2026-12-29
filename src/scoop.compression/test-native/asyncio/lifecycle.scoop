@@ -117,7 +117,7 @@ private class AsyncCompressionLifecycleTests {
                     buffer ->
                     val other: EventLoop = eventLoop()
                     expectAsyncCompressionFailure<IllegalStateException> suspend {
-                        context(other) {
+                        handle(Context(other)) {
                             source.readInto(buffer, 1L)
                         }
                     }

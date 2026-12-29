@@ -24,4 +24,4 @@ public fun systemCertificatePem(template: String = serverPem(), expired: Boolean
     }
 
 @Extern(name = "scoop_test_tls_short_certificate")
-private fun shortCertificate(leaf: ULong, root: ULong, key: ULong, expired: Int): CryptoResult
+private fun shortCertificate(leaf: ULong, root: ULong, key: ULong, expired: Int): CryptoResult !{}

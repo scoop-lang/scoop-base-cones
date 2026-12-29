@@ -1,22 +1,25 @@
 package scoop.db
 
 import scoop.asyncio.AsyncCloseable
+import scoop.asyncio.EventLoop
 import scoop.time.Duration
 
 /** A logical database resource. Close waits for owned local work and resources to retire. */
 public interface Connection : AsyncCloseable {
     public val isClosed: Boolean
+        get() !{Throw<Throwable>}
 }
 
 /** Creates independently owned logical connections without taking ownership of them. */
 public interface DataSource<C : Connection> {
-    public suspend fun connect(options: DbCallOptions = DbCallOptions()): C
+    public suspend fun connect(options: DbCallOptions = DbCallOptions()): C !{Context<EventLoop>, Throw<Throwable>}
 }
 
 /** A single-consumer, pull-driven stream whose delivered values outlive the stream. */
 public interface ResultStream<T> : AsyncCloseable {
     public val isClosed: Boolean
-    public suspend fun next(options: DbCallOptions = DbCallOptions()): T?
+        get() !{Throw<Throwable>}
+    public suspend fun next(options: DbCallOptions = DbCallOptions()): T? !{Context<EventLoop>, Throw<Throwable>}
 }
 
 /** A relative deadline for one call, including queueing and any internal continuation pages. */

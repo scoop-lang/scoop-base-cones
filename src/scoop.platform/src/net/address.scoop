@@ -220,7 +220,7 @@ internal fun decimal(text: String): UInt {
 }
 
 @Extern(name = "scoop_platform_ip_parse")
-private fun nativeParse(text: Ptr<Byte>): NativeSocketAddress
+private fun nativeParse(text: Ptr<Byte>): NativeSocketAddress !{}
 
 @Extern(name = "scoop_platform_ip_format")
-private fun nativeFormat(address: NativeSocketAddress, text: Ptr<Byte>): Int
+private fun nativeFormat(address: NativeSocketAddress, text: Ptr<Byte>): Int !{}

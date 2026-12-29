@@ -132,7 +132,7 @@ public class ConditionVariable public constructor(
 }
 
 @Extern(name = "scoop_platform_condition_create", captureErrno = true)
-private fun nativeConditionCreate(): (Ptr<Unit>?, Int)
+private fun nativeConditionCreate(): (Ptr<Unit>?, Int) !{}
 
 @Extern(name = "scoop_platform_condition_wait")
 private fun nativeConditionWait(
@@ -141,10 +141,10 @@ private fun nativeConditionWait(
     timed: Boolean,
     seconds: Long,
     nanoseconds: Int
-): NativeSyncResult
+): NativeSyncResult !{}
 
 @Extern(name = "scoop_platform_condition_signal")
-private fun nativeConditionSignal(condition: Ptr<Unit>, all: Boolean): NativeSyncResult
+private fun nativeConditionSignal(condition: Ptr<Unit>, all: Boolean): NativeSyncResult !{}
 
 @Extern(name = "scoop_platform_condition_destroy")
-private fun nativeConditionDestroy(condition: Ptr<Unit>): NativeSyncResult
+private fun nativeConditionDestroy(condition: Ptr<Unit>): NativeSyncResult !{}

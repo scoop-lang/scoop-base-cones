@@ -42,7 +42,7 @@ public class HttpSseReconnectOptionsBuilder internal constructor() {
     /** Optional maximum reconnect count; None leaves the count unbounded. */
     public var maxReconnects: Long? = None
     /** Suspend callback receiving the next reconnect decision. */
-    public var onReconnect: suspend (HttpSseReconnect) -> Unit = suspend { _ -> }
+    public var onReconnect: suspend (HttpSseReconnect) -> Unit !{Context<EventLoop>, Throw<Throwable>} = suspend { _ -> }
     internal fun snapshot(): HttpSseReconnectOptions = HttpSseReconnectOptions(
         initialDelay,
         maxDelay,

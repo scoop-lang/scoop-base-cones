@@ -60,7 +60,7 @@ public class ConsoleLogProvider public constructor(
     private val stream: ConsoleStream = ConsoleStream.Stderr,
     private val minLevel: LogLevel = LogLevel.Info,
     private val clock: Clock = SystemClock,
-    private val format: (LogRecord, Instant) -> String = ::defaultConsoleLogFormat
+    private val format: (LogRecord, Instant) -> String !{Throw<Throwable>} = ::defaultConsoleLogFormat
 ) : LogProvider {
     /** Enables all targets at or above the configured minimum severity. */
     public override fun isEnabled(level: LogLevel, target: String): Boolean = severity(level) >=

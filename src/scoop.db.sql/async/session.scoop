@@ -1,33 +1,37 @@
 package scoop.db.sql
 
 import scoop.asyncio.AsyncCloseable
+import scoop.asyncio.EventLoop
 import scoop.db.*
 import scoop.db.row.*
 
 /** Optional SQL capability; it does not prescribe an interface for non-SQL databases. */
 public interface SqlSession {
-    public suspend fun prepare(sql: String, options: DbCallOptions = DbCallOptions()): Statement
+    public suspend fun prepare(sql: String, options: DbCallOptions = DbCallOptions()): Statement !{Context<EventLoop>, Throw<Throwable>}
 }
 
 public interface SqlConnection : Connection, SqlSession {}
 
 public interface TransactionalSqlConnection : SqlConnection {
-    public suspend fun beginTransaction(options: DbCallOptions = DbCallOptions()): SqlTransaction
+    public suspend fun beginTransaction(options: DbCallOptions = DbCallOptions()): SqlTransaction !{Context<EventLoop>, Throw<Throwable>}
 }
 
 /** A reusable single-statement execution resource, owned by its connection or transaction. */
 public interface Statement : AsyncCloseable {
     public val isClosed: Boolean
+        get() !{Throw<Throwable>}
     public val parameters: Array<SqlParameterInfo>
+        get() !{Throw<Throwable>}
     public suspend fun execute(
         arguments: SqlArguments,
         options: DbCallOptions = DbCallOptions()
-    ): SqlResult
+    ): SqlResult !{Context<EventLoop>, Throw<Throwable>}
 }
 
 /** A row stream whose ordered column metadata is available even for an empty result. */
 public interface ResultSet : ResultStream<Row> {
     public val schema: RowSchema
+        get() !{Throw<Throwable>}
 }
 
 /** Result shape does not indicate whether the execution modified data. */

@@ -5,15 +5,14 @@ import scoop.test.*
 
 private class StartupContext(val value: Int)
 
-context(request: StartupContext)
-private fun startupValue(): Int = request.value
+private fun startupValue(): Int = contextOrNone<StartupContext>()!!.value
 
 @Test
 private class ThreadAttributesTest {
     @Test
     fun `defaults leave native settings alone and CPU sets are canonical`() {
         val called = AtomicBoolean(false)
-        val work: () -> Unit = { called.store(true) }
+        val work: () -> Unit !{} = { called.store(true) }
         Thread.start(work).join()
         assertTrue(called.load())
         val defaults = ThreadAttributes()
@@ -46,7 +45,7 @@ private class ThreadAttributesTest {
                 calls.fetchAdd(1)
             }
         }
-        context(StartupContext(7)) {
+        handle(Context(StartupContext(7))) {
             for (expected in 1..2) {
                 val runBody = AtomicBoolean(false)
                 val worker = Thread

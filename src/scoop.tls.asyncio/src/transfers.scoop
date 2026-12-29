@@ -3,7 +3,7 @@ package scoop.tls.asyncio
 import scoop.platform.io.WriteZeroException
 import scoop.tls.*
 
-internal fun planTransfers(state: TlsConnection, actions: ArrayList<() -> Unit>): Boolean {
+internal fun planTransfers(state: TlsConnection, actions: ArrayList<() -> Unit !{Throw<Throwable>}>): Boolean {
     try { return planAvailable(state, actions) }
     catch (error: Throwable) {
         terminate(state, Some(outputRequest(state)), error)
@@ -11,7 +11,7 @@ internal fun planTransfers(state: TlsConnection, actions: ArrayList<() -> Unit>)
     }
 }
 
-private fun planAvailable(state: TlsConnection, actions: ArrayList<() -> Unit>): Boolean {
+private fun planAvailable(state: TlsConnection, actions: ArrayList<() -> Unit !{Throw<Throwable>}>): Boolean {
     var changed = false
     if (!state.outputBusy) {
         if (state.output.readableBytes == 0L && state.engine.pendingOutput > 0L) {
@@ -52,7 +52,7 @@ private fun startTransfer(state: TlsConnection, entry: TlsRequest, input: Boolea
     if (closing) { completion.resume(0L); return }
     val job = entry.job
     val loop = state.loop
-    context(job) { context(loop) {
+    handle(Context(job)) { handle(Context(loop)) {
         startCoroutine<Long>(suspend {
             if (input) state.transport.readInto(state.input, count)
             else state.transport.writeFrom(state.output, count)
@@ -88,7 +88,7 @@ private class TransferCompletion(val state: TlsConnection, val entry: TlsRequest
 private fun startFlush(state: TlsConnection, entry: TlsRequest) {
     val job = entry.job
     val loop = state.loop
-    context(job) { context(loop) {
+    handle(Context(job)) { handle(Context(loop)) {
         startCoroutine<Unit>(suspend { state.transport.flush() }, FlushCompletion(state, entry))
     } }
 }

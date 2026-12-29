@@ -19,4 +19,4 @@ public val logicalProcessorCount: Long
 private struct NativeProcessorCount(val count: Long, val error: Int)
 
 @Extern(name = "scoop_platform_processor_count")
-private fun nativeProcessorCount(): NativeProcessorCount
+private fun nativeProcessorCount(): NativeProcessorCount !{}

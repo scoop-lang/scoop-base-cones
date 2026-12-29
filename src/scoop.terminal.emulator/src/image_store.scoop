@@ -47,7 +47,7 @@ internal struct ImageScroll(
 internal class TerminalImageStore(
     val memory: ImageMemory,
     private val tracking: TerminalTracking,
-    private val diagnostic: (String) -> Unit = {}
+    private val diagnostic: (String) -> Unit !{Throw<Throwable>} = {}
 ) : Closeable {
     private val resources = HashMap<Long, StoredImage>()
     private val placed = HashMap<Long, StoredImagePlacement>()
@@ -109,7 +109,7 @@ internal class TerminalImageStore(
         return clock
     }
 
-    fun palette(beforeAllocate: (Long) -> Unit = {}): SixelRegisters = when (shared) {
+    fun palette(beforeAllocate: (Long) -> Unit !{Throw<Throwable>} = {}): SixelRegisters = when (shared) {
         case Some(val palette) -> palette
 
         case None -> {

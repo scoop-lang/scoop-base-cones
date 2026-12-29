@@ -47,61 +47,61 @@ public fun peerIdentityData(identity: PeerIdentity): (Int, Array<Byte>) {
 @CLayout internal struct CertificateCheck(val code: Long, val depth: Int, val error: ULong)
 
 @Extern(name = "scoop_crypto_certificate_import")
-internal fun certificateImport(pem: Int, data: Ptr<Byte>, count: Long): CryptoResult
+internal fun certificateImport(pem: Int, data: Ptr<Byte>, count: Long): CryptoResult !{}
 
 @Extern(name = "scoop_crypto_certificate_export")
-internal fun certificateExport(handle: ULong, pem: Int): CryptoResult
+internal fun certificateExport(handle: ULong, pem: Int): CryptoResult !{}
 
 @Extern(name = "scoop_crypto_certificate_text")
-internal fun certificateText(handle: ULong, field: Int): CryptoResult
+internal fun certificateText(handle: ULong, field: Int): CryptoResult !{}
 
 @Extern(name = "scoop_crypto_certificate_time")
-internal fun certificateTime(handle: ULong, after: Int): CryptoResult
+internal fun certificateTime(handle: ULong, after: Int): CryptoResult !{}
 
 @Extern(name = "scoop_crypto_certificate_key")
-internal fun certificateKey(handle: ULong): CryptoResult
+internal fun certificateKey(handle: ULong): CryptoResult !{}
 
 @Extern(name = "scoop_crypto_certificate_signature")
-internal fun certificateSignature(handle: ULong, key: ULong): CryptoResult
+internal fun certificateSignature(handle: ULong, key: ULong): CryptoResult !{}
 
 @Extern(name = "scoop_crypto_certificate_free")
-internal fun certificateFree(handle: ULong)
+internal fun certificateFree(handle: ULong) !{}
 
 @Extern(name = "scoop_crypto_certificate_bundle_parse")
-internal fun certificateBundleParse(data: Ptr<Byte>, count: Long): CryptoResult
+internal fun certificateBundleParse(data: Ptr<Byte>, count: Long): CryptoResult !{}
 
 @Extern(name = "scoop_crypto_certificate_bundle_count")
-internal fun certificateBundleCount(handle: ULong): Int
+internal fun certificateBundleCount(handle: ULong): Int !{}
 
 @Extern(name = "scoop_crypto_certificate_bundle_get")
-internal fun certificateBundleGet(handle: ULong, index: Int): CryptoResult
+internal fun certificateBundleGet(handle: ULong, index: Int): CryptoResult !{}
 
 @Extern(name = "scoop_crypto_certificate_bundle_free")
-internal fun certificateBundleFree(handle: ULong)
+internal fun certificateBundleFree(handle: ULong) !{}
 
 @Extern(name = "scoop_crypto_certificate_names")
-internal fun certificateNames(handle: ULong): CryptoResult
+internal fun certificateNames(handle: ULong): CryptoResult !{}
 
 @Extern(name = "scoop_crypto_names_count")
-internal fun namesCount(handle: ULong): Int
+internal fun namesCount(handle: ULong): Int !{}
 
 @Extern(name = "scoop_crypto_name_kind")
-internal fun nameKind(handle: ULong, index: Int): Int
+internal fun nameKind(handle: ULong, index: Int): Int !{}
 
 @Extern(name = "scoop_crypto_name_bytes")
-internal fun nameBytes(handle: ULong, index: Int): CryptoResult
+internal fun nameBytes(handle: ULong, index: Int): CryptoResult !{}
 
 @Extern(name = "scoop_crypto_names_free")
-internal fun namesFree(handle: ULong)
+internal fun namesFree(handle: ULong) !{}
 
 @Extern(name = "scoop_crypto_store_new")
-internal fun storeNew(): CryptoResult
+internal fun storeNew(): CryptoResult !{}
 
 @Extern(name = "scoop_crypto_store_add")
-internal fun storeAdd(handle: ULong, certificate: ULong): CryptoResult
+internal fun storeAdd(handle: ULong, certificate: ULong): CryptoResult !{}
 
 @Extern(name = "scoop_crypto_store_free")
-internal fun storeFree(handle: ULong)
+internal fun storeFree(handle: ULong) !{}
 
 @Extern(name = "scoop_crypto_certificate_verify")
 internal fun certificateVerify(
@@ -114,7 +114,7 @@ internal fun certificateVerify(
     nameKind: Int,
     name: Ptr<Byte>?,
     nameSize: Long
-): CertificateCheck
+): CertificateCheck !{}
 
 @Extern(name = "scoop_crypto_verify_message")
-internal fun verifyMessage(code: Long): Ptr<Byte>
+internal fun verifyMessage(code: Long): Ptr<Byte> !{}

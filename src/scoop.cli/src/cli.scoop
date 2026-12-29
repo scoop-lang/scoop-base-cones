@@ -65,27 +65,27 @@ public struct CliEntry(
 /** Declares the argument layout and binds collected fields to an application value. */
 public interface CliArguments<T> {
     /** Returns the field layout used to collect command-line tokens. */
-    public fun entries(): Array<CliEntry>
+    public fun entries(): Array<CliEntry> !{Throw<Throwable>}
     /**
      * Builds the application value from the collected fields.
      *
      * @throws CliParseException If the collected fields cannot be bound or converted.
      * @throws Throwable If the application binding, value parser, or supplied writer throws.
      */
-    public fun bind(values: CliValues): T
+    public fun bind(values: CliValues): T !{Throw<Throwable>}
 }
 
 /** Declares how to collect and convert one field, including user-defined field types. */
 public interface CliValueParser<T> {
     /** Returns the token shape accepted by this value parser. */
-    public fun shape(): CliValueShape
+    public fun shape(): CliValueShape !{Throw<Throwable>}
     /**
      * Converts the collected field occurrences into this parser's value type.
      *
      * @throws CliParseException If the collected fields cannot be bound or converted.
      * @throws Throwable If the application binding, value parser, or supplied writer throws.
      */
-    public fun parseValue(values: CliFieldValues): T
+    public fun parseValue(values: CliFieldValues): T !{Throw<Throwable>}
 }
 
 /** The argv scan either produces an application value or requests help. */

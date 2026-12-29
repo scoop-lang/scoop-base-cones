@@ -36,13 +36,13 @@ internal class CookieFailure {
 
 internal class CookieMarker(val text: String)
 
-context(value: CookieMarker)
-internal fun cookieMarker(): String = value.text
+internal fun cookieMarker(): String =
+    (askOrNone<Context<CookieMarker>>() ?: throw MissingContextException(None)).text
 
 internal class CookieCallbacks(
     val storage: MemoryCookieJar = MemoryCookieJar(suffixes = PublicSuffixList.parse("com\n")),
-    private val loading: suspend (HttpRequest) -> Unit = suspend { _ -> },
-    private val saving: suspend (HttpRequest, HttpResponseHead) -> Unit = suspend { _, _ -> }
+    private val loading: suspend (HttpRequest) -> Unit !{Context<EventLoop>, Throw<Throwable>} = suspend { _ -> },
+    private val saving: suspend (HttpRequest, HttpResponseHead) -> Unit !{Context<EventLoop>, Throw<Throwable>} = suspend { _, _ -> }
 ): CookieJar {
     public override suspend fun load(request: HttpRequest): HttpCookieHeader {
         loading(request);

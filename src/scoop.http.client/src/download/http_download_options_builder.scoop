@@ -46,7 +46,7 @@ public class HttpDownloadOptionsBuilder internal constructor() {
      * Suspend callback for written-byte progress; it participates in cancellation and failure
      * cleanup.
      */
-    public var onProgress: suspend (HttpDownloadProgress) -> Unit = suspend { _ -> }
+    public var onProgress: suspend (HttpDownloadProgress) -> Unit !{Context<EventLoop>, Throw<Throwable>} = suspend { _ -> }
     internal fun snapshot(): HttpDownloadOptions = HttpDownloadOptions(
         replaceExisting,
         syncOnCommit,

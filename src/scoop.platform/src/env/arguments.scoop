@@ -21,8 +21,8 @@ public fun arguments(): Array<OsString> {
 
 @GCLeaf
 @Extern(name = "scoop_rt_program_argc")
-private fun nativeArgumentCount(): Int
+private fun nativeArgumentCount(): Int !{}
 
 @GCLeaf
 @Extern(name = "scoop_rt_program_argv")
-private fun nativeArgument(index: Int): Ptr<Byte>?
+private fun nativeArgument(index: Int): Ptr<Byte>? !{}

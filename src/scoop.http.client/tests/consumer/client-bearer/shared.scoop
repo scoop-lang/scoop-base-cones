@@ -51,7 +51,7 @@ internal fun bearerSharedCancellation(trust: TrustStore, total: Boolean) {
                 val failure = BearerFailureHolder()
                 val firstContext = BearerContext("loading")
                 val first =
-                    context(firstContext) {
+                    handle(Context(firstContext)) {
                         scope.launch suspend {
                             try {
                                 val options =
@@ -77,7 +77,7 @@ internal fun bearerSharedCancellation(trust: TrustStore, total: Boolean) {
                 val secondContext = BearerContext("waiting")
                 val waiting = BearerGate()
                 val second =
-                    context(secondContext) {
+                    handle(Context(secondContext)) {
                         scope.async<Unit> suspend {
                             bearerDone(client, bearerWaitingRequest(url, waiting))
                             bearerCheck(bearerContext() == "waiting")

@@ -9,17 +9,17 @@ private fun check(value: Boolean, code: Int, location: SourceLocation = currentS
     assertTrue(value, location = location)
 }
 
-context(state: DecodeState)
-private fun contextualValue(decoder: Decoder): Int = Int.Companion.decode(decoder) + state.offset
+private fun contextualValue(decoder: Decoder): Int = Int.Companion.decode(decoder) + fallback()
 
 private object Contextual : ValueDecoder<Int> {
     public override fun decode(decoder: Decoder): Int = contextualValue(decoder)
 }
 
-context(state: DecodeState)
-public fun fallback(): Int = state.offset
+public fun fallback(): Int = askOrNone<Context<DecodeState>>()?.offset ?:
+    throw MissingContextException(None)
 
 public struct Item<T>(val pair: (T, Array<T>), val fallback: Int = fallback())
+
 @GenerateWith("scoop.codec", ["ValueDecoder<Item<T>>"])
 public class ItemDecoder<T>(private val element: ValueDecoder<T>) : ValueDecoder<Item<T>>
 
@@ -27,27 +27,34 @@ private fun exerciseConsumer() {
     val codec = ItemDecoder<Int>(Contextual)
     val text = "{\"pair\":[1,[2,3]]}"
     val outer = DecodeState(10)
-    context(outer) {
+    handle(Context(outer)) {
         val a = Json.decodeFromString(text, codec)
         check(a.pair._1 == 11 && a.pair._2[0L] == 12 && a.fallback == 10, 1)
-        context(DecodeState(100)) {
+        handle(Context(DecodeState(100))) {
             val b = Json.decodeFromString(text, codec)
             check(b.pair._1 == 101 && b.pair._2[1L] == 103 && b.fallback == 100, 2)
         }
         check(Json.decodeFromString(text, codec).pair._1 == 11, 3)
     }
-    try { Json.decodeFromString(text, codec); check(false, 4) }
-    catch (_: MissingContextException) {}
-    context(DecodeState(20)) {
-        try { Json.decodeFromString("{\"pair\":[1,[null]]}", codec); check(false, 5) }
-        catch (error: DecodingException) { check(error.path == "/pair/1/0", 6) }
+    try {
+        Json.decodeFromString(text, codec);
+        check(false, 4)
+    } catch (_: MissingContextException) {}
+    handle(Context(DecodeState(20))) {
+        try {
+            Json.decodeFromString("{\"pair\":[1,[null]]}", codec);
+            check(false, 5)
+        } catch (error: DecodingException) {
+            check(error.path == "/pair/1/0", 6)
+        }
         check(Json.decodeFromString(text, codec).fallback == 20, 7)
     }
-
 }
 
 @Test
 private class ConsumerTests {
     @Test
-    fun behavior() { exerciseConsumer() }
+    fun behavior() {
+        exerciseConsumer()
+    }
 }

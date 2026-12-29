@@ -1,5 +1,7 @@
 package scoop.http.client
 
+import scoop.asyncio.EventLoop
+
 import scoop.http.HttpCookieHeader
 import scoop.http.HttpResponseHead
 import scoop.url.Url
@@ -13,11 +15,11 @@ public interface CookieJar {
     /**
      * Selects cookie pairs for the request URL and available request context.
      */
-    public suspend fun load(request: HttpRequest): HttpCookieHeader
+    public suspend fun load(request: HttpRequest): HttpCookieHeader !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Processes each response Set-Cookie field for the request URL.
      */
-    public suspend fun save(request: HttpRequest, response: HttpResponseHead)
+    public suspend fun save(request: HttpRequest, response: HttpResponseHead): Unit !{Context<EventLoop>, Throw<Throwable>}
 }
 
 /**

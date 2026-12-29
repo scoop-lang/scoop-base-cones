@@ -93,7 +93,7 @@ private class PtyUnixChildProbe {
 }
 
 @Extern(name = "scoop_test_pty_child_signals")
-private fun probeSignals(): Int
+private fun probeSignals(): Int !{}
 
 @Extern(name = "scoop_test_pty_child_close_then_wait")
-private fun closeThenWait(release: Ptr<Byte>): Int
+private fun closeThenWait(release: Ptr<Byte>): Int !{}

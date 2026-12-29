@@ -50,7 +50,7 @@ internal fun wsSelfWait(child: Boolean) {
         val session = AsyncWebSocketSession.takeOwnership(transport, scope, HttpRole.Client)
         val source = WsSelfWaitSource(session, child)
         try {
-            context(WsMarker("self wait")) {
+            handle(Context(WsMarker("self wait"))) {
                 session.send(WebSocketMessageType.Binary, source)
             }
             wsCheck(

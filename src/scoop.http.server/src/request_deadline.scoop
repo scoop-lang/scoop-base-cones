@@ -45,8 +45,8 @@ internal class RequestDeadline(
         val next = if (present(value)) Some(RequestAlarm(value!!)) else None
         val registration = when (next) {
             case Some(val target) ->
-                context(job) {
-                    context(loop) {
+                handle(Context(job)) {
+                    handle(Context(loop)) {
                         Some(
                             loop
                                 .schedule(

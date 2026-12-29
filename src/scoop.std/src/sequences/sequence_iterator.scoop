@@ -1,6 +1,8 @@
 package scoop.sequences
 
-internal class DeferredSequenceIterator<T>(private val factory: () -> Iterator<T>) : Iterator<T> {
+internal class DeferredSequenceIterator<T>(
+    private val factory: () -> Iterator<T> !{Throw<Throwable>}
+) : Iterator<T> {
     private var source: Iterator<T>? = None
     private var ended: Boolean = false
     private var failed: Boolean = false
@@ -11,6 +13,7 @@ internal class DeferredSequenceIterator<T>(private val factory: () -> Iterator<T
         failed = true
         val input = when (source) {
             case Some(val existing) -> existing
+
             case None -> {
                 val created = factory()
                 source = Some(created)
@@ -21,7 +24,12 @@ internal class DeferredSequenceIterator<T>(private val factory: () -> Iterator<T
         failed = false
         return when (result) {
             case Some(_) -> result
-            case None -> { ended = true; source = None; None }
+
+            case None -> {
+                ended = true;
+                source = None;
+                None
+            }
         }
     }
 }

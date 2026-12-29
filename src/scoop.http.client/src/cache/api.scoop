@@ -244,18 +244,22 @@ public interface HttpCacheSnapshot : AsyncCloseable {
      * Metadata belonging to this stable representation snapshot.
      */
     public val record: HttpCacheRecord
+        get() !{Throw<Throwable>}
     /**
      * The snapshot's forward-only body source.
      */
     public val body: AsyncByteSource
+        get() !{Throw<Throwable>}
     /**
      * The exact stored body byte count.
      */
     public val bodyLength: Long
+        get() !{Throw<Throwable>}
     /**
      * The completed stored trailers.
      */
     public val trailers: Array<HttpField>
+        get() !{Throw<Throwable>}
 }
 
 /**
@@ -267,7 +271,7 @@ public interface HttpCacheWriter : AsyncByteSink, AsyncCloseable {
      * Publishes the complete body and trailers after successful writing; callers still close the
      * writer.
      */
-    public suspend fun commit(trailers: List<HttpField>)
+    public suspend fun commit(trailers: List<HttpField>): Unit !{Context<EventLoop>, Throw<Throwable>}
 }
 
 /**
@@ -279,16 +283,16 @@ public interface HttpCache {
      * Returns an owned matching representation snapshot, or None. The caller closes a returned
      * snapshot.
      */
-    public suspend fun lookup(request: HttpCacheRequest): HttpCacheSnapshot?
+    public suspend fun lookup(request: HttpCacheRequest): HttpCacheSnapshot? !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Starts a tentative body write or returns None when storage declines it; only commit
      * publishes the entry.
      */
-    public suspend fun begin(record: HttpCacheRecord): HttpCacheWriter?
+    public suspend fun begin(record: HttpCacheRecord): HttpCacheWriter? !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Invalidates all identities and Vary variants for the selected partition and URL.
      */
-    public suspend fun invalidate(partition: String, url: String)
+    public suspend fun invalidate(partition: String, url: String): Unit !{Context<EventLoop>, Throw<Throwable>}
 }
 
 internal fun clientCacheUrl(url: Url): String = url.httpOrigin().toString() +

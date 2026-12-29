@@ -1,15 +1,10 @@
 package scoop.asyncio
 
-/**
- * Returns the EventLoop supplied by the current context binding.
- *
- * @throws MissingContextException If the required context value is not bound when the function is
- *   called.
- */
-context(loop: EventLoop)
+/** Returns the EventLoop required by this call. Bind it with handle(Context(loop)). */
+using(loop: Context<EventLoop>)
 public fun currentEventLoop(): EventLoop = loop
 
-internal fun hasEventLoop(): Boolean = when (contextOrNone<EventLoop>()) {
+internal fun hasEventLoop(): Boolean = when (askOrNone<Context<EventLoop>>()) {
     case Some(_) -> true
     case None -> false
 }
@@ -30,7 +25,7 @@ public class IoClosedException public constructor() : Exception(Some("I/O resour
 
 internal class IoLock {
     private val held: AtomicBoolean = AtomicBoolean(false)
-    fun <T> withLock(block: () -> T): T {
+    fun <T, effect E> withLock(block: () -> T !E): T !E {
         while (!held.compareAndSet(false, true, MemoryOrder.Acquire, MemoryOrder.Relaxed)) {}
         try {
             return block()

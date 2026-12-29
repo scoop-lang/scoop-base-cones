@@ -7,7 +7,7 @@ import scoop.platform.memory.NativeByteBuffer
 internal fun inflateImage(
     input: ImageBytes,
     expectedBytes: Long? = None,
-    beforeAllocate: (Long) -> Unit = {},
+    beforeAllocate: (Long) -> Unit !{Throw<Throwable>} = {},
     outputLimit: Long = input.memory.limits.maxDecompressedBytes
 ): ImageBytes {
     val memory = input.memory

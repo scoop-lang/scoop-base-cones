@@ -1,4 +1,4 @@
-//! dep: scoop:scoop.platform:0.1.1
+//! dep: scoop:scoop.platform:0.1.5
 
 import scoop.platform.fs.*
 

@@ -46,7 +46,9 @@ public class TcpConnectEvent internal constructor(
         public val at: TimeMark
 )
 
-internal class TcpConnectTrace(private val callback: (TcpConnectEvent) -> Unit) {
+internal class TcpConnectTrace(
+    private val callback: (TcpConnectEvent) -> Unit !{Throw<Throwable>}
+) {
     private var resolving: Boolean = false
     private var resolved: Boolean = false
     private var connecting: Boolean = false

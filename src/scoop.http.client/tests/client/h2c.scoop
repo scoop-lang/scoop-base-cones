@@ -39,7 +39,7 @@ private class HttpClientH2cTest {
                     }
                 }
             val client =
-                context(BodyTestContext("client")) {
+                handle(Context(BodyTestContext("client"))) {
                     HttpClient.open(scope, config)
                 }
             try {
@@ -62,7 +62,7 @@ private class HttpClientH2cTest {
                                 observed.add(head.version)
                             }
                     }
-                context(BodyTestContext("request")) {
+                handle(Context(BodyTestContext("request"))) {
                     client.withResponse(
                         httpRequest(clientTestUrl(listener)) {
                             this.method = "POST"

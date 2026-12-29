@@ -44,8 +44,8 @@ internal class CacheFailure {
 
 internal class CacheMarker(val value: String)
 
-context(marker: CacheMarker)
-internal fun cacheMarker(): String = marker.value
+internal fun cacheMarker(): String =
+    (askOrNone<Context<CacheMarker>>() ?: throw MissingContextException(None)).value
 
 internal fun <T> cachePresent(value: T?): Boolean =
     when (value) {

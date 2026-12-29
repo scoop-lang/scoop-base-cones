@@ -63,19 +63,19 @@ private class EpollBackendTest {
 }
 
 @Extern(name = "scoop_test_epoll_timers")
-private fun testTimers(): Int
+private fun testTimers(): Int !{}
 
 @Extern(name = "scoop_test_epoll_notifications")
-private fun testNotifications(): Int
+private fun testNotifications(): Int !{}
 
 @Extern(name = "scoop_test_epoll_tcp")
-private fun testTcp(): Int
+private fun testTcp(): Int !{}
 
 @Extern(name = "scoop_test_epoll_backpressure")
-private fun testBackpressure(): Int
+private fun testBackpressure(): Int !{}
 
 @Extern(name = "scoop_test_epoll_udp")
-private fun testUdp(): Int
+private fun testUdp(): Int !{}
 
 @Extern(name = "scoop_test_epoll_workers")
-private fun testWork(): Int
+private fun testWork(): Int !{}

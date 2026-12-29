@@ -35,7 +35,7 @@ private class RequestBodyTrailersTest {
             val jobs = ArrayList<Deferred<Unit>>()
             for (value in ["first", "second"]) {
                 jobs.add(
-                    context(BodyTestContext(value)) {
+                    handle(Context(BodyTestContext(value))) {
                         scope.async suspend {
                             val sink = BodyTestSink()
                             val result = body.writeWithTrailersTo(sink, 1L)

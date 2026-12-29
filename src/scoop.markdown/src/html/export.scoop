@@ -10,7 +10,7 @@ public class MarkdownHtmlOptions public constructor(
     /** Adds navigation-compatible identifiers to rendered headings. */
     public val headingAnchors: Boolean = true,
     /** Maps link and image destinations before HTML attribute escaping. */
-    public val resolveDestination: (String) -> String = { value -> value }
+    public val resolveDestination: (String) -> String !{Throw<Throwable>} = { value -> value }
 )
 
 /** Writes this complete parse's HTML fragment to a borrowed writer, including footnotes. */

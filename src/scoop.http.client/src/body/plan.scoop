@@ -7,7 +7,8 @@ import scoop.platform.memory.NativeByteBuffer
 
 internal interface RequestBodyPlan {
     public val isReplayable: Boolean
-    public suspend fun writeTo(destination: AsyncByteSink, bufferSize: Long): List<HttpField>
+        get() !{Throw<Throwable>}
+    public suspend fun writeTo(destination: AsyncByteSink, bufferSize: Long): List<HttpField> !{Context<EventLoop>, Throw<Throwable>}
 }
 
 internal class RequestBytes(private val bytes: Array<Byte>) : RequestBodyPlan {
@@ -31,7 +32,7 @@ internal class RequestBytes(private val bytes: Array<Byte>) : RequestBodyPlan {
     }
 }
 
-internal class RequestBodyOnce(private val producer: suspend (AsyncByteSink, Long) -> List<HttpField>) : RequestBodyPlan {
+internal class RequestBodyOnce(private val producer: suspend (AsyncByteSink, Long) -> List<HttpField> !{Context<EventLoop>, Throw<Throwable>}) : RequestBodyPlan {
     private val started: AtomicBoolean = AtomicBoolean(false)
     public override val isReplayable: Boolean get() = false
 
@@ -43,7 +44,7 @@ internal class RequestBodyOnce(private val producer: suspend (AsyncByteSink, Lon
 }
 
 internal class RequestBodyFactory(
-    private val factory: suspend () -> suspend (AsyncByteSink, Long) -> List<HttpField>
+    private val factory: suspend () -> (suspend (AsyncByteSink, Long) -> List<HttpField> !{Context<EventLoop>, Throw<Throwable>}) !{Context<EventLoop>, Throw<Throwable>}
 ) : RequestBodyPlan {
     public override val isReplayable: Boolean get() = true
 

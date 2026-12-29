@@ -11,8 +11,9 @@ private class DraftHolder {
     var draft: HttpResponseDraft? = None
 }
 
-context(marker: RequestMarker, ctx: HttpContext)
 private suspend fun boundResponse(): HttpResult {
+    val marker = askOrNone<Context<RequestMarker>>() ?: throw MissingContextException(None)
+    val ctx = askOrNone<Context<HttpContext>>() ?: throw MissingContextException(None)
     currentEventLoop().sleep(Duration.milliseconds(1))
     return stream(
         "text/plain",
@@ -24,9 +25,10 @@ private suspend fun boundResponse(): HttpResult {
     )
 }
 
-context(marker: RequestMarker)
-private suspend fun mappedResponse(ctx: HttpContext, error: Throwable): HttpResult =
-    text(marker.value, 503U)
+private suspend fun mappedResponse(ctx: HttpContext, error: Throwable): HttpResult {
+    val marker = askOrNone<Context<RequestMarker>>() ?: throw MissingContextException(None)
+    return text(marker.value, 503U)
+}
 
 @Test
 private class ServerPipelineTests {
@@ -39,7 +41,7 @@ private class ServerPipelineTests {
                     suspend {
                         _, next ->
                         order.append("before,")
-                        context(RequestMarker("bound")) {
+                        handle(Context(RequestMarker("bound"))) {
                             next()
                         }
                         order.append("after")
@@ -62,7 +64,7 @@ private class ServerPipelineTests {
                 this.use(
                     suspend {
                         _,
-                        next -> context(RequestMarker("mapped")) {
+                        next -> handle(Context(RequestMarker("mapped"))) {
                             next()
                         }
                     }

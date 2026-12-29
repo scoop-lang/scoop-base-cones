@@ -60,8 +60,8 @@ internal fun startClientSseClose(state: ClientSseState) {
         return
     val owner: Job = job!!
     val loop: EventLoop = state.client.loop
-    context(loop) {
-        context(owner) {
+    handle(Context(loop)) {
+        handle(Context(owner)) {
             startCoroutine<Unit>(
                 suspend {
                     nonCancellableScope<Unit> {

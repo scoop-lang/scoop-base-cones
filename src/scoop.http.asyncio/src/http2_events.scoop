@@ -2,7 +2,7 @@ package scoop.http.asyncio
 
 import scoop.http.*
 
-internal fun notifyH2(state: H2State, notice: Http2Notice, actions: ArrayList<() -> Unit>) {
+internal fun notifyH2(state: H2State, notice: Http2Notice, actions: ArrayList<HttpAction>) {
     actions.add {
         try { state.onEvent(notice) }
         catch (error: Throwable) {
@@ -12,7 +12,7 @@ internal fun notifyH2(state: H2State, notice: Http2Notice, actions: ArrayList<()
     }
 }
 
-internal fun receiveH2Events(state: H2State, actions: ArrayList<() -> Unit>): Boolean {
+internal fun receiveH2Events(state: H2State, actions: ArrayList<HttpAction>): Boolean {
     var changed = false
     while (true) {
         val event = state.session.nextEvent()

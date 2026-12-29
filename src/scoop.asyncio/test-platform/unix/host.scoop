@@ -17,7 +17,7 @@ internal fun testNotificationOpen(notification: EventLoopNotification): Boolean 
     }
 
 @Extern(name = "scoop_test_host_poll")
-private fun nativeTestHostPoll(descriptor: Int, timeout: Int): Int
+private fun nativeTestHostPoll(descriptor: Int, timeout: Int): Int !{}
 
 @Extern(name = "scoop_test_descriptor_open")
-private fun nativeTestDescriptorOpen(descriptor: Int): Boolean
+private fun nativeTestDescriptorOpen(descriptor: Int): Boolean !{}

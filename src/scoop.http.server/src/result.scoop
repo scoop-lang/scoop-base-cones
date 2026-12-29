@@ -1,5 +1,7 @@
 package scoop.http.server
 
+import scoop.asyncio.EventLoop
+
 import scoop.http.HttpField
 import scoop.json.Json
 
@@ -24,11 +26,11 @@ public enum HttpBody {
  */
 public class HttpStreamBody public constructor(
     /** The producer, invoked only when the request and status permit content. */
-    public val produce: suspend (HttpBodyWriter) -> Unit,
+    public val produce: suspend (HttpBodyWriter) -> Unit !{Context<EventLoop>, Throw<Throwable>},
     /** The exact original-content length, if known without executing the producer. */
     public val length: Long? = None,
     /** Trailers collected after successful production; never called for HEAD. */
-    public val trailers: (() -> List<HttpField>)? = None
+    public val trailers: (() -> List<HttpField> !{Throw<Throwable>})? = None
 ) {
     init {
         if (present(length) && length!! < 0L)
@@ -123,10 +125,10 @@ public fun redirect(location: String, status: UInt = 303U): HttpResult {
 /** Builds a streaming response whose producer remains inside all enclosing middleware scopes. */
 public fun stream(
     contentType: String,
-    produce: suspend (HttpBodyWriter) -> Unit,
+    produce: suspend (HttpBodyWriter) -> Unit !{Context<EventLoop>, Throw<Throwable>},
     length: Long? = None,
     status: UInt = 200U,
-    trailers: (() -> List<HttpField>)? = None
+    trailers: (() -> List<HttpField> !{Throw<Throwable>})? = None
 ): HttpResult = httpResult {
     this.status = status
     this.fields = [field("Content-Type", contentType)]

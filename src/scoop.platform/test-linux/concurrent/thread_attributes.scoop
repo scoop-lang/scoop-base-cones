@@ -3,10 +3,10 @@ package scoop.platform.concurrent
 import scoop.test.*
 
 @Extern(name = "sched_getcpu")
-private fun currentCpu(): Int
+private fun currentCpu(): Int !{}
 
 @Extern(name = "getpriority")
-private fun getPriority(which: Int, who: Int): Int
+private fun getPriority(which: Int, who: Int): Int !{}
 
 @Test
 private class LinuxThreadAttributesTest {

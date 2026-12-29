@@ -233,17 +233,17 @@ public class TcpListener private constructor(private val owner: SocketOwner) : C
 }
 
 @Extern(name = "scoop_platform_tcp_connect")
-private fun nativeConnect(address: NativeSocketAddress): NativeSocketOpened
+private fun nativeConnect(address: NativeSocketAddress): NativeSocketOpened !{}
 
 @Extern(name = "scoop_platform_tcp_accept")
-private fun nativeAccept(listener: NativeSocketHandle): NativeSocketOpened
+private fun nativeAccept(listener: NativeSocketHandle): NativeSocketOpened !{}
 
 @Extern(name = "scoop_platform_tcp_write")
 private fun nativeWrite(
     descriptor: NativeSocketHandle,
     bytes: Ptr<Byte>,
     count: Long
-): NativeSocketResult
+): NativeSocketResult !{}
 
 @Extern(name = "scoop_platform_socket_option")
 private fun nativeOption(
@@ -251,14 +251,14 @@ private fun nativeOption(
     noDelay: Boolean,
     set: Boolean,
     value: Boolean
-): NativeSocketResult
+): NativeSocketResult !{}
 
 @Extern(name = "scoop_platform_tcp_shutdown")
-private fun nativeShutdown(descriptor: NativeSocketHandle, output: Boolean): NativeSocketResult
+private fun nativeShutdown(descriptor: NativeSocketHandle, output: Boolean): NativeSocketResult !{}
 
 @Extern(name = "scoop_platform_tcp_read")
 private fun nativeRead(
     handle: NativeSocketHandle,
     bytes: Ptr<Byte>,
     count: Long
-): NativeSocketResult
+): NativeSocketResult !{}

@@ -7,9 +7,10 @@ import scoop.test.*
 
 private class NetworkPrincipal(val name: String)
 
-context(principal: NetworkPrincipal)
-private suspend fun networkIdentity(ctx: HttpContext): HttpResult =
-    text(principal.name + ":" + (ctx.request.cookies.getSingle("session") ?: "none"))
+private suspend fun networkIdentity(ctx: HttpContext): HttpResult {
+    val principal = askOrNone<Context<NetworkPrincipal>>() ?: throw MissingContextException(None)
+    return text(principal.name + ":" + (ctx.request.cookies.getSingle("session") ?: "none"))
+}
 
 @Test
 private class ServerHttp1NetworkTests {
@@ -21,9 +22,9 @@ private class ServerHttp1NetworkTests {
                 this.use(
                     suspend {
                         ctx,
-                        next -> context(
+                        next -> handle(Context(
                             NetworkPrincipal(ctx.request.headers.getSingle("X-User") ?: "anonymous")
-                        ) {
+                        )) {
                             next()
                         }
                     }

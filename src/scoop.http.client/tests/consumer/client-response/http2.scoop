@@ -13,7 +13,7 @@ import scoop.url.Url
 
 private class ResponseContext(val value: String)
 
-context(binding: ResponseContext)
+using(binding: Context<ResponseContext>)
 private fun responseContextValue(): String = binding.value
 
 private class ResponseGate {
@@ -122,7 +122,7 @@ internal fun exerciseResponseHttp2(trust: TrustStore) {
                     val jobs = ArrayList<Deferred<Unit>>()
                     for ((coding, options) in variants) {
                         jobs.add(
-                            context(ResponseContext(coding)) {
+                            handle(Context(ResponseContext(coding))) {
                                 scope.async suspend {
                                     val url =
                                         Url.parse(

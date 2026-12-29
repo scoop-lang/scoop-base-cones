@@ -27,10 +27,10 @@ private class NativeBlockingWork(private val task: Ptr<Unit>): BlockingWork {
 }
 
 @Extern(name = "scoop_io_work_take")
-private fun nativeWorkTake(loop: Ptr<Unit>): Ptr<Unit>?
+private fun nativeWorkTake(loop: Ptr<Unit>): Ptr<Unit>? !{}
 
 @Extern(name = "scoop_io_work_run")
-private fun nativeWorkRun(task: Ptr<Unit>)
+private fun nativeWorkRun(task: Ptr<Unit>) !{}
 
 @Extern(name = "scoop_io_work_reject")
-private fun nativeWorkReject(task: Ptr<Unit>)
+private fun nativeWorkReject(task: Ptr<Unit>) !{}

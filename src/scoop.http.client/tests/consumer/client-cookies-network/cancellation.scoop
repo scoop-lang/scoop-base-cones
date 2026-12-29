@@ -77,7 +77,7 @@ internal fun cookieCancellation(
         val executing =
             scope.launch suspend {
                 try {
-                    context(CookieMarker("cancel-cookie")) {
+                    handle(Context(CookieMarker("cancel-cookie"))) {
                         val options =
                             httpCallOptions {
                                 this.timeouts =

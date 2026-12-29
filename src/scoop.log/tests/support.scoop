@@ -9,7 +9,7 @@ internal class RecordingProvider(val enabled: Boolean = true) : LogProvider {
     public override fun flush() { flushes += 1 }
 }
 
-internal fun withProvider(provider: LogProvider, block: () -> Unit) {
+internal fun <effect E> withProvider(provider: LogProvider, block: () -> Unit !E) {
     val previous = Log.setProvider(provider)
     try { block() }
     finally { Log.setProvider(previous) }

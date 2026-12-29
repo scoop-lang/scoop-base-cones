@@ -6,8 +6,8 @@ import scoop.test.*
 
 internal class PollHost: EventLoopHost, EventLoopWatch {
     private val thread: ThreadId = currentThreadId()
-    private var ready: (() -> Unit)? = None
-    private var removed: (() -> Unit)? = None
+    private var ready: (() -> Unit !{Throw<Throwable>})? = None
+    private var removed: (() -> Unit !{Throw<Throwable>})? = None
     var notification: EventLoopNotification? = None
     var callbacks: Long = 0L
     var removals: Long = 0L
@@ -17,14 +17,14 @@ internal class PollHost: EventLoopHost, EventLoopWatch {
     @Unsafe
     public override fun watch(
         notification: EventLoopNotification,
-        ready: () -> Unit
+        ready: () -> Unit !{Throw<Throwable>}
     ): EventLoopWatch {
         assertTrue(isCurrentThread())
         this.notification = Some(notification)
         this.ready = Some(ready)
         return this
     }
-    public override fun remove(onRemoved: () -> Unit) {
+    public override fun remove(onRemoved: () -> Unit !{Throw<Throwable>}) {
         assertTrue(isCurrentThread())
         removed = Some(onRemoved)
     }
@@ -99,4 +99,4 @@ internal fun hostClock(cpu: Int = 0): Long {
 }
 
 @Extern(name = "scoop_test_host_clock")
-private fun nativeTestHostClock(cpu: Int): Long
+private fun nativeTestHostClock(cpu: Int): Long !{}

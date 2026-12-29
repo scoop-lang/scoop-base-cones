@@ -1,5 +1,5 @@
-//! dep: scoop:scoop.cli:0.1.2
-//! dep: scoop:scoop.platform:0.1.4
+//! dep: scoop:scoop.cli:0.1.3
+//! dep: scoop:scoop.platform:0.1.5
 
 import scoop.cli.*
 import scoop.platform.io.standardError

@@ -24,7 +24,7 @@ internal fun nextNativeTestResult(loop: Ptr<Unit>): NativeRecord {
 }
 
 @Extern(name = "scoop_io_work_take")
-private fun takeNativeTestTask(loop: Ptr<Unit>): Ptr<Unit>?
+private fun takeNativeTestTask(loop: Ptr<Unit>): Ptr<Unit>? !{}
 
 @Extern(name = "scoop_io_work_run")
-private fun runNativeTestTask(task: Ptr<Unit>)
+private fun runNativeTestTask(task: Ptr<Unit>) !{}

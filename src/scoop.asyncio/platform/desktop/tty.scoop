@@ -56,6 +56,7 @@ public interface AsyncTty : AsyncByteSink, AsyncCloseable {
      * Whether terminal cleanup has completed.
      */
     public val isClosed: Boolean
+        get() !{Throw<Throwable>}
     /**
      * Waits for input, resize, EOF, or an optional timeout, appending bytes to the writable buffer
      * region.
@@ -64,23 +65,23 @@ public interface AsyncTty : AsyncByteSink, AsyncCloseable {
         buffer: NativeByteBuffer,
         count: Long,
         timeout: Duration? = None
-    ): TtyRead
+    ): TtyRead !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Queries current terminal cell and pixel dimensions.
      */
-    public suspend fun size(): TtySize
+    public suspend fun size(): TtySize !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Reports whether raw input mode is active for this terminal.
      */
-    public suspend fun isRawMode(): Boolean
+    public suspend fun isRawMode(): Boolean !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Enables raw terminal input under the handle's mode-ownership rules.
      */
-    public suspend fun enableRawMode()
+    public suspend fun enableRawMode() !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Restores the terminal mode saved when raw input was enabled.
      */
-    public suspend fun disableRawMode()
+    public suspend fun disableRawMode() !{Context<EventLoop>, Throw<Throwable>}
 }
 
 internal class TtyEndpoint(internal val owner: OwnedEndpoint) : AsyncTty {

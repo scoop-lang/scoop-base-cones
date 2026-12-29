@@ -36,7 +36,7 @@ public class EventLoopBuilder public constructor() {
 }
 
 internal enum LoopBlockingConfig {
-    Owned(Int, (Int) -> ThreadAttributes), Shared(BlockingTaskPool)
+    Owned(Int, (Int) -> ThreadAttributes !{Throw<Throwable>}), Shared(BlockingTaskPool)
 }
 
 /**

@@ -43,4 +43,4 @@ internal fun copyIoString(pointer: Ptr<Byte>): OsString {
 
 @GCLeaf
 @Extern(name = "scoop_io_string_length")
-private fun nativeIoStringLength(pointer: Ptr<Byte>): Long
+private fun nativeIoStringLength(pointer: Ptr<Byte>): Long !{}

@@ -136,8 +136,8 @@ internal class BearerFailureHolder {
 
 internal class BearerContext(val name: String)
 
-context(value: BearerContext)
-internal fun bearerContext(): String = value.name
+internal fun bearerContext(): String =
+    (askOrNone<Context<BearerContext>>() ?: throw MissingContextException(None)).name
 
 internal fun bearerToken(head: HttpRequestHead): String? {
     val fields = head.fields.findAll("Authorization".toByteArray())

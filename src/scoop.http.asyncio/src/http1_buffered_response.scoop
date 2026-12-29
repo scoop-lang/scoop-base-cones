@@ -9,7 +9,7 @@ import scoop.time.Duration
 
 @GCLeaf
 @Extern(name = "scoop_platform_memory_move")
-private fun moveResponseBytes(destination: Ptr<Byte>, source: Ptr<Byte>, count: Long)
+private fun moveResponseBytes(destination: Ptr<Byte>, source: Ptr<Byte>, count: Long) !{}
 
 /** Body progress for one completed or failed immutable-array response operation. */
 public class Http1ResponseProgress public constructor() {

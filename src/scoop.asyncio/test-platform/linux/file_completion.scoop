@@ -68,4 +68,4 @@ private suspend fun awaitDataBeforeCancel(loop: PlatformEventLoop, reading: Job)
 }
 
 @Extern(name = "scoop_test_ring_data_ready")
-private fun testRingDataReady(loop: Ptr<Unit>): Int
+private fun testRingDataReady(loop: Ptr<Unit>): Int !{}

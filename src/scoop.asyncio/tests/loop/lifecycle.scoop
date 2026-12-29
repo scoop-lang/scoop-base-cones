@@ -24,7 +24,7 @@ private class EventLoopLifecycleTest {
             }
         assertEquals(42, answer)
         assertEquals(1L, completed.load())
-        assertFailsWith<MissingContextException> { currentEventLoop() }
+        assertFalse(hasEventLoop())
         assertFailsWith<IllegalStateException> { loop.run {} }
         val marker = LoopMarker(7)
         val second = eventLoop()

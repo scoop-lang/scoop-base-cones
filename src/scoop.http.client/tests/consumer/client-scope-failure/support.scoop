@@ -39,8 +39,8 @@ internal class ScopeFailure {
 
 internal class ScopeContext(val value: String)
 
-context(value: ScopeContext)
-internal fun scopeContext(): String = value.value
+internal fun scopeContext(): String =
+    (askOrNone<Context<ScopeContext>>() ?: throw MissingContextException(None)).value
 
 internal suspend fun failInScope(state: ScopeFailure) {
     coroutineScope<Unit> {

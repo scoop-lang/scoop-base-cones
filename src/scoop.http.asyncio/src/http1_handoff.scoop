@@ -8,7 +8,7 @@ import scoop.http.HttpRole
  */
 internal suspend fun handoffH1(state: H1State): HttpTransport {
     httpJob(state.loop, true)
-    val actions = ArrayList<() -> Unit>()
+    val actions = ArrayList<HttpAction>()
     val transport = state
         .lock
         .withLock {

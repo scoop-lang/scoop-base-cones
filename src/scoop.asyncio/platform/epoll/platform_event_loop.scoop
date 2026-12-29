@@ -23,8 +23,10 @@ public class PlatformEventLoop internal constructor(
     public fun <T> run(block: suspend CoroutineScope.() -> T): T = lifetime.run(this, block)
 
     /** Drives this scope from the existing host until shutdown and watch removal. */
-    public fun attach(host: EventLoopHost, onClosed: (Throwable?) -> Unit): EventLoopSession =
-        lifetime.attach(this, host, onClosed)
+    public fun attach(
+        host: EventLoopHost,
+        onClosed: (Throwable?) -> Unit !{Throw<Throwable>}
+    ): EventLoopSession = lifetime.attach(this, host, onClosed)
 
     /**
      * Suspends for a nonnegative duration and follows current-job cancellation.
@@ -34,8 +36,10 @@ public class PlatformEventLoop internal constructor(
     }
 
     /** Registers a cancellable ordinary timer notification on this loop's owner. */
-    public override fun schedule(duration: Duration, completion: (Throwable?) -> Unit): Disposable =
-        scheduleOnLoop(state, duration, completion)
+    public override fun schedule(
+        duration: Duration,
+        completion: (Throwable?) -> Unit !{Throw<Throwable>}
+    ): Disposable = scheduleOnLoop(state, duration, completion)
 
     /**
      * Resolves the host and port, optionally restricted to one address family.

@@ -1,5 +1,7 @@
 package scoop.http.client
 
+import scoop.asyncio.EventLoop
+
 import scoop.http.*
 import scoop.url.Url
 
@@ -8,7 +10,7 @@ import scoop.url.Url
  * responsible for returning a compatible owned result.
  */
 public class HttpInterceptor public constructor(
-    internal val intercept: suspend (HttpCallChain) -> HttpCallResult
+    internal val intercept: suspend (HttpCallChain) -> HttpCallResult !{Context<EventLoop>, Throw<Throwable>}
 )
 
 /**

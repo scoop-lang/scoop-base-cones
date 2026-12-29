@@ -18,7 +18,7 @@ internal enum ValueNode {
     Safe(String),
     Sequence(Array<Value>),
     Record(Array<String>, HashMap<String, Value>),
-    Function((Value) -> Value)
+    Function((Value) -> Value !{Throw<Throwable>})
 }
 
 /** An immutable template value. Container factories copy their input structure. */
@@ -153,7 +153,7 @@ public class Value internal constructor(internal val node: ValueNode) {
         /** Marks an already escaped or trusted HTML fragment as safe for interpolation. */
         public fun safe(value: String): Value = Value(ValueNode.Safe(value))
         public fun array(values: List<Value>): Value = Value(ValueNode.Sequence(values.toArray()))
-        public fun function(value: (Value) -> Value): Value = Value(ValueNode.Function(value))
+        public fun function(value: (Value) -> Value !{Throw<Throwable>}): Value = Value(ValueNode.Function(value))
 
         /** Copies fields; duplicate keys replace the previous value without moving the key. */
         public fun objectValue(members: List<(String, Value)> = []): Value {

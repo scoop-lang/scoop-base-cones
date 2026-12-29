@@ -76,4 +76,4 @@ private suspend fun resizeBeforeCancel(
 }
 
 @Extern(name = "scoop_test_tty_completion_ready")
-private fun nativeTtyCompletionReady(loop: Ptr<Unit>): Int
+private fun nativeTtyCompletionReady(loop: Ptr<Unit>): Int !{}

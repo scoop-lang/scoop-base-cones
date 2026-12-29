@@ -5,7 +5,7 @@ private val imageNamespaces = AtomicLong(0L)
 internal fun reserveImage(
     memory: ImageMemory,
     bytes: Long,
-    beforeAllocate: (Long) -> Unit
+    beforeAllocate: (Long) -> Unit !{Throw<Throwable>}
 ): ImageReservation {
     beforeAllocate(bytes)
     return memory.reserve(bytes)

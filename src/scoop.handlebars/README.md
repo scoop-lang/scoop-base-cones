@@ -62,6 +62,8 @@ scoop run --example basic --release
 
 ## helpers 与值
 
+`Helper`、`Partial`、`Decorator`、`ProgramRenderer` 和 `Logger` 回调的效应上界为 `!{Throw<Throwable>}`。这些回调可以抛出异常。若渲染需要外部上下文，请在注册前读取所需的值并捕获到闭包中。
+
 ```scoop
 engine.registerHelper("badge", { options ->
     Value.safe("<strong>" + escapeExpression(options[0L]) + "</strong>")

@@ -101,7 +101,7 @@ internal fun digestPrehash(trust: TrustStore, mode: String, failCleanup: Boolean
         val closeFailure = DigestFailureHolder()
         val executing =
             scope.launch suspend {
-                context(DigestContext("prehash")) {
+                handle(Context(DigestContext("prehash"))) {
                     try {
                         val options =
                             httpCallOptions {

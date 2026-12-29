@@ -3,10 +3,10 @@ package scoop.platform.concurrent
 import scoop.test.*
 
 @Extern(name = "pthread_get_stacksize_np")
-private fun stackBytes(thread: ULong): ULong
+private fun stackBytes(thread: ULong): ULong !{}
 
 @Extern(name = "pthread_get_qos_class_np")
-private fun getQos(thread: ULong, level: Ptr<Int>, offset: Ptr<Int>): Int
+private fun getQos(thread: ULong, level: Ptr<Int>, offset: Ptr<Int>): Int !{}
 
 @Test
 private class DarwinThreadAttributesTest {

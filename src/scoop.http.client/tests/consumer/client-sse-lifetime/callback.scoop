@@ -82,7 +82,7 @@ internal fun sseCallbackCancellation(
         val reading =
             scope.launch suspend {
                 try {
-                    context(SseMarker("callback")) {
+                    handle(Context(SseMarker("callback"))) {
                         source.next()
                     }
                 }
@@ -161,7 +161,7 @@ internal fun sseDuplexUpload(trust: TrustStore) {
         val failure = SseFailure()
         val body = RequestBody.fromProducer(Some(0L)) suspend { _ -> probe.waitInCallback() }
         val source =
-            context(SseMarker("callback")) {
+            handle(Context(SseMarker("callback"))) {
                 client.openSse(
                     httpRequest(url) {
                         this.method = "POST"

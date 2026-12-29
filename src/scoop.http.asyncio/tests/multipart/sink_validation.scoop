@@ -81,7 +81,7 @@ private class MultipartSinkValidationTests {
                 }
             cancelled.join()
             expectMessageFailure<IllegalStateException> suspend {
-                context(other) {
+                handle(Context(other)) {
                     sink.flush()
                 }
             }

@@ -31,7 +31,7 @@ internal fun <T> startMessageClose(state: MessageIo<T>) {
     if (!start) return
     val job = state.closeJob!!
     val loop = state.loop
-    context(job) { context(loop) {
+    handle(Context(job)) { handle(Context(loop)) {
         startCoroutine<Unit>(suspend {
             var failure = messageCleanup(None) { val cleanup = state.cleanup!!; cleanup() }
             when (state.owner) {

@@ -54,8 +54,8 @@ public class ThreadAttributes internal constructor(
     /** Requests an exact CPU set. Unsupported or restricted requests fail at startup. */
     public val cpuAffinity: CpuSet,
     /** Runs on the attached thread before its body. Must not wait for start to return. */
-    public val onStart: (() -> Unit)?,
-    internal val configurePthread: ((Ptr<Unit>) -> Int)?
+    public val onStart: (() -> Unit !{Throw<Throwable>})?,
+    internal val configurePthread: ((Ptr<Unit>) -> Int !{Throw<Throwable>})?
 ) {
     /** Creates settings with system defaults for omitted fields. */
     public constructor(
@@ -63,7 +63,7 @@ public class ThreadAttributes internal constructor(
         stackSize: Long = 0L,
         priority: ThreadPriority = ThreadPriority.Default,
         cpuAffinity: CpuSet = CpuSet.Default,
-        onStart: (() -> Unit)? = None
+        onStart: (() -> Unit !{Throw<Throwable>})? = None
     ) : this(name, stackSize, priority, cpuAffinity, onStart, None) {}
 
     init {
@@ -104,10 +104,10 @@ public class ThreadAttributesBuilder internal constructor() {
     public var priority: ThreadPriority = ThreadPriority.Default
     /** Logical CPU selection for this thread. */
     public var cpuAffinity: CpuSet = CpuSet.Default
-    internal var initializer: (() -> Unit)? = None
+    internal var initializer: (() -> Unit !{Throw<Throwable>})? = None
 
     /** Replaces the initializer, which runs once on each new thread before its body. */
-    public fun onStart(block: () -> Unit) {
+    public fun onStart(block: () -> Unit !{Throw<Throwable>}) {
         initializer = Some(block)
     }
 }

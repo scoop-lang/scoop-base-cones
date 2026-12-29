@@ -31,7 +31,7 @@ public class TcpConnectOptions internal constructor(
     /**
      * An optional non-suspending observer of resolution and connect phase transitions.
      */
-    public val onEvent: ((TcpConnectEvent) -> Unit)? = None
+    public val onEvent: ((TcpConnectEvent) -> Unit !{Throw<Throwable>})? = None
 ) {
     init {
         if (resolutionDelay < Duration.ZERO || attemptDelay < Duration.ZERO) {

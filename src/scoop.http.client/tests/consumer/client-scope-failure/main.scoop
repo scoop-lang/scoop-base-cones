@@ -21,6 +21,7 @@ private fun exercise(trust: TrustStore, producer: Boolean) {
             listener ->
             val url = Url.parse("http://127.0.0.1:" + listener.localAddress.port.toString() + "/")
             val failure = ScopeFailure()
+            val accepted = ScopeGate()
             val proceed = ScopeGate()
             val done = ScopeGate()
             val serving =
@@ -37,6 +38,7 @@ private fun exercise(trust: TrustStore, producer: Boolean) {
                         first.stream.flush()
                         val failed = connection.acceptRequest()!!
                         scopeCheck(failed.stream.id == 3, "failed call used a different stream")
+                        accepted.signal()
                         if (!producer)
                             failed.stream.sendResponse(
                                 HttpResponseHead(HttpVersion.Http2, 103U),
@@ -76,13 +78,16 @@ private fun exercise(trust: TrustStore, producer: Boolean) {
                             )
                         }
                         val executing =
-                            context(ScopeContext("request")) {
+                            handle(Context(ScopeContext("request"))) {
                                 scope.launch suspend {
                                     try {
                                         val body =
                                             if (producer)
                                                 RequestBody.fromProducer(Some(4L)) suspend {
-                                                    _ -> failInScope(failure)
+                                                    _ ->
+                                                    // A reset discards unaccepted streams.
+                                                    accepted.await()
+                                                    failInScope(failure)
                                                 }
                                             else
                                                 RequestBody.Empty

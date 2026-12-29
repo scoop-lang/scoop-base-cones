@@ -131,10 +131,10 @@ private struct NativeDirectoryOpened(val owner: Ptr<Unit>?, val error: Int)
 private struct NativeDirectoryEntry(val name: Ptr<Byte>?, val length: Long, val error: Int)
 
 @Extern(name = "scoop_platform_directory_owner_open")
-private fun nativeDirectoryOpen(path: Ptr<Byte>): NativeDirectoryOpened
+private fun nativeDirectoryOpen(path: Ptr<Byte>): NativeDirectoryOpened !{}
 
 @Extern(name = "scoop_platform_directory_owner_next")
-private fun nativeDirectoryNext(directory: Ptr<Unit>): NativeDirectoryEntry
+private fun nativeDirectoryNext(directory: Ptr<Unit>): NativeDirectoryEntry !{}
 
 @Extern(name = "scoop_platform_directory_owner_close")
-private fun nativeDirectoryClose(directory: Ptr<Unit>): NativeFileResult
+private fun nativeDirectoryClose(directory: Ptr<Unit>): NativeFileResult !{}

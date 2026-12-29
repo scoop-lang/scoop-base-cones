@@ -112,7 +112,7 @@ private class HttpClientRedirectHttp2Test {
                 }
             try {
                 withHttpClient(config) suspend {
-                    client -> context(BodyTestContext("redirect call")) {
+                    client -> handle(Context(BodyTestContext("redirect call"))) {
                         client.withResponse(
                             httpRequest(clientTestUrl(listener, "/first")) {
                                 this.method = "POST"

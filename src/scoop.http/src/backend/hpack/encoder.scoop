@@ -27,7 +27,9 @@ private fun hpackStaticIndices(): HashMap<UInt, Long> {
     return result
 }
 
-private val hpackStaticNameIndices: HashMap<UInt, Long> = hpackStaticIndices()
+private val hpackStaticNameIndices: HashMap<UInt, Long> = initializeHpackStaticData {
+    hpackStaticIndices()
+}
 
 internal class HpackEncoder {
     internal val table: HpackTable = HpackTable()

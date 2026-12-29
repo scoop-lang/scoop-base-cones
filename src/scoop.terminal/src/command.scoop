@@ -12,7 +12,7 @@ public interface Command {
      * Writes this command's ANSI representation to the supplied writer without flushing it.
      * Parameter validation happens before or during serialization.
      */
-    public fun writeAnsi(writer: TextWriter)
+    public fun writeAnsi(writer: TextWriter) !{Throw<Throwable>}
 }
 
 /**

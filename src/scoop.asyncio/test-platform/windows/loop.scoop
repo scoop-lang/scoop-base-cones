@@ -86,22 +86,22 @@ private class WindowsCompletionTest {
 }
 
 @Extern(name = "scoop_test_iocp_notification")
-private fun testNotification(): Int
+private fun testNotification(): Int !{}
 
 @Extern(name = "scoop_test_iocp_notification_batches")
-private fun testNotificationBatches(): Int
+private fun testNotificationBatches(): Int !{}
 
 @Extern(name = "scoop_test_iocp_timers")
-private fun testTimers(): Int
+private fun testTimers(): Int !{}
 
 @Extern(name = "scoop_test_iocp_requests")
-private fun testRequests(prefill: Boolean): Int
+private fun testRequests(prefill: Boolean): Int !{}
 
 @Extern(name = "scoop_test_iocp_work")
-private fun testWork(): Int
+private fun testWork(): Int !{}
 
 @Extern(name = "scoop_test_iocp_error")
-private fun testError(): NativeIoStatus
+private fun testError(): NativeIoStatus !{}
 
 @Extern(name = "scoop_test_iocp_drain")
-private fun testDrain(loop: Ptr<Unit>): Int
+private fun testDrain(loop: Ptr<Unit>): Int !{}

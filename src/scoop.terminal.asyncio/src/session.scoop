@@ -55,7 +55,7 @@ public class AsyncTerminalSession private constructor(
     }
 
     private fun requireJob(cancellable: Boolean) {
-        val current = contextOrNone<EventLoop>() ?:
+        val current = askOrNone<Context<EventLoop>>() ?:
             throw IllegalStateException(Some("missing event loop"))
         if (current !== loop) throw IllegalStateException(Some("wrong event loop"))
         val job = currentJobOrNone() ?:

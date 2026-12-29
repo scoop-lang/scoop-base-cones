@@ -5,7 +5,7 @@ import scoop.collections.*
 import scoop.comparisons.*
 
 class Key(val rank: Int, val label: String)
-class Hook { var action: () -> Unit = {} }
+class Hook { var action: () -> Unit !{Throw<Throwable>} = {} }
 
 fun check(value: Boolean, label: String, location: SourceLocation = currentSourceLocation()) {
     assertTrue(value, Some(label), location = location)

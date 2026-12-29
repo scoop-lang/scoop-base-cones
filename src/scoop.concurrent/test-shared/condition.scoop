@@ -15,7 +15,7 @@ private class AsyncConditionTest {
         val state = Probe()
         val received = TestResult<Int>()
         val notified = TestResult<Unit>()
-        context(Label(11)) {
+        handle(Context(Label(11))) {
             startDispatchedCoroutine(
                 receiver,
                 {
@@ -36,7 +36,7 @@ private class AsyncConditionTest {
         assertEquals(0, received.calls)
         holder.dispose()
         receiver.drain()
-        context(Label(22)) {
+        handle(Context(Label(22))) {
             startDispatchedCoroutine(
                 notifier,
                 {

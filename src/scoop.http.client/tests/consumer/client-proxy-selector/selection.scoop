@@ -30,12 +30,12 @@ internal fun selectorSuspension(trust: TrustStore) {
             )
         val serving = selectorServe(scope, listener, connected)
         val client =
-            context(SelectorContext("owner")) {
+            handle(Context(SelectorContext("owner"))) {
                 HttpClient.open(scope, selectorConfig(trust, selector))
             }
         val failure = SelectorFailure()
         val executing =
-            context(SelectorContext("caller")) {
+            handle(Context(SelectorContext("caller"))) {
                 scope.launch suspend {
                     try {
                         selectorDone(client)
@@ -96,7 +96,7 @@ internal fun selectorCallbackFailure(trust: TrustStore, nested: Boolean) {
         withHttpClient(selectorConfig(trust, selector)) suspend {
             client ->
             val failure = SelectorFailure()
-            context(SelectorContext("caller")) {
+            handle(Context(SelectorContext("caller"))) {
                 try {
                     selectorDone(client)
                 } catch (error: Throwable) {

@@ -34,8 +34,8 @@ internal class InterceptorFailure {
 
 internal class InterceptorMarker(val text: String)
 
-context(marker: InterceptorMarker)
-internal fun interceptorMarker(): String = marker.text
+internal fun interceptorMarker(): String =
+    (askOrNone<Context<InterceptorMarker>>() ?: throw MissingContextException(None)).text
 
 internal fun <T> interceptorPresent(value: T?): Boolean =
     when (value) {

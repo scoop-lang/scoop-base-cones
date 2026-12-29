@@ -88,7 +88,7 @@ private fun readClock(monotonic: Boolean): NativeTime {
 
 @GCLeaf
 @Extern(name = "scoop_platform_clock")
-private fun nativeClock(monotonic: Boolean): NativeTime
+private fun nativeClock(monotonic: Boolean): NativeTime !{}
 
 @Extern(name = "scoop_platform_sleep")
-private fun nativeSleep(seconds: Long, nanoseconds: Int): Int
+private fun nativeSleep(seconds: Long, nanoseconds: Int): Int !{}

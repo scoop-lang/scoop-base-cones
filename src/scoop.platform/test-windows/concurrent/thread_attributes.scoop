@@ -4,10 +4,10 @@ import scoop.platform.system.PlatformException
 import scoop.test.*
 
 @Extern(name = "GetCurrentThread")
-private fun currentThreadHandle(): ULong
+private fun currentThreadHandle(): ULong !{}
 
 @Extern(name = "GetThreadPriority")
-private fun getThreadPriority(thread: ULong): Int
+private fun getThreadPriority(thread: ULong): Int !{}
 
 @Test
 private class WindowsThreadAttributesTest {

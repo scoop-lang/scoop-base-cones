@@ -23,8 +23,10 @@ public struct TerminalTrackingLimits(
 /** An owned registration; adapters may queue registration and closure on the terminal owner. */
 public interface TerminalTrackedRange : Closeable {
     public val id: Long
+        get() !{Throw<Throwable>}
     public val isClosed: Boolean
-    public fun state(reading: TerminalReading): TerminalTrackingState
+        get() !{Throw<Throwable>}
+    public fun state(reading: TerminalReading): TerminalTrackingState !{Throw<Throwable>}
 }
 
 /** Its visible state always belongs to the supplied committed reading. */
@@ -91,7 +93,7 @@ internal class TrackedEntry(
     }
     var invalid: TerminalInvalidation? = None
     var dirty = false
-    var onChange: (() -> Unit)? = None
+    var onChange: (() -> Unit !{Throw<Throwable>})? = None
     fun state(): TerminalTrackingState = when (invalid) {
         case Some(val reason) -> TerminalTrackingState.Invalidated(reason)
         case None ->
@@ -207,7 +209,7 @@ internal class TerminalTracking(
     }
 
     fun current(id: Long): TerminalTrackingState? = entries[id]?.state()
-    fun watch(id: Long, changed: () -> Unit) {
+    fun watch(id: Long, changed: () -> Unit !{Throw<Throwable>}) {
         entries[id]!!.onChange = Some(changed)
     }
 

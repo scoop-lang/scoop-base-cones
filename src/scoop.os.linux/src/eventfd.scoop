@@ -135,4 +135,4 @@ private fun nativeAdd(fd: Int, value: ULong): Int
 private fun nativeTake(fd: Int): EventRead
 
 @Extern(name = "close", captureErrno = true)
-private fun nativeClose(fd: Int): (Int, Int)
+private fun nativeClose(fd: Int): (Int, Int) !{}

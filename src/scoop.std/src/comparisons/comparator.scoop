@@ -8,11 +8,11 @@ public interface Comparator<T> {
     /**
      * Compares two values according to this ordering; only the sign of the result matters.
      */
-    public fun compare(left: T, right: T): Long
+    public fun compare(left: T, right: T): Long !{Throw<Throwable>}
 }
 
 internal class FunctionComparator<T> internal constructor(
-    private val comparison: (T, T) -> Long
+    private val comparison: (T, T) -> Long !{Throw<Throwable>}
 ) : Comparator<T> {
     public override fun compare(left: T, right: T): Long = comparison(left, right)
 }
@@ -20,14 +20,15 @@ internal class FunctionComparator<T> internal constructor(
 /**
  * Wraps the supplied comparison function as a Comparator.
  */
-public fun <T> comparatorOf(comparison: (T, T) -> Long): Comparator<T> =
+public fun <T> comparatorOf(comparison: (T, T) -> Long !{Throw<Throwable>}): Comparator<T> =
     FunctionComparator<T>(comparison)
 
 /**
  * Uses the element type's compareTo operation as an ascending comparator.
  */
-public fun <T : Compare<T>> naturalOrder(): Comparator<T> =
-    comparatorOf<T> { left, right -> left.compareTo(right) }
+public fun <T : Compare<T>> naturalOrder(): Comparator<T> = comparatorOf<T> { left, right ->
+    left.compareTo(right)
+}
 
 /**
  * Reverses the element type's natural ordering.

@@ -9,20 +9,23 @@ import scoop.platform.system.*
 public fun Path.createSymbolicLink(target: Path, targetIsDirectory: Boolean = false) {
     @Unsafe
     {
-        this.withPlatformPath {
-            name -> @Unsafe
-            {
-                target.withPlatformPath {
-                    destination -> @Unsafe
-                    {
-                        nativePathSymlink(name, destination, targetIsDirectory).checked(
-                            "create symbolic link",
-                            Some(this.toOsString())
-                        )
-                    }
+        this
+            .withPlatformPath { name ->
+                @Unsafe
+                {
+                    target
+                        .withPlatformPath { destination ->
+                            @Unsafe
+                            {
+                                nativePathSymlink(name, destination, targetIsDirectory)
+                                    .checked(
+                                        "create symbolic link",
+                                        Some(this.toOsString())
+                                    )
+                            }
+                        }
                 }
             }
-        }
     }
 }
 
@@ -33,15 +36,17 @@ public fun Path.createSymbolicLink(target: Path, targetIsDirectory: Boolean = fa
 public fun Path.readSymbolicLink(): Path {
     @Unsafe
     {
-        return this.withPlatformPath {
-            name -> @Unsafe
-            {
-                return@withPlatformPath nativePathReadlink(name).takePath(
-                    "read symbolic link",
-                    Some(this.toOsString())
-                )
+        return this
+            .withPlatformPath { name ->
+                @Unsafe
+                {
+                    return@withPlatformPath nativePathReadlink(name)
+                        .takePath(
+                            "read symbolic link",
+                            Some(this.toOsString())
+                        )
+                }
             }
-        }
     }
 }
 
@@ -52,15 +57,17 @@ public fun Path.readSymbolicLink(): Path {
 public fun Path.canonicalize(): Path {
     @Unsafe
     {
-        return this.withPlatformPath {
-            name -> @Unsafe
-            {
-                return@withPlatformPath nativePathCanonical(name).takePath(
-                    "canonicalize",
-                    Some(this.toOsString())
-                )
+        return this
+            .withPlatformPath { name ->
+                @Unsafe
+                {
+                    return@withPlatformPath nativePathCanonical(name)
+                        .takePath(
+                            "canonicalize",
+                            Some(this.toOsString())
+                        )
+                }
             }
-        }
     }
 }
 
@@ -69,10 +76,10 @@ private fun nativePathSymlink(
     link: Ptr<Byte>,
     target: Ptr<Byte>,
     directory: Boolean
-): NativeFileResult
+): NativeFileResult !{}
 
 @Extern(name = "scoop_platform_path_readlink_result")
-private fun nativePathReadlink(path: Ptr<Byte>): NativeOsString
+private fun nativePathReadlink(path: Ptr<Byte>): NativeOsString !{}
 
 @Extern(name = "scoop_platform_path_canonical_result")
-private fun nativePathCanonical(path: Ptr<Byte>): NativeOsString
+private fun nativePathCanonical(path: Ptr<Byte>): NativeOsString !{}

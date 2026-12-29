@@ -1,12 +1,14 @@
 package scoop.http.server
 
+import scoop.asyncio.EventLoop
+
 /** A suspending, statically typed extraction step inside the existing request scope. */
-public typealias HttpExtractor<T> = suspend (HttpContext) -> T
+public typealias HttpExtractor<T> = suspend (HttpContext) -> T !{Context<EventLoop>, Throw<Throwable>}
 
 /** Extracts once, then invokes the handler only after extraction succeeds. */
 public fun <T> adapt(
     extract: HttpExtractor<T>,
-    handle: suspend (HttpContext, T) -> HttpResult
+    handle: suspend (HttpContext, T) -> HttpResult !{Context<EventLoop>, Throw<Throwable>}
 ): HttpHandler = suspend { ctx ->
     val value = extract(ctx);
     handle(ctx, value)

@@ -94,7 +94,7 @@ public class HttpWebSocketSession internal constructor(internal val state: Clien
      */
     public suspend fun send(type: WebSocketMessageType, source: AsyncByteSource, compress: Boolean = true) {
         val active = ClientWebSocketSource(state.client)
-        try { context(active) { state.session.send(type, source, compress) } }
+        try { handle(Context(active)) { state.session.send(type, source, compress) } }
         finally { state.client.lock.withLock { active.running = false } }
     }
     /**

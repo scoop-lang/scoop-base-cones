@@ -11,7 +11,7 @@ public class HttpRequestOptions internal constructor(
     /** Total request lifetime, including response execution and structured children. */
     public val deadline: Duration? = None,
     /** Observes the final snapshot after request resources and children have ended. */
-    public val onCompleted: ((HttpRequestCompletion) -> Unit)? = None
+    public val onCompleted: ((HttpRequestCompletion) -> Unit !{Throw<Throwable>})? = None
 ) {
     /** Factories for constructing a framed http request options. */
     public companion object {

@@ -11,11 +11,17 @@
 | 需求 | 入口 |
 | --- | --- |
 | 运行任务 | `eventLoop`、`PlatformEventLoop.run`、`currentEventLoop` |
-| 定时等待 | `EventLoop.sleep` |
+| 定时等待 | `EventLoop.sleep`、`EventLoop.schedule` |
 | 异步字节流 | `AsyncByteSource`、`AsyncByteSink`、`AsyncByteStream` |
 | 文件与目录 | `openFile`、异步 metadata、目录迭代与文件传输 |
 | 网络 | 异步 DNS、TCP listener／stream、UDP、连接配置与 SOCKS5 |
 | 资源与宿主 | `AsyncCloseable`、`useAsync`、`PlatformEventLoop.attach` |
+
+调用 `EventLoop.schedule` 需要当前的 `Context<EventLoop>`，并可能抛出异常。通知回调在事件循环所属线程上延迟执行，效应上界为 `!{Throw<Throwable>}`。它不会继承登记时的动态绑定。如需访问绑定值，请在登记前读取，或在回调里显式安装绑定。
+
+`AsyncCloseable.close`、`AsyncByteSource.readInto`、`AsyncByteSink.writeFrom`、`AsyncByteSink.flush` 以及文件、目录、TCP、UDP、终端和 `EventLoop` 的挂起操作可以要求调用者提供 `Context<EventLoop>`，也可以抛出异常。实现若不需要事件循环，可以声明更小的效应行。
+
+`TcpConnectOptions.onEvent`、`EventLoopHost.watch`、`EventLoopWatch.remove` 和 `EventLoop.attach` 的通知回调上界为 `!{Throw<Throwable>}`。传给 `EventLoopSession.post` 的代码在会话作用域内执行，还能使用 `Context<EventLoop>` 和 `Context<Job>`。这些回调在注册时就会检查效应行。
 
 ## 依赖与入门
 

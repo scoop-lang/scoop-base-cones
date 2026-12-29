@@ -13,7 +13,7 @@ public class ResponseCompressionOptions internal constructor(
     /** The bounded output buffer used by the asynchronous compressor. */
     public val bufferSize: Long = 8192L,
     /** Selects compressible media types without reading the body. */
-    public val shouldCompress: (HttpMediaType) -> Boolean = { media ->
+    public val shouldCompress: (HttpMediaType) -> Boolean !{Throw<Throwable>} = { media ->
         media.type ==
             "text" ||
             (media.type == "application" && (media.subtype == "json" || media.subtype == "xml")) ||

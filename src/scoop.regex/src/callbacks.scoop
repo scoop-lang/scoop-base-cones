@@ -8,7 +8,7 @@ package scoop.regex
  * @throws RegexMatchException If the regex engine fails while matching or replacing.
  * @throws Throwable If transform throws.
  */
-public fun Regex.replace(input: String, transform: (MatchResult) -> String): String =
+public fun <effect E> Regex.replace(input: String, transform: (MatchResult) -> String !E): String =
     callbackReplacement(this, input, false, transform)
 
 /**
@@ -18,14 +18,14 @@ public fun Regex.replace(input: String, transform: (MatchResult) -> String): Str
  * @throws RegexMatchException If the regex engine fails while matching or replacing.
  * @throws Throwable If transform throws.
  */
-public fun Regex.replaceFirst(input: String, transform: (MatchResult) -> String): String =
+public fun <effect E> Regex.replaceFirst(input: String, transform: (MatchResult) -> String !E): String =
     callbackReplacement(this, input, true, transform)
 
-private fun callbackReplacement(
+private fun <effect E> callbackReplacement(
     regex: Regex,
     input: String,
     first: Boolean,
-    transform: (MatchResult) -> String
+    transform: (MatchResult) -> String !E
 ): String {
     val output = StringBuilder()
     var position = 0L

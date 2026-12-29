@@ -157,7 +157,7 @@ private class KittyTransfer private constructor(
     val bytes: ImageBase64Transfer,
     private val reservation: ImageReservation,
     private val expected: Long?,
-    private val beforeAllocate: (Long) -> Unit
+    private val beforeAllocate: (Long) -> Unit !{Throw<Throwable>}
 ) : Closeable {
     var quiet = control.value('q')
     fun decode(input: ImageBytes, decoder: TerminalImageDecoder?): ImageRaster {
@@ -198,7 +198,7 @@ private class KittyTransfer private constructor(
                 val size = imageSize(control.value('s'), control.value('v'), memory.limits)
                 Some(size.rgbaBytes / 4L * if (control.value('f') == 32L) 4L else 3L)
             }
-            val beforeAllocate: (Long) -> Unit = { amount ->
+            val beforeAllocate: (Long) -> Unit !{Throw<Throwable>} = { amount ->
                 if (control.action != 'q') terminal.images.makeRoom(amount, terminal.screen)
             }
             val reservation = reserveImage(memory, 2048L, beforeAllocate)

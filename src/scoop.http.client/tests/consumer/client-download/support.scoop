@@ -35,8 +35,8 @@ internal class DownloadFailure {
 
 internal class DownloadMarker(val value: String)
 
-context(marker: DownloadMarker)
-internal fun downloadMarker(): String = marker.value
+internal fun downloadMarker(): String =
+    (askOrNone<Context<DownloadMarker>>() ?: throw MissingContextException(None)).value
 
 internal fun <T> downloadPresent(value: T?): Boolean =
     when (value) {

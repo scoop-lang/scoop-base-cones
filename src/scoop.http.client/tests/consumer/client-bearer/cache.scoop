@@ -63,7 +63,7 @@ internal fun bearerCache(trust: TrustStore) {
                 client ->
                 val firstContext = BearerContext("first")
                 val first =
-                    context(firstContext) {
+                    handle(Context(firstContext)) {
                         scope.async<Unit> suspend {
                             client.withResponse(httpRequest(url)) suspend {
                                 response -> bearerCheck(
@@ -75,7 +75,7 @@ internal fun bearerCache(trust: TrustStore) {
                 entered.await()
                 val secondContext = BearerContext("second")
                 val second =
-                    context(secondContext) {
+                    handle(Context(secondContext)) {
                         scope.async<Unit> suspend {
                             client.withResponse(httpRequest(url.resolve("/else"))) suspend {
                                 response -> bearerCheck(

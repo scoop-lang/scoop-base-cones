@@ -16,7 +16,7 @@ private class CoroutineWorkerTest {
             val gate = WorkerGate()
             val first = ThreadResult<ThreadId>()
             val second = ThreadResult<ThreadId>()
-            context(Label(11)) {
+            handle(Context(Label(11))) {
                 startDispatchedCoroutine(
                     executor,
                     {
@@ -31,7 +31,7 @@ private class CoroutineWorkerTest {
                     first
                 )
             }
-            context(Label(22)) {
+            handle(Context(Label(22))) {
                 startDispatchedCoroutine(
                     executor,
                     {

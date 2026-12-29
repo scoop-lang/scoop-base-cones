@@ -53,10 +53,10 @@ public fun resolve(host: OsString, port: Int, family: AddressFamily? = None): Ar
 }
 
 @Extern(name = "scoop_platform_resolve_next")
-private fun nativeResolveNext(entry: Ptr<Unit>): Ptr<Unit>?
+private fun nativeResolveNext(entry: Ptr<Unit>): Ptr<Unit>? !{}
 
 @Extern(name = "scoop_platform_resolve_endpoint")
-private fun nativeResolveAddress(entry: Ptr<Unit>): NativeSocketAddressResult
+private fun nativeResolveAddress(entry: Ptr<Unit>): NativeSocketAddressResult !{}
 
 @Extern(name = "scoop_platform_resolve_free")
-private fun nativeResolveFree(head: Ptr<Unit>)
+private fun nativeResolveFree(head: Ptr<Unit>) !{}

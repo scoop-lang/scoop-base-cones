@@ -39,4 +39,4 @@ internal fun isolatedVerification(engine: TlsEngine, anchor: Certificate): Boole
 }
 
 @Extern(name = "scoop_test_tls_isolated_verify")
-internal fun verifyIsolated(work: Ptr<Unit>, anchor: ULong): Int
+internal fun verifyIsolated(work: Ptr<Unit>, anchor: ULong): Int !{}

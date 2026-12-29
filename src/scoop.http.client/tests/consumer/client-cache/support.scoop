@@ -9,7 +9,7 @@ import scoop.platform.fs.Path
 import scoop.platform.memory.NativeByteBuffer
 import scoop.time.Instant
 
-internal val cacheDate: Instant = Instant.parse("2026-10-20T00:00:00Z")
+internal val cacheDate: Instant = Instant.fromEpochSeconds(1792454400L)
 internal fun cacheField(name: String, value: String): HttpField = HttpField(name.toByteArray(), value.toByteArray())
 internal fun cacheRequest(url: String = "/item", fields: List<HttpField> = emptyList<HttpField>(),
     partition: String = "tests", identity: String = "anonymous"): HttpCacheRequest =

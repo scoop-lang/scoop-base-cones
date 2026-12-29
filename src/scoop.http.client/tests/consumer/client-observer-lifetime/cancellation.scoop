@@ -77,7 +77,7 @@ internal fun observerLifetime(
         val running =
             scope.launch suspend {
                 try {
-                    context(ObserverMarker("callback")) {
+                    handle(Context(ObserverMarker("callback"))) {
                         val options =
                             httpCallOptions {
                                 this.timeouts =

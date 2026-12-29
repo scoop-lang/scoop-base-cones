@@ -8,7 +8,7 @@ internal fun logExceptionSummary(failure: Throwable): String {
     return "Throwable"
 }
 
-private fun fallback(body: () -> String) {
+private fun <effect E> fallback(body: () -> String !E) {
     try {
         standardError.writeText("[log fallback] " + body() + "\n")
     } catch (_: Throwable) {

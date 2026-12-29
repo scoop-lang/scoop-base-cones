@@ -156,25 +156,25 @@ private class WindowsSocketCompletionTest {
 }
 
 @Extern(name = "scoop_test_iocp_tcp")
-private fun testTcp(ipv6: Boolean): Int
+private fun testTcp(ipv6: Boolean): Int !{}
 
 @Extern(name = "scoop_test_iocp_tcp_batch")
-private fun testTcpBatch(ipv6: Boolean): Int
+private fun testTcpBatch(ipv6: Boolean): Int !{}
 
 @Extern(name = "scoop_test_iocp_tcp_write_wait")
-private fun testTcpWriteWait(ipv6: Boolean): Int
+private fun testTcpWriteWait(ipv6: Boolean): Int !{}
 
 @Extern(name = "scoop_test_iocp_socket_close")
-private fun testSocketClose(): Int
+private fun testSocketClose(): Int !{}
 
 @Extern(name = "scoop_test_iocp_udp")
-private fun testUdp(prefill: Boolean): Int
+private fun testUdp(prefill: Boolean): Int !{}
 
 @Extern(name = "scoop_test_iocp_socket_name")
-private fun testSocketName(ipv6: Boolean): NativeSocketName
+private fun testSocketName(ipv6: Boolean): NativeSocketName !{}
 
 @Extern(name = "scoop_test_iocp_socket_next")
-private fun testSocketNext(loop: Ptr<Unit>): NativeRecord
+private fun testSocketNext(loop: Ptr<Unit>): NativeRecord !{}
 
 @Extern(name = "scoop_test_iocp_socket_drain")
-private fun testSocketDrain(loop: Ptr<Unit>): Int
+private fun testSocketDrain(loop: Ptr<Unit>): Int !{}

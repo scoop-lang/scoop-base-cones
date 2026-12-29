@@ -20,7 +20,7 @@ internal suspend fun closeConnection(state: TlsConnection) {
     }
 }
 
-internal fun advanceClose(state: TlsConnection, actions: ArrayList<() -> Unit>): Boolean {
+internal fun advanceClose(state: TlsConnection, actions: ArrayList<() -> Unit !{Throw<Throwable>}>): Boolean {
     if (!state.transportClosing) {
         state.transportClosing = true
         actions.add { startClose(state) }
@@ -62,7 +62,7 @@ internal fun advanceClose(state: TlsConnection, actions: ArrayList<() -> Unit>):
 private fun startClose(state: TlsConnection) {
     val job = state.closeJob
     val loop = state.loop
-    context(job) { context(loop) {
+    handle(Context(job)) { handle(Context(loop)) {
         startCoroutine<Unit>(suspend { state.owner.close() }, CloseCompletion(state))
     } }
 }

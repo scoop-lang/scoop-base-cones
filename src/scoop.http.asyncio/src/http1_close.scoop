@@ -32,7 +32,7 @@ internal suspend fun closeH1(state: H1State) {
 }
 
 internal fun driveH1Close(state: H1State) {
-    val actions = ArrayList<() -> Unit>()
+    val actions = ArrayList<HttpAction>()
     state.lock.withLock {
         if (state.closed || !state.closing)
             return@withLock
@@ -52,8 +52,8 @@ internal fun driveH1Close(state: H1State) {
 private fun startH1Close(state: H1State) {
     val job = state.ownerJob!!
     val loop = state.loop
-    context(job) {
-        context(loop) {
+    handle(Context(job)) {
+        handle(Context(loop)) {
             startCoroutine<Unit>(suspend { state.owner.close() }, H1CloseCompletion(state))
         }
     }
@@ -75,7 +75,7 @@ private class H1CloseCompletion(val state: H1State): Continuation<Unit> {
     }
 }
 
-internal fun finishH1Close(state: H1State, actions: ArrayList<() -> Unit>) {
+internal fun finishH1Close(state: H1State, actions: ArrayList<HttpAction>) {
     retireH1IdleAlarms(state, actions)
     try {
         releaseH1Buffers(state)
@@ -120,7 +120,7 @@ internal fun finishH1Close(state: H1State, actions: ArrayList<() -> Unit>) {
     state.closeWaiters.clear()
 }
 
-private fun detachH1Body(life: H1BodyLifetime, actions: ArrayList<() -> Unit>) {
+private fun detachH1Body(life: H1BodyLifetime, actions: ArrayList<HttpAction>) {
     val listener = life.listener
     life.listener = None
     life.disposed = true

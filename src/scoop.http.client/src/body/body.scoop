@@ -181,7 +181,7 @@ public class RequestBody internal constructor(
         public fun <T> fromSourceFactory(
             contentLength: Long? = None,
             contentType: HttpMediaType? = None,
-            factory: suspend () -> T
+            factory: suspend () -> T !{Context<EventLoop>, Throw<Throwable>}
         ): RequestBody where T : AsyncByteSource, T : AsyncCloseable = RequestBody(
             contentLength,
             contentType,
@@ -218,7 +218,7 @@ public class RequestBody internal constructor(
         public fun fromProducer(
             contentLength: Long? = None,
             contentType: HttpMediaType? = None,
-            producer: suspend (AsyncByteSink) -> Unit
+            producer: suspend (AsyncByteSink) -> Unit !{Context<EventLoop>, Throw<Throwable>}
         ): RequestBody = RequestBody(
             contentLength,
             contentType,
@@ -236,7 +236,7 @@ public class RequestBody internal constructor(
         public fun fromProducerFactory(
             contentLength: Long? = None,
             contentType: HttpMediaType? = None,
-            factory: suspend () -> suspend (AsyncByteSink) -> Unit
+            factory: suspend () -> (suspend (AsyncByteSink) -> Unit !{Context<EventLoop>, Throw<Throwable>}) !{Context<EventLoop>, Throw<Throwable>}
         ): RequestBody = RequestBody(
             contentLength,
             contentType,
@@ -258,7 +258,7 @@ public class RequestBody internal constructor(
             trailerNames: List<String>,
             contentLength: Long? = None,
             contentType: HttpMediaType? = None,
-            producer: suspend (AsyncByteSink) -> List<HttpField>
+            producer: suspend (AsyncByteSink) -> List<HttpField> !{Context<EventLoop>, Throw<Throwable>}
         ): RequestBody = RequestBody(
             contentLength,
             contentType,
@@ -273,7 +273,7 @@ public class RequestBody internal constructor(
             trailerNames: List<String>,
             contentLength: Long? = None,
             contentType: HttpMediaType? = None,
-            factory: suspend () -> suspend (AsyncByteSink) -> List<HttpField>
+            factory: suspend () -> (suspend (AsyncByteSink) -> List<HttpField> !{Context<EventLoop>, Throw<Throwable>}) !{Context<EventLoop>, Throw<Throwable>}
         ): RequestBody = RequestBody(
             contentLength,
             contentType,

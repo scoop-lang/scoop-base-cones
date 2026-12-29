@@ -48,9 +48,9 @@ public class HttpServerOptions internal constructor(
     /** Local HTTP/2 settings, including the bounded incoming request queue. */
     public val http2Settings: Http2Settings = Http2Settings(),
     /** Observes an upgraded session only after business work and transport cleanup have ended. */
-    public val onWebSocketCompleted: ((HttpWebSocketCompletion) -> Unit)? = None,
+    public val onWebSocketCompleted: ((HttpWebSocketCompletion) -> Unit !{Throw<Throwable>})? = None,
     /** Observes isolated connection failures without controlling another connection. */
-    public val onConnectionError: ((HttpConnectionInfo, Throwable) -> Unit)? = None
+    public val onConnectionError: ((HttpConnectionInfo, Throwable) -> Unit !{Throw<Throwable>})? = None
 ) {
     init {
         if (maxConnections <= 0L || maxActiveRequests <= 0L || maxWebSocketSessions <= 0L)

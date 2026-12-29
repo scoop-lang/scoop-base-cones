@@ -54,7 +54,7 @@ internal fun startClientUpgrade(work: ClientUpgrade) {
         ) {
             try {
                 val connection =
-                    context(scope!!.job) {
+                    handle(Context(scope!!.job)) {
                         adoptClientUpgrade(work)
                     }
                 deliverClientUpgrade(work, connection)

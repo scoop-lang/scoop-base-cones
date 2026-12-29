@@ -64,7 +64,7 @@ private class HttpClientTrailersHttp2Test {
                         val sending = ArrayList<Deferred<Unit>>()
                         for (text in ["first", "second"]) {
                             sending.add(
-                                context(BodyTestContext(text)) {
+                                handle(Context(BodyTestContext(text))) {
                                     scope.async suspend {
                                         val fields =
                                             [

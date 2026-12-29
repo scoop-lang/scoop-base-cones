@@ -1,5 +1,7 @@
 package scoop.http.client
 
+import scoop.asyncio.EventLoop
+
 import scoop.crypto.DigestAlgorithm
 
 /**
@@ -33,7 +35,7 @@ public enum HttpDigestAlgorithm {
 
 internal class ClientDigestAuthentication(
     algorithms: List<HttpDigestAlgorithm>, val preferIntegrity: Boolean,
-    val credentials: suspend (HttpAuthenticationRequest) -> HttpPasswordCredentials
+    val credentials: suspend (HttpAuthenticationRequest) -> HttpPasswordCredentials !{Context<EventLoop>, Throw<Throwable>}
 ) {
     val algorithms: Array<HttpDigestAlgorithm> = algorithms.toArray()
 }

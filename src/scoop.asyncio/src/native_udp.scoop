@@ -24,22 +24,22 @@ internal fun takeDatagram(pointer: Ptr<Unit>): Datagram {
 }
 
 @Extern(name = "scoop_io_udp_bind")
-internal fun nativeUdpBind(loop: Ptr<Unit>, id: Long, address: IoAddress, reuse: Boolean): Int
+internal fun nativeUdpBind(loop: Ptr<Unit>, id: Long, address: IoAddress, reuse: Boolean): Int !{}
 
 @Extern(name = "scoop_io_udp_address")
-private fun nativeUdpAddress(udp: Ptr<Unit>): NativeSocketName
+private fun nativeUdpAddress(udp: Ptr<Unit>): NativeSocketName !{}
 
 @Extern(name = "scoop_io_udp_close")
-internal fun nativeUdpClose(udp: Ptr<Unit>, id: Long): Int
+internal fun nativeUdpClose(udp: Ptr<Unit>, id: Long): Int !{}
 
 @Extern(name = "scoop_io_udp_receive")
-internal fun nativeUdpReceive(udp: Ptr<Unit>, id: Long, bytes: Ptr<Byte>?, count: Long): Int
+internal fun nativeUdpReceive(udp: Ptr<Unit>, id: Long, bytes: Ptr<Byte>?, count: Long): Int !{}
 
 @Extern(name = "scoop_io_udp_receive_cancel")
-internal fun nativeUdpReceiveCancel(udp: Ptr<Unit>, id: Long)
+internal fun nativeUdpReceiveCancel(udp: Ptr<Unit>, id: Long) !{}
 
 @Extern(name = "scoop_io_udp_take_packet")
-private fun nativeUdpTakePacket(packet: Ptr<Unit>): IoPacket
+private fun nativeUdpTakePacket(packet: Ptr<Unit>): IoPacket !{}
 
 @Extern(name = "scoop_io_udp_send")
 internal fun nativeUdpSend(
@@ -48,7 +48,7 @@ internal fun nativeUdpSend(
     bytes: Ptr<Byte>?,
     count: Long,
     address: IoAddress
-): Int
+): Int !{}
 
 @Extern(name = "scoop_io_udp_send_cancel")
-internal fun nativeUdpSendCancel(udp: Ptr<Unit>, id: Long)
+internal fun nativeUdpSendCancel(udp: Ptr<Unit>, id: Long) !{}

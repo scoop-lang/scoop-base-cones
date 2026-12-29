@@ -1,5 +1,7 @@
 package scoop.http.server
 
+import scoop.asyncio.EventLoop
+
 import scoop.http.HttpField
 
 // Copies share the atomic state without another heap wrapper.
@@ -59,10 +61,10 @@ public class HttpRejection public constructor(
 ): Exception(Some("HTTP request rejected"))
 
 /** A suspending endpoint returning a response description. */
-public typealias HttpHandler = suspend (HttpContext) -> HttpResult
+public typealias HttpHandler = suspend (HttpContext) -> HttpResult !{Context<EventLoop>, Throw<Throwable>}
 
 /** A single-use continuation that waits for the entire downstream response. */
-public typealias HttpNext = suspend () -> Unit
+public typealias HttpNext = suspend () -> Unit !{Context<EventLoop>, Throw<Throwable>}
 
 /** A request middleware that either delegates once, responds, or throws. */
-public typealias HttpMiddleware = suspend (HttpContext, HttpNext) -> Unit
+public typealias HttpMiddleware = suspend (HttpContext, HttpNext) -> Unit !{Context<EventLoop>, Throw<Throwable>}

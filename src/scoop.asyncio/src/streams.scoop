@@ -13,7 +13,7 @@ public interface AsyncByteSource {
      * Reads at most count bytes into the writable region and advances its write position. Zero for
      * a positive request denotes EOF.
      */
-    public suspend fun readInto(buffer: NativeByteBuffer, count: Long): Long
+    public suspend fun readInto(buffer: NativeByteBuffer, count: Long): Long !{Context<EventLoop>, Throw<Throwable>}
 }
 
 /**
@@ -24,11 +24,11 @@ public interface AsyncByteSink {
      * Consumes at most count readable bytes, advances the read position, and returns the accepted
      * count.
      */
-    public suspend fun writeFrom(buffer: NativeByteBuffer, count: Long): Long
+    public suspend fun writeFrom(buffer: NativeByteBuffer, count: Long): Long !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Waits for accepted buffered output to reach the underlying sink's flush boundary.
      */
-    public suspend fun flush()
+    public suspend fun flush() !{Context<EventLoop>, Throw<Throwable>}
 }
 
 /**

@@ -27,7 +27,9 @@ internal class OwnedEndpoint(
     // Closing callbacks and native state belong exclusively to the loop owner.
     private var nativeClosed: Boolean = false
     private var closeFailure: Throwable? = None
-    private var waiters = ArrayList<(Throwable?) -> Unit>()
+    private var waiters: ArrayList<(Throwable?) -> Unit !{Throw<Throwable>}> = ArrayList<
+        (Throwable?) -> Unit !{Throw<Throwable>}
+    >()
 
     val isClosed: Boolean
         get() = (state.load(MemoryOrder.Acquire) and ENDPOINT_PHASE) == ENDPOINT_CLOSED
@@ -103,7 +105,7 @@ internal class OwnedEndpoint(
         }
     }
 
-    fun closeOnLoop(waiter: (Throwable?) -> Unit) {
+    fun closeOnLoop(waiter: (Throwable?) -> Unit !{Throw<Throwable>}) {
         val previous = state.load(MemoryOrder.Acquire) and ENDPOINT_PHASE
         if (previous == 0) state.fetchOr(ENDPOINT_CLOSING, MemoryOrder.AcqRel)
         if (previous == ENDPOINT_CLOSED) {
@@ -158,7 +160,7 @@ internal class OwnedEndpoint(
         outputTransfer?.closeSlot()
         state.store(ENDPOINT_CLOSED, MemoryOrder.Release)
         val callbacks = waiters
-        waiters = ArrayList<(Throwable?) -> Unit>()
+        waiters = ArrayList<(Throwable?) -> Unit !{Throw<Throwable>}>()
         loop.forget(this)
         for (callback in callbacks)
             loop.enqueueReady { callback(closeFailure) }

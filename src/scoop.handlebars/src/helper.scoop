@@ -1,10 +1,10 @@
 package scoop.handlebars
 
 /** A helper may return any template value, including a trusted HTML fragment. */
-public typealias Helper = (HelperOptions) -> Value
+public typealias Helper = (HelperOptions) -> Value !{Throw<Throwable>}
 
 /** A block callback receives an explicit context, block parameters, and data frame. */
-internal typealias BlockCallback = (Value, Array<Value>, Value) -> String
+internal typealias BlockCallback = (Value, Array<Value>, Value) -> String !{Throw<Throwable>}
 
 /** Arguments and block callbacks for a single helper invocation. */
 public class HelperOptions internal constructor(
@@ -43,9 +43,9 @@ public class HelperOptions internal constructor(
 }
 
 /** A decorator wraps a program renderer once for each rendering of that program. */
-public typealias ProgramRenderer = (Value) -> String
+public typealias ProgramRenderer = (Value) -> String !{Throw<Throwable>}
 
-public typealias Decorator = (ProgramRenderer, DecoratorOptions) -> ProgramRenderer
+public typealias Decorator = (ProgramRenderer, DecoratorOptions) -> ProgramRenderer !{Throw<Throwable>}
 
 /** Decorator arguments and its optional block, evaluated in the definition's scope. */
 public class DecoratorOptions internal constructor(
@@ -55,7 +55,7 @@ public class DecoratorOptions internal constructor(
     public val context: Value,
     public val data: Value,
     public val location: SourcePosition,
-    private val body: (Value) -> String
+    private val body: (Value) -> String !{Throw<Throwable>}
 ) {
     public fun fn(context: Value = this.context): String = body(context)
 }
@@ -68,10 +68,10 @@ public struct RenderOptions(
 )
 
 /** Receives the log helper's level and evaluated positional arguments. */
-public typealias Logger = (Value, Array<Value>) -> Unit
+public typealias Logger = (Value, Array<Value>) -> Unit !{Throw<Throwable>}
 
 /** A programmatic partial returns rendered text without additional escaping. */
-public typealias Partial = (PartialOptions) -> String
+public typealias Partial = (PartialOptions) -> String !{Throw<Throwable>}
 
 /** The partial invocation context and its optional caller-provided block. */
 public class PartialOptions internal constructor(
@@ -81,7 +81,7 @@ public class PartialOptions internal constructor(
     public val data: Value,
     public val location: SourcePosition,
     public val hasBlock: Boolean,
-    private val body: (Value, Value) -> String
+    private val body: (Value, Value) -> String !{Throw<Throwable>}
 ) {
     public fun fn(context: Value = this.context, data: Value = this.data): String = body(
         context,

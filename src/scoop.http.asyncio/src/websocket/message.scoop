@@ -116,7 +116,7 @@ internal suspend fun receiveWsMessage(state: WsState): WebSocketMessage? = wsOpe
     suspend { _ ->
         val message = suspendCoroutine<WsIncoming?> { continuation ->
             val wait = WsWait<WsIncoming?>(continuation)
-            val actions = ArrayList<() -> Unit>()
+            val actions = ArrayList<HttpAction>()
             state
                 .lock
                 .withLock {
@@ -152,7 +152,7 @@ internal suspend fun readWsMessage(
     count: Long
 ): Long = suspendCoroutine<Long> { continuation ->
     val wait = WsWait<Long>(continuation)
-    val actions = ArrayList<() -> Unit>()
+    val actions = ArrayList<HttpAction>()
     state
         .lock
         .withLock {

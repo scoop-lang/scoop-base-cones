@@ -20,4 +20,4 @@ internal fun entropy(pointer: Ptr<Byte>, count: Long): Long {
 private struct NativeEntropy(val count: Long, val error: Int)
 
 @Extern(name = "scoop_platform_entropy")
-private fun nativeEntropy(pointer: Ptr<Byte>, count: Long): NativeEntropy
+private fun nativeEntropy(pointer: Ptr<Byte>, count: Long): NativeEntropy !{}

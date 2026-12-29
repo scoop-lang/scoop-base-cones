@@ -9,7 +9,7 @@ public interface Random {
      * Produces 0..32 random bits in an Int result; implementations reject counts outside that
      * range.
      */
-    public fun nextBits(bitCount: Int): Int
+    public fun nextBits(bitCount: Int): Int !{Throw<Throwable>}
 
     /**
      * Samples one random bit as a Boolean.

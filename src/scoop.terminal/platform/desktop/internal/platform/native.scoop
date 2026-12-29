@@ -21,29 +21,29 @@ internal struct NativeCount(val value: Long, val error: Int)
 internal struct NativeDimensions(val value: NativeSize, val error: Int)
 
 @Extern(name = "scoop_terminal_is_tty")
-internal fun nativeIsTerminal(stream: Int): Boolean
+internal fun nativeIsTerminal(stream: Int): Boolean !{}
 
 @Extern(name = "scoop_platform_terminal_open")
-internal fun nativeOpen(): NativeOpened
+internal fun nativeOpen(): NativeOpened !{}
 
 @Extern(name = "scoop_platform_terminal_close")
-internal fun nativeClose(terminal: Ptr<Unit>): NativeStatus
+internal fun nativeClose(terminal: Ptr<Unit>): NativeStatus !{}
 
 @Extern(name = "scoop_platform_terminal_raw")
-internal fun nativeRaw(terminal: Ptr<Unit>, enabled: Boolean): NativeStatus
+internal fun nativeRaw(terminal: Ptr<Unit>, enabled: Boolean): NativeStatus !{}
 
 @GCLeaf
 @Extern(name = "scoop_terminal_raw_enabled")
-internal fun nativeRawEnabled(terminal: Ptr<Unit>): Boolean
+internal fun nativeRawEnabled(terminal: Ptr<Unit>): Boolean !{}
 
 @Extern(name = "scoop_platform_terminal_size")
-internal fun nativeSize(terminal: Ptr<Unit>): NativeDimensions
+internal fun nativeSize(terminal: Ptr<Unit>): NativeDimensions !{}
 
 @Extern(name = "scoop_platform_terminal_write")
-internal fun nativeWrite(terminal: Ptr<Unit>, data: Ptr<Byte>, count: Long): NativeCount
+internal fun nativeWrite(terminal: Ptr<Unit>, data: Ptr<Byte>, count: Long): NativeCount !{}
 
 @Extern(name = "scoop_platform_terminal_wait")
-internal fun nativeWait(terminal: Ptr<Unit>, milliseconds: Int): NativeStatus
+internal fun nativeWait(terminal: Ptr<Unit>, milliseconds: Int): NativeStatus !{}
 
 @Extern(name = "scoop_platform_terminal_read")
 internal fun nativeRead(
@@ -51,4 +51,4 @@ internal fun nativeRead(
     data: Ptr<Byte>,
     count: Long,
     hungUp: Boolean
-): NativeCount
+): NativeCount !{}

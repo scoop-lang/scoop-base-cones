@@ -25,7 +25,7 @@ internal suspend fun shutdownWs(state: WsState, value: WebSocketClose): WebSocke
         job.ensureActive()
         return suspendCoroutine<WebSocketClose> { continuation ->
             val wait = WsWait<WebSocketClose>(continuation)
-            val actions = ArrayList<() -> Unit>()
+            val actions = ArrayList<HttpAction>()
             state.lock.withLock {
                 if (state.closed) {
                     if (wsClean(state)) succeedWsWait(wait, state.peerClose!!, actions)
@@ -42,7 +42,7 @@ internal suspend fun shutdownWs(state: WsState, value: WebSocketClose): WebSocke
     } finally { listener.dispose() }
 }
 
-internal fun advanceWsShutdown(state: WsState, actions: ArrayList<() -> Unit>): Boolean {
+internal fun advanceWsShutdown(state: WsState, actions: ArrayList<HttpAction>): Boolean {
     if (!present(state.shutdown)) return false
     val shutdown = state.shutdown!!
     if (present(state.sentClose) && (!shutdown.waitForPeer || present(state.peerClose))) {
@@ -60,7 +60,7 @@ private fun startWsTimer(state: WsState) {
     if (!present(scope)) return
     val loop = state.loop
     try {
-        context(loop) {
+        handle(Context(loop)) {
             val timer = scope!!.launch suspend {
                 try {
                     loop.sleep(state.options.closeTimeout)

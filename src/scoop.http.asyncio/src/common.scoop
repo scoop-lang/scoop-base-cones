@@ -2,6 +2,9 @@ package scoop.http.asyncio
 
 import scoop.asyncio.*
 
+// Queued actions run after the state lock is released, possibly on a different task.
+internal typealias HttpAction = () -> Unit !{Throw<Throwable>}
+
 // Copies share the atomic state without another heap wrapper.
 internal struct HttpLock(val held: AtomicBoolean = AtomicBoolean(false)) {
     private fun acquire() {

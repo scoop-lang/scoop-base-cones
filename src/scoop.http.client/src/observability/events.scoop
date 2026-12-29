@@ -30,7 +30,7 @@ internal suspend fun emitClientEvent(call: ClientCall, kind: HttpCallEventKind) 
         )
     val active = ClientObserverCallback(call)
     try {
-        context(active) {
+        handle(Context(active)) {
             if (clientPresent(observer))
                 observer!!.onEvent(event)
             if (
@@ -72,7 +72,7 @@ internal fun failClientUserCallback(call: ClientCall, error: Throwable) {
 }
 
 private fun activeClientObserverCallback(): ClientCall? {
-    val callback = contextOrNone<ClientObserverCallback>()
+    val callback = askOrNone<Context<ClientObserverCallback>>()
     if (!clientPresent(callback))
         return None
     return callback!!.call.lock.withLock {

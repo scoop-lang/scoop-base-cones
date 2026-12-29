@@ -89,8 +89,8 @@ internal class BodyTestSink : AsyncByteSink, AsyncCloseable {
 internal class BodySinkCapture { var sink: AsyncByteSink? = None }
 internal class BodyTestContext(val value: String)
 
-context(binding: BodyTestContext)
-internal fun currentBodyTestContext(): String = binding.value
+internal fun currentBodyTestContext(): String =
+    (askOrNone<Context<BodyTestContext>>() ?: throw MissingContextException(None)).value
 
 internal suspend fun writeBodyText(destination: AsyncByteSink, text: String) {
     val bytes = text.toByteArray()

@@ -45,7 +45,7 @@ public class AsyncHttp2Connection internal constructor(internal val state: H2Sta
             limits: Http2Limits = Http2Limits(),
             settings: Http2Settings = Http2Settings(),
             ioTimeouts: HttpIoTimeoutOptions = HttpIoTimeoutOptions(),
-            onEvent: (Http2Notice) -> Unit = { _ -> },
+            onEvent: (Http2Notice) -> Unit !{Throw<Throwable>} = { _ -> },
             captureTimings: Boolean = false
         ): AsyncHttp2Connection
             where T : AsyncByteStream,
@@ -72,7 +72,7 @@ public class AsyncHttp2Connection internal constructor(internal val state: H2Sta
             limits: Http2Limits = Http2Limits(),
             settings: Http2Settings = Http2Settings(),
             ioTimeouts: HttpIoTimeoutOptions = HttpIoTimeoutOptions(),
-            onEvent: (Http2Notice) -> Unit = { _ -> }
+            onEvent: (Http2Notice) -> Unit !{Throw<Throwable>} = { _ -> }
         ): AsyncHttp2Connection
             where T : AsyncByteStream,
                   T : AsyncCloseable = adoptH2(
@@ -98,7 +98,7 @@ public class AsyncHttp2Connection internal constructor(internal val state: H2Sta
             options: Http2ReceiveOptions = Http2ReceiveOptions(),
             limits: Http2Limits = Http2Limits(),
             ioTimeouts: HttpIoTimeoutOptions = HttpIoTimeoutOptions(),
-            onEvent: (Http2Notice) -> Unit = { _ -> },
+            onEvent: (Http2Notice) -> Unit !{Throw<Throwable>} = { _ -> },
             captureTimings: Boolean = false
         ): AsyncHttp2Connection
             where T : AsyncByteStream,
@@ -122,7 +122,7 @@ public class AsyncHttp2Connection internal constructor(internal val state: H2Sta
             limits: Http2Limits = Http2Limits(),
             settings: Http2Settings = Http2Settings(),
             ioTimeouts: HttpIoTimeoutOptions = HttpIoTimeoutOptions(),
-            onEvent: (Http2Notice) -> Unit = { _ -> }
+            onEvent: (Http2Notice) -> Unit !{Throw<Throwable>} = { _ -> }
         ): AsyncHttp2Connection
             where T : AsyncByteStream,
                   T : AsyncCloseable = adoptH2(
