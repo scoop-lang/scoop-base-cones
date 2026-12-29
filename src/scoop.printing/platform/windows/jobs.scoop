@@ -73,7 +73,7 @@ internal interface WindowsOutput {
         index: Long,
         page: WindowsPage,
         operation: PrintOperation<PrintReceipt>
-    ): PrintError?
+    ): PrintError? !{Throw<Throwable>}
     fun endPage(): Int !{Throw<Throwable>}
     fun finish(): Int !{Throw<Throwable>}
     fun abort(): Int !{Throw<Throwable>}
