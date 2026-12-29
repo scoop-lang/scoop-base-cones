@@ -17,9 +17,9 @@
 Scoop 0.1.3 将编解码、命令行参数和数据库行映射的生成器拆为独立工具。在运行使用 `@GenerateWith` 的测试前安装相应的宿主工具。交叉编译时保留宿主 SDK。
 
 ```sh
-scoop install scoop:scoop-codec-generator:0.1.0
-scoop install scoop:scoop-cli-generator:0.1.0
-scoop install scoop:scoop-db-generator:0.1.0
+scoop install scoop:scoop-codec-generator:0.2.0
+scoop install scoop:scoop-cli-generator:0.2.0
+scoop install scoop:scoop-db-generator:0.2.0
 scoop pm members
 scoop test src/scoop.json --release
 scoop test --release -p scoop:scoop.archive -p scoop:scoop.archive.tar -p scoop:scoop.archive.zip -p scoop:scoop.xml

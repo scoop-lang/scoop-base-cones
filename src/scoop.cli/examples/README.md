@@ -23,7 +23,7 @@ scoop run --release repeated_options.scoop
 
 ### 查询补全候选
 
-安装 `scoop:scoop-cli-generator:0.1.0` 后，从仓库根运行已登记的示例。最后一个参数代表光标所在的词，空串代表正在输入下一个参数。
+安装 `scoop:scoop-cli-generator:0.2.0` 后，从仓库根运行已登记的示例。最后一个参数代表光标所在的词，空串代表正在输入下一个参数。
 
 ```sh
 scoop run src/scoop.cli --example completion --release -- --mode=T

@@ -7,7 +7,7 @@
 安装主机生成器后，在仓库根运行[交互示例](examples/interactive/src/main.scoop)。
 
 ```sh
-scoop install scoop:scoop-cli-generator:0.1.0
+scoop install scoop:scoop-cli-generator:0.2.0
 scoop run src/scoop.cli.readline --example interactive --release
 ```
 

@@ -7,7 +7,7 @@
 在仓库根目录运行以下命令，需安装 Scoop、Python 3 和支持 Rust 2024 edition 的 Cargo。首次构建会下载依赖。工具使用工作区内的 `scoop.cbor`，Rust 依赖由 [Cargo.lock](Cargo.lock) 固定。
 
 ```sh
-scoop install scoop:scoop-codec-generator:0.1.0
+scoop install scoop:scoop-codec-generator:0.2.0
 python3 tools/cbor-bench/run.py --allocations
 ```
 
