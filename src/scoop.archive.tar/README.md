@@ -8,9 +8,9 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.archive" = "0.1.0"
-"scoop:scoop.archive.tar" = "0.1.0"
-"scoop:scoop.platform" = "0.1.6"
+"scoop:scoop.archive" = "0.2.0"
+"scoop:scoop.archive.tar" = "0.2.0"
+"scoop:scoop.platform" = "0.2.0"
 ```
 
 ```scoop

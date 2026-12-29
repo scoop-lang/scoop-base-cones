@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop.tests"
 name = "registry-native"
-version = "0.1.1"
+version = "0.2.0"
 kind = "library"
 description = "Windows 注册表的原生测试辅助工具"
 categories = ["tests", "windows"]

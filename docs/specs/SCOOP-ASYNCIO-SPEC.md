@@ -1,6 +1,6 @@
 # Scoop 异步 I/O 库规范
 
-本文规定普通 Cone `scoop:scoop.asyncio:0.1.9` 的异步 I/O、事件循环、缓冲区及终端流合同。
+本文规定普通 Cone `scoop:scoop.asyncio:0.2.0` 的异步 I/O、事件循环、缓冲区及终端流合同。
 
 第 1～10 节规定公共 I/O 语义，第 11 节规定平台后端与宿主接入合同。实施状态与验证范围见 [实施记录](../asyncio-backends/PROGRESS.md)。详细拆分、平台映射与验收见 [EventLoop 后端设计](../asyncio-backends/DESIGN.md)。
 

@@ -3,14 +3,16 @@ package scoop.printing
 /** The control queue can call query/cancelJob concurrently with a submission. */
 internal interface DeviceBackend {
     val capabilities: PrintCapabilities
-    fun printers(): PrintResult<Array<PrinterInfo>>
-    fun defaultPrinter(): PrintResult<PrinterInfo?>
-    fun describe(id: PrinterId): PrintResult<PrinterCapabilities>
+        get() !{Throw<Throwable>}
+    fun printers(): PrintResult<Array<PrinterInfo>> !{Throw<Throwable>}
+    fun defaultPrinter(): PrintResult<PrinterInfo?> !{Throw<Throwable>}
+    fun describe(id: PrinterId): PrintResult<PrinterCapabilities> !{Throw<Throwable>}
     /** Drivers may need the requested settings to compute the effective printable area. */
     fun preflight(id: PrinterId, settings: PrintSettings): PrintResult<PrinterCapabilities> =
         describe(id)
-    fun validate(plan: PrintPlan): PrintResult<Unit>
+    fun validate(plan: PrintPlan): PrintResult<Unit> !{Throw<Throwable>}
     fun submit(plan: PrintPlan, operation: PrintOperation<PrintReceipt>): PrintResult<PrintReceipt>
-    fun query(job: PrintJobRef): PrintResult<PrintJobSnapshot>
-    fun cancelJob(job: PrintJobRef): PrintResult<CancelDisposition>
+        !{Throw<Throwable>}
+    fun query(job: PrintJobRef): PrintResult<PrintJobSnapshot> !{Throw<Throwable>}
+    fun cancelJob(job: PrintJobRef): PrintResult<CancelDisposition> !{Throw<Throwable>}
 }

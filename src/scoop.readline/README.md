@@ -23,7 +23,7 @@ Wasm GC 和 WASI 默认使用 `MemoryHistory`。使用 `Editor.start` 驱动编�
 
 ```toml
 [dependencies]
-"scoop:scoop.readline" = "0.1.7"
+"scoop:scoop.readline" = "0.2.0"
 ```
 
 以下片段使用公开 API：

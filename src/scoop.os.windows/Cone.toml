@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.os.windows"
-version = "0.1.2"
+version = "0.2.0"
 kind = "library"
 description = "读取 Windows 注册表中的用户与系统设置"
 categories = ["base", "platform"]
@@ -21,11 +21,11 @@ when = { os = "windows" }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.platform" = "0.1.0"
+"scoop:scoop.platform" = "0.2.0"
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
-"scoop.tests:registry-native" = { version = "0.1.1", path = "test-native" }
+"scoop.tests:registry-native" = { version = "0.2.0", path = "test-native" }
 
 [[native.sources]]
 path = "native/registry.c"

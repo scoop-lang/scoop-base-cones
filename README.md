@@ -8,7 +8,7 @@
 
 从仓库根运行以下命令。选择与源码配套的已准备 Scoop sysroot，内含系统库、公共 C 头及本目标的原生开发输入。
 
-[scoop.std](src/scoop.std/README.md) 和 [scoop.platform](src/scoop.platform/README.md) 由 registry 分发。单文件只隐式依赖 `scoop.core`，使用集合或文件 API 时分别在文件头写 `//! dep: scoop:scoop.std:0.1.0` 或 `//! dep: scoop:scoop.platform:0.1.1`。
+[scoop.std](src/scoop.std/README.md) 和 [scoop.platform](src/scoop.platform/README.md) 由 registry 分发。单文件只隐式依赖 `scoop.core`，使用集合或文件 API 时分别在文件头写 `//! dep: scoop:scoop.std:0.2.0` 或 `//! dep: scoop:scoop.platform:0.2.0`。
 
 工作区通过根清单的 overrides 使用本地库。首次发布时依次发布 `scoop.std`、`scoop.platform`、`scoop.concurrent`、`scoop.asyncio`。测试还会使用工具链提供的 `scoop.test` 和本地测试辅助库 `scoop.tests:runtime`。
 
@@ -114,11 +114,11 @@ PR 和 `main` 的 CI 在 Linux x86-64、Linux ARM64、macOS ARM64 和 Windows x6
 
 在 Windows 上为 OpenSSL 准备原生输入时，MSVC 配方从 `PATH` 中选择自报平台为 `MSWin32` 的 Perl。LLVM-MinGW 配方使用 `MSYS2_ROOT` 指向的 MSYS2 安装中的 Perl、Make 和 shell。未配置时，脚本优先从 `PATH` 中的 `pacman.exe` 定位工具目录，再查找系统盘上的默认安装目录。
 
-每个 Cone 独立发版。先修改并合入对应 `Cone.toml` 的版本，再推送格式为 `<group>/<name>/v<version>` 的标签。下面以 `scoop.json 0.1.1` 为例。
+每个 Cone 独立发版。先修改并合入对应 `Cone.toml` 的版本，再推送格式为 `<group>/<name>/v<version>` 的标签。下面以 `scoop.json 0.2.0` 为例。
 
 ```sh
-git tag scoop/scoop.json/v0.1.1
-git push origin refs/tags/scoop/scoop.json/v0.1.1
+git tag scoop/scoop.json/v0.2.0
+git push origin refs/tags/scoop/scoop.json/v0.2.0
 ```
 
 标签触发的 Release 会查询同一提交在 `main` 上由 push 触发的 CI。已有成功记录时直接复用，未找到或查询失败时运行完整 CI。同一提交发布多个包时，可以等 `main` 的 CI 通过后再分别推送标签。

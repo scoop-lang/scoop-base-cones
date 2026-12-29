@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.db"
-version = "0.1.4"
+version = "0.2.0"
 kind = "library"
 description = "管理数据库连接、异步结果流和数据行映射"
 categories = ["base", "database"]
@@ -24,8 +24,8 @@ when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.std" = "0.1.0"
-"scoop:scoop.asyncio" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
+"scoop:scoop.std" = "0.2.0"
+"scoop:scoop.asyncio" = { version = "0.2.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
 
 [[test.sources]]
 path = "tests"

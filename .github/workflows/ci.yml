@@ -67,6 +67,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libcups2-dev
+      - uses: ./.github/actions/prepare-ci
       - name: Check headless printing without a display or a physical queue
         run: |
           unset DISPLAY WAYLAND_DISPLAY
@@ -76,11 +77,6 @@ jobs:
       - if: runner.os != 'Windows'
         name: Verify IPP requests against the isolated loopback server
         run: python src/scoop.printing/tests-cones/cups/run.py
-      - name: Install host generators for Cone tests
-        run: |
-          for name in cli codec db; do
-            "$DRIVER" install "scoop:scoop-$name-generator:0.1.0"
-          done
       - if: matrix.target == 'aarch64-unknown-linux-gnu'
         uses: actions/checkout@v7
         with:
@@ -170,12 +166,10 @@ jobs:
         with:
           version: ${{ needs.scoop.outputs.version }}
           target: ${{ env.TARGET }}
-      - name: Install the host SDK and generators for cross-compilation
+      - name: Install the host SDK for cross-compilation
         run: |
           scoopup target add x86_64-unknown-linux-gnu --skip-docs
-          for name in cli codec db; do
-            scoop install "scoop:scoop-$name-generator:0.1.0"
-          done
+      - uses: ./.github/actions/prepare-ci
       - uses: ./.github/actions/install-emscripten
       - name: Test PDF loading and cancellation on WebAssembly
         run: scoop test src/scoop.printing --target "$TARGET" --release
@@ -233,13 +227,12 @@ jobs:
       - uses: ./.github/actions/install-scoop
         with:
           version: ${{ needs.scoop.outputs.version }}
-      - name: Install the ARM64 Android SDK and host generators
+      - name: Install the ARM64 Android SDK
         if: matrix.target == 'aarch64-linux-android'
         run: |
           scoopup target add aarch64-linux-android --skip-docs
-          for name in cli codec db; do
-            scoop install "scoop:scoop-$name-generator:0.1.0"
-          done
+      - uses: ./.github/actions/prepare-ci
+        if: matrix.target == 'aarch64-linux-android'
       - uses: actions/setup-java@v5
         if: matrix.target == 'aarch64-linux-android'
         with:

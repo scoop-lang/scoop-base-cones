@@ -19,8 +19,8 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.std" = "0.1.0"
-"scoop:scoop.crypto" = "0.1.1"
+"scoop:scoop.std" = "0.2.0"
+"scoop:scoop.crypto" = "0.2.0"
 ```
 
 以下片段使用公开 API：

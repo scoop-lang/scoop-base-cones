@@ -4,7 +4,7 @@
 
 ## 交付
 
-- `scoop:scoop.math:0.1.0`：八种整数的标量 API、Float/Double 数学函数、不可变 final BigInteger/BigDecimal、MathContext struct 与 RoundingMode enum。
+- `scoop:scoop.math:0.2.0`：八种整数的标量 API、Float/Double 数学函数、不可变 final BigInteger/BigDecimal、MathContext struct 与 RoundingMode enum。
 - Small 保存完整 Long；Large 使用不可变 UInt magnitude。Small 加乘除及十进制位数统计使用标量路径，BigDecimal 不嵌套额外 BigInteger 对象。大数算法、宽 scale、舍入和转换使用普通 Scoop；只有标量初等函数调用 libm。
 - 大整数包含正规化长除法、schoolbook/Karatsuba、不平衡乘法、Montgomery 模幂、整数平方根、无限补码位操作和显式 Random 的素数 API。二的幂进制直接按位分组。
 - 十进制包含八种舍入、精确和有限精度算术、负指数、单次正确舍入的 pow/sqrt、Long scale 边界、数值相等/hash、直接 binary32/binary64 转换。有限精度 pow 以精确系数幂为基线，计算成本随实际中间结果增长。

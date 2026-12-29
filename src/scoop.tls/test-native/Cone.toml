@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop.tests"
 name = "tls-system-native"
-version = "0.1.4"
+version = "0.2.0"
 kind = "library"
 description = "系统 TLS 集成的原生测试辅助工具"
 categories = ["tests", "network"]
@@ -35,11 +35,11 @@ path = "src"
 when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [dependencies]
-"scoop:scoop.asyncio" = "0.1.0"
+"scoop:scoop.asyncio" = "0.2.0"
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.std" = "0.1.0"
-"scoop:scoop.crypto" = "0.1.0"
-"scoop.tests:crypto-certificates" = { version = "0.1.1", path = "../../scoop.crypto/test-certificates" }
+"scoop:scoop.std" = "0.2.0"
+"scoop:scoop.crypto" = "0.2.0"
+"scoop.tests:crypto-certificates" = { version = "0.2.0", path = "../../scoop.crypto/test-certificates" }
 
 [native]
 include = [

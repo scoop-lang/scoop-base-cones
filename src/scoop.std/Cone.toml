@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.std"
-version = "0.1.2"
+version = "0.2.0"
 kind = "library"
 description = "提供集合、序列、文本与字节工具、随机数和日期时间类型"
 categories = ["base", "standard-library"]
@@ -19,5 +19,5 @@ readme = "README.md"
 "scoop:scoop.core" = "0.1.0"
 
 [test-dependencies]
-"scoop.tests:runtime" = { path = "../test-runtime", version = "0.1.0" }
+"scoop.tests:runtime" = { path = "../test-runtime", version = "0.2.0" }
 "scoop:scoop.test" = "0.1.0"

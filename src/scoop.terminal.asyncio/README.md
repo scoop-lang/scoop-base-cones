@@ -19,8 +19,8 @@ ARMv7 Linux 从 0.1.3 开始提供发行包，事件循环需要内核启用 io_
 
 ```toml
 [dependencies]
-"scoop:scoop.asyncio" = "0.1.9"
-"scoop:scoop.terminal.asyncio" = "0.1.5"
+"scoop:scoop.asyncio" = "0.2.0"
+"scoop:scoop.terminal.asyncio" = "0.2.0"
 ```
 
 以下片段使用公开 API：

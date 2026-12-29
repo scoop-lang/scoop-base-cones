@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.readline"
-version = "0.1.7"
+version = "0.2.0"
 kind = "library"
 description = "交互式行编辑、历史记录、补全和语法高亮"
 categories = ["base", "terminal"]
@@ -59,11 +59,11 @@ when = { os = ["darwin", "linux", "windows", "android"] }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.std" = "0.1.0"
-"scoop:scoop.platform" = "0.1.8"
-"scoop:scoop.terminal" = "0.1.6"
-"scoop:scoop.charset" = "0.1.6"
+"scoop:scoop.std" = "0.2.0"
+"scoop:scoop.platform" = "0.2.0"
+"scoop:scoop.terminal" = "0.2.0"
+"scoop:scoop.charset" = "0.2.0"
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
-"scoop.tests:readline-native" = { version = "0.1.4", path = "test-native", when = { os = ["darwin", "linux", "windows", "android"] } }
+"scoop.tests:readline-native" = { version = "0.2.0", path = "test-native", when = { os = ["darwin", "linux", "windows", "android"] } }

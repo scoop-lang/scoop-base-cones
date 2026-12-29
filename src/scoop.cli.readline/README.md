@@ -26,9 +26,9 @@ scoop run src/scoop.cli.readline --example interactive --release
 
 ```toml
 [dependencies]
-"scoop:scoop.cli" = "0.1.4"
-"scoop:scoop.readline" = "0.1.5"
-"scoop:scoop.cli.readline" = "0.1.0"
+"scoop:scoop.cli" = "0.2.0"
+"scoop:scoop.readline" = "0.2.0"
+"scoop:scoop.cli.readline" = "0.2.0"
 ```
 
 假设 `parser` 已定义 `include` 和 `output` 两个文本字段。先配置补全器，再开始编辑会话。

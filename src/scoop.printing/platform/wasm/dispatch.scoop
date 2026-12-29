@@ -51,7 +51,7 @@ internal class ScheduledLoad(
     private val dispatch: PrintDispatch,
     source: PrintSource,
     policy: PrintPolicy,
-    private val schedule: (() -> Unit) -> Boolean
+    private val schedule: (() -> Unit !{Throw<Throwable>}) -> Boolean !{Throw<Throwable>}
 ) {
     val operation = PrintOperation<PrintDocument>(dispatch)
     private val reader = PrintDocumentLoader(source, policy) { operation.isCancellationRequested }
@@ -95,7 +95,7 @@ internal class ScheduledLoad(
 public fun PrintService.loadScheduled(
     source: PrintSource,
     policy: PrintPolicy,
-    schedule: (() -> Unit) -> Boolean
+    schedule: (() -> Unit !{Throw<Throwable>}) -> Boolean !{Throw<Throwable>}
 ): PrintOperation<PrintDocument> {
     dispatch.requireOpen()
     val item = ScheduledLoad(dispatch, source, policy, schedule)

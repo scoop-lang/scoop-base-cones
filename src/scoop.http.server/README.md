@@ -19,8 +19,8 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.asyncio" = "0.1.0"
-"scoop:scoop.http.server" = "0.1.1"
+"scoop:scoop.asyncio" = "0.2.0"
+"scoop:scoop.http.server" = "0.2.0"
 ```
 
 以下片段使用公开 API：

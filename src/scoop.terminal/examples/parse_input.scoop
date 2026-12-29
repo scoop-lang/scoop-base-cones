@@ -1,5 +1,5 @@
-//! dep: scoop:scoop.std:0.1.2
-//! dep: scoop:scoop.terminal:0.1.6
+//! dep: scoop:scoop.std:0.2.0
+//! dep: scoop:scoop.terminal:0.2.0
 
 import scoop.terminal.event.*
 import scoop.terminal.protocol.*

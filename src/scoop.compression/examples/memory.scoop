@@ -1,4 +1,4 @@
-//! dep: scoop:scoop.compression:0.1.5
+//! dep: scoop:scoop.compression:0.2.0
 
 import scoop.compression.*
 

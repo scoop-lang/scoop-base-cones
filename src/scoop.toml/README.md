@@ -10,10 +10,10 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.toml" = "0.1.0"
+"scoop:scoop.toml" = "0.2.0"
 ```
 
-源码导入 `scoop.toml.*`。项目 coordinate 为 `scoop:scoop.toml:0.1.0`。
+源码导入 `scoop.toml.*`。项目 coordinate 为 `scoop:scoop.toml:0.2.0`。
 
 ## 复用 codec generator
 

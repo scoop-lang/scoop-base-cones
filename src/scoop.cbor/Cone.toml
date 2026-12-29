@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.cbor"
-version = "0.1.0"
+version = "0.2.0"
 kind = "library"
 description = "读写 RFC 8949 CBOR，支持二进制值树与类型编解码"
 categories = ["base", "serialization"]
@@ -17,7 +17,7 @@ readme = "README.md"
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.std" = "0.1.0"
+"scoop:scoop.std" = "0.2.0"
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"

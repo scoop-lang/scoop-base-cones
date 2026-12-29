@@ -23,7 +23,7 @@ Wasm GC 支持全部五种格式的内存、增量和同步流接口，以及 DE
 
 ```toml
 [dependencies]
-"scoop:scoop.compression" = "0.1.0"
+"scoop:scoop.compression" = "0.2.0"
 ```
 
 以下片段使用公开 API：

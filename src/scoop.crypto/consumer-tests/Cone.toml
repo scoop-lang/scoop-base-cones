@@ -2,12 +2,12 @@ schema = 1
 [cone]
 group = "scoop.tests"
 name = "crypto-consumer"
-version = "0.1.0"
+version = "0.2.0"
 kind = "library"
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.std" = "0.1.0"
-"scoop:scoop.crypto" = { version = "0.1.0", path = ".." }
+"scoop:scoop.std" = "0.2.0"
+"scoop:scoop.crypto" = { version = "0.2.0", path = ".." }
 [test-dependencies]
-"scoop.tests:crypto-certificates" = { version = "0.1.0", path = "../test-certificates" }
+"scoop.tests:crypto-certificates" = { version = "0.2.0", path = "../test-certificates" }
 "scoop:scoop.test" = "0.1.0"

@@ -3,7 +3,7 @@ package scoop.printing
 import scoop.test.*
 
 private class FakeHost {
-    var next: (() -> Unit)? = None
+    var next: (() -> Unit !{Throw<Throwable>})? = None
     var callbacks = 0
 }
 

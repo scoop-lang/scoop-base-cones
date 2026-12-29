@@ -8,7 +8,7 @@ public enum PrintSource {
 internal fun readPrintSource(
     source: PrintSource,
     limit: Long,
-    cancelled: () -> Boolean
+    cancelled: () -> Boolean !{Throw<Throwable>}
 ): PrintResult<Array<Byte>> = when (source) {
     case PrintSource.Bytes(val bytes) -> {
         if (cancelled())

@@ -1,6 +1,6 @@
 # scoop.jni
 
-Scoop 通过 JNI 1.6 访问桌面 Java 虚拟机和 Android ART。支持 macOS、Linux、Windows 的 64 位目标和 Android ARM64 API 30 起。将 `scoop:scoop.jni:0.1.0` 加入应用的依赖。桌面端随库附带 [AOSP JNI 声明及许可](vendor/README.md)，Android 使用随目标分发的 NDK 头。编译库不要求安装 JDK，运行示例需要 JDK。
+Scoop 通过 JNI 1.6 访问桌面 Java 虚拟机和 Android ART。支持 macOS、Linux、Windows 的 64 位目标和 Android ARM64 API 30 起。将 `scoop:scoop.jni:0.2.0` 加入应用的依赖。桌面端随库附带 [AOSP JNI 声明及许可](vendor/README.md)，Android 使用随目标分发的 NDK 头。编译库不要求安装 JDK，运行示例需要 JDK。
 
 ## 接口约定
 

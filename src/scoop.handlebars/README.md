@@ -1,6 +1,6 @@
 # scoop-handlebars
 
-用 **Scoop** 编写的 Handlebars 模板引擎，编译到原生代码。库坐标为 `scoop:scoop.handlebars:0.1.0`，公开 package 为 `scoop.handlebars`。生产代码只依赖 Scoop 标准库和 JSON 库。
+用 **Scoop** 编写的 Handlebars 模板引擎，编译到原生代码。库坐标为 `scoop:scoop.handlebars:0.2.0`，公开 package 为 `scoop.handlebars`。生产代码只依赖 Scoop 标准库和 JSON 库。
 
 模板语义以 **Handlebars.js 4.7.10** 为参考，提供解析、重复渲染、扩展注册、预编译与命令行工具。详细合同见 [模板语义](docs/SEMANTICS.md)。
 
@@ -33,8 +33,8 @@ version = "0.1.0"
 kind = "executable"
 
 [dependencies]
-"scoop:scoop.handlebars" = "0.1.0"
-"scoop:scoop.json" = "0.1.0"
+"scoop:scoop.handlebars" = "0.2.0"
+"scoop:scoop.json" = "0.2.0"
 ```
 
 源码：

@@ -29,7 +29,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.asyncio" = "0.1.10"
+"scoop:scoop.asyncio" = "0.2.0"
 ```
 
 以下片段使用公开 API：
@@ -50,7 +50,7 @@ fun main() {
 
 ## 配置工作线程
 
-使用 `ThreadAttributes` 时，显式依赖 `"scoop:scoop.platform" = "0.1.8"`。协程 worker 和阻塞池分别配置。
+使用 `ThreadAttributes` 时，显式依赖 `"scoop:scoop.platform" = "0.2.0"`。协程 worker 和阻塞池分别配置。
 
 ```scoop
 import scoop.asyncio.asyncRuntime

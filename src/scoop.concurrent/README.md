@@ -22,7 +22,7 @@ Wasm GC 和 WASI 可使用 `Channel`、`AsyncMutex` 和 `AsyncConditionVariable`
 
 ```toml
 [dependencies]
-"scoop:scoop.concurrent" = "0.1.2"
+"scoop:scoop.concurrent" = "0.2.0"
 ```
 
 以下片段使用公开 API：
@@ -39,7 +39,7 @@ suspend fun waitForReady(channel: Channel<String>): String = channel.receive()
 
 ## 工作线程属性
 
-直接使用线程属性时，还需依赖 `"scoop:scoop.platform" = "0.1.1"`。下例给两条协程线程分别命名，阻塞线程使用独立的栈大小。
+直接使用线程属性时，还需依赖 `"scoop:scoop.platform" = "0.2.0"`。下例给两条协程线程分别命名，阻塞线程使用独立的栈大小。
 
 ```scoop
 import scoop.concurrent.multiThreadExecutor

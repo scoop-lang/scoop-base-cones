@@ -8,14 +8,14 @@ kind = "executable"
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.std" = "0.1.0"
-"scoop:scoop.asyncio" = "0.1.10"
-"scoop:scoop.charset" = "0.1.0"
-"scoop:scoop.platform" = "0.1.9"
-"scoop:scoop.http" = "0.1.6"
-"scoop:scoop.http.asyncio" = "0.1.4"
-"scoop:scoop.http.client" = "0.1.4"
-"scoop:scoop.url" = "0.1.0"
+"scoop:scoop.std" = "0.2.0"
+"scoop:scoop.asyncio" = "0.2.0"
+"scoop:scoop.charset" = "0.2.0"
+"scoop:scoop.platform" = "0.2.0"
+"scoop:scoop.http" = "0.2.0"
+"scoop:scoop.http.asyncio" = "0.2.0"
+"scoop:scoop.http.client" = "0.2.0"
+"scoop:scoop.url" = "0.2.0"
 
 [overrides]
 "scoop:scoop.std" = { path = "../../scoop.std" }

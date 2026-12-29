@@ -8,4 +8,4 @@ kind = "executable"
 
 [dependencies]
 "scoop:scoop.handlebars" = { path = "../.." }
-"scoop:scoop.json" = "0.1.0"
+"scoop:scoop.json" = "0.2.0"

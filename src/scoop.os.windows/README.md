@@ -16,8 +16,8 @@ Windows 注册表读取扩展。它通过进程的原生注册表视图读取当
 
 ```toml
 [dependencies]
-"scoop:scoop.platform" = "0.1.0"
-"scoop:scoop.os.windows" = "0.1.1"
+"scoop:scoop.platform" = "0.2.0"
+"scoop:scoop.os.windows" = "0.2.0"
 ```
 
 以下片段使用公开 API：

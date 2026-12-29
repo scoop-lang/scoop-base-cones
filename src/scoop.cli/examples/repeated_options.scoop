@@ -1,4 +1,4 @@
-//! dep: scoop:scoop.cli:0.1.4
+//! dep: scoop:scoop.cli:0.2.0
 
 import scoop.cli.*
 

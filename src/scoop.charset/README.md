@@ -18,7 +18,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.charset" = "0.1.1"
+"scoop:scoop.charset" = "0.2.0"
 ```
 
 以下片段使用公开 API：

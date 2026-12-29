@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.platform"
-version = "0.1.10"
+version = "0.2.0"
 kind = "library"
 description = "跨平台访问文件、进程、线程、时钟与网络"
 categories = ["base", "platform"]
@@ -165,10 +165,10 @@ when = { arch = "wasm32" }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.std" = "0.1.0"
+"scoop:scoop.std" = "0.2.0"
 
 [test-dependencies]
-"scoop.tests:runtime" = { path = "../test-runtime", version = "0.1.1" }
+"scoop.tests:runtime" = { path = "../test-runtime", version = "0.2.0" }
 "scoop:scoop.test" = "0.1.0"
 
 [[test.sources]]

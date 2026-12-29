@@ -22,8 +22,8 @@ HTTP/2 的 `onEvent` 会保存在连接状态中，在收到通知时调用。�
 
 ```toml
 [dependencies]
-"scoop:scoop.http" = "0.1.7"
-"scoop:scoop.http.asyncio" = "0.1.5"
+"scoop:scoop.http" = "0.2.0"
+"scoop:scoop.http.asyncio" = "0.2.0"
 ```
 
 以下片段使用公开 API：

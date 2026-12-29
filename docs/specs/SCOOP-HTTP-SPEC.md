@@ -8,7 +8,7 @@ iOS 设备和模拟器各自提供协议、异步流适配、客户端和服务�
 
 ## 1. 分层与后端
 
-`scoop:scoop.http:0.1.0` 提供字节消息、HTTP/1 增量编解码、HTTP/2 内存会话和协商数据处理，依赖 core、std、platform、url、idna、charset、crypto。`scoop:scoop.http.asyncio:0.1.0` 在普通 AsyncByteStream／AsyncCloseable 上协调传输、body 与连接生命周期。协议库不依赖异步平台后端、TLS 或 socket；异步协议适配不负责 TCP 建连、TLS 握手或证书校验。
+`scoop:scoop.http:0.2.0` 提供字节消息、HTTP/1 增量编解码、HTTP/2 内存会话和协商数据处理，依赖 core、std、platform、url、idna、charset、crypto。`scoop:scoop.http.asyncio:0.2.0` 在普通 AsyncByteStream／AsyncCloseable 上协调传输、body 与连接生命周期。协议库不依赖异步平台后端、TLS 或 socket；异步协议适配不负责 TCP 建连、TLS 握手或证书校验。
 
 HTTP/1 状态机、HTTP/2 帧、HPACK、消息规则、流状态、SETTINGS 和流控全部使用普通 Scoop 实现。生产 Cone 不编译 llhttp，不链接 nghttp2；互操作测试显式使用 nghttp2 作为独立对端。公共接收、事件、短输出、关闭及 EOF 合同由本规范定义，不绑定上游版本或回调顺序。
 

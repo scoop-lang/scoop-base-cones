@@ -33,7 +33,7 @@ Wasm GC 在单线程上运行，`currentThreadId` 在实例内保持稳定，`Mu
 
 ```toml
 [dependencies]
-"scoop:scoop.platform" = "0.1.10"
+"scoop:scoop.platform" = "0.2.0"
 ```
 
 以下片段使用公开 API：

@@ -4,7 +4,7 @@
 
 ## 1. 库与依赖
 
-`scoop:scoop.log:0.1.0` 是普通 library Cone，生产依赖 core、platform。公开类型位于 scoop.log；platform 用于独立的 stderr fallback，公开协议不包含平台类型。`scoop:scoop.log.console:0.1.0` 依赖 core、std、platform、log，公开类型位于 scoop.log.console。普通库只依赖 facade，应用选择 provider。两库使用现有原子引用、普通接口和平台 I/O，不增加 native source、语言特例或 runtime ABI。
+`scoop:scoop.log:0.2.0` 是普通 library Cone，生产依赖 core、platform。公开类型位于 scoop.log；platform 用于独立的 stderr fallback，公开协议不包含平台类型。`scoop:scoop.log.console:0.2.0` 依赖 core、std、platform、log，公开类型位于 scoop.log.console。普通库只依赖 facade，应用选择 provider。两库使用现有原子引用、普通接口和平台 I/O，不增加 native source、语言特例或 runtime ABI。
 
 ## 2. 事件和 provider
 

@@ -22,7 +22,7 @@ Android 宿主使用 `scoop.tls 0.1.5` 和 `scoop.jni 0.1.0`。在第一次建�
 
 ```toml
 [dependencies]
-"scoop:scoop.tls" = "0.1.1"
+"scoop:scoop.tls" = "0.2.0"
 ```
 
 以下片段使用公开 API：

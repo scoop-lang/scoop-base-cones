@@ -4,7 +4,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.cbor" = "0.1.0"
+"scoop:scoop.cbor" = "0.2.0"
 ```
 
 ## 读写值树

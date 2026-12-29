@@ -3,7 +3,10 @@ package scoop.printing
 /** Local construction only. No application, device enumeration or default printer is required. */
 public fun openPrintService(): PrintService = PrintService(platformBackend())
 
-internal class PrintWork(val cancel: () -> Unit !{Throw<Throwable>}, val run: () -> Unit)
+internal class PrintWork(
+    val cancel: () -> Unit !{Throw<Throwable>},
+    val run: () -> Unit !{Throw<Throwable>}
+)
 
 /** Close the service after its last client. Closing never retracts submitted jobs. */
 public class PrintService internal constructor(private val backend: DeviceBackend) : Closeable {
@@ -14,7 +17,7 @@ public class PrintService internal constructor(private val backend: DeviceBacken
     private fun <T> start(
         phase: PrintPhase,
         control: Boolean = false,
-        work: (PrintOperation<T>) -> PrintResult<T>
+        work: (PrintOperation<T>) -> PrintResult<T> !{Throw<Throwable>}
     ): PrintOperation<T> {
         val operation = PrintOperation<T>(dispatch)
         val accepted = dispatch

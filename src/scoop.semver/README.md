@@ -4,7 +4,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.semver" = "0.1.0"
+"scoop:scoop.semver" = "0.2.0"
 ```
 
 将以下示例放在应用源码的 `package` 声明之后。

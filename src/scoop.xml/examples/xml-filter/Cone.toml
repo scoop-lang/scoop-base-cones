@@ -8,4 +8,4 @@ kind = "executable"
 
 [dependencies]
 "scoop:scoop.xml" = { path = "../.." }
-"scoop:scoop.platform" = "0.1.1"
+"scoop:scoop.platform" = "0.2.0"

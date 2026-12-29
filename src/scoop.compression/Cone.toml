@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.compression"
-version = "0.1.5"
+version = "0.2.0"
 kind = "library"
 description = "压缩与解压 gzip、zlib、DEFLATE、Brotli 和 zstd 数据"
 categories = ["base", "compression"]
@@ -53,13 +53,13 @@ when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.std" = "0.1.0"
-"scoop:scoop.platform" = "0.1.6"
-"scoop:scoop.asyncio" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
+"scoop:scoop.std" = "0.2.0"
+"scoop:scoop.platform" = "0.2.0"
+"scoop:scoop.asyncio" = { version = "0.2.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
 [test-dependencies]
-"scoop.tests:runtime" = { path = "../test-runtime", version = "0.1.1" }
-"scoop:scoop.charset" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
-"scoop:scoop.url" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
+"scoop.tests:runtime" = { path = "../test-runtime", version = "0.2.0" }
+"scoop:scoop.charset" = { version = "0.2.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
+"scoop:scoop.url" = { version = "0.2.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
 "scoop:scoop.test" = "0.1.0"
 [native]
 include = [

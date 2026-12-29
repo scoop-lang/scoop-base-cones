@@ -6,7 +6,7 @@
 
 ## 1. 范围与依赖
 
-提供显式依赖的 library Cone `scoop:scoop.math:0.1.0`，源码目录为 `src/scoop.math/`，公共 package 为 `scoop.math`。生产直接依赖 core 和 std；测试依赖 `scoop.test`。core、std 不反向依赖 math，math 不进入 prelude，也不改变 single-file 模式的默认依赖。
+提供显式依赖的 library Cone `scoop:scoop.math:0.2.0`，源码目录为 `src/scoop.math/`，公共 package 为 `scoop.math`。生产直接依赖 core 和 std；测试依赖 `scoop.test`。core、std 不反向依赖 math，math 不进入 prelude，也不改变 single-file 模式的默认依赖。
 
 功能范围参考 Java SE 26 的 [Math](https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/lang/Math.html) 与 [java.math](https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/math/package-summary.html)，按 Scoop 类型和调用习惯组织：
 

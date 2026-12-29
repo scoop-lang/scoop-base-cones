@@ -20,7 +20,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.cli" = "0.1.4"
+"scoop:scoop.cli" = "0.2.0"
 ```
 
 以下片段使用公开 API：

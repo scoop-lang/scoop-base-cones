@@ -4,7 +4,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.printing" = "0.1.1"
+"scoop:scoop.printing" = "0.2.0"
 ```
 
 ## 先检查，再提交

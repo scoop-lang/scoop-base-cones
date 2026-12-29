@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.tls"
-version = "0.1.5"
+version = "0.2.0"
 kind = "library"
 description = "TLS 握手、证书验证与加密字节流"
 categories = ["base", "network"]
@@ -46,16 +46,16 @@ path = "platform/android"
 when = { os = "android" }
 
 [dependencies]
-"scoop:scoop.jni" = { version = "0.1.0", when = { os = "android" } }
+"scoop:scoop.jni" = { version = "0.2.0", when = { os = "android" } }
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.std" = "0.1.0"
-"scoop:scoop.crypto" = "0.1.0"
-"scoop:scoop.platform" = "0.1.0"
+"scoop:scoop.std" = "0.2.0"
+"scoop:scoop.crypto" = "0.2.0"
+"scoop:scoop.platform" = "0.2.0"
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
-"scoop.tests:crypto-certificates" = { version = "0.1.1", path = "../scoop.crypto/test-certificates" }
-"scoop.tests:tls-system-native" = { version = "0.1.3", path = "test-native" }
+"scoop.tests:crypto-certificates" = { version = "0.2.0", path = "../scoop.crypto/test-certificates" }
+"scoop.tests:tls-system-native" = { version = "0.2.0", path = "test-native" }
 
 [native]
 include = [

@@ -70,8 +70,9 @@ public enum CancelDisposition {
     Requested, AlreadyTerminal
 }
 
-internal fun <T, R> PrintResult<T>.andThen(next: (T) -> PrintResult<R>): PrintResult<R> = when (this
-) {
+internal fun <T, R> PrintResult<T>.andThen(
+    next: (T) -> PrintResult<R> !{Throw<Throwable>}
+): PrintResult<R> = when (this) {
     case Success(val value) -> next(value)
     case Failed(val error) -> PrintResult.Failed(error)
     case Cancelled -> PrintResult.Cancelled

@@ -14,6 +14,12 @@ from native_inputs import COMPONENTS, applies, archive_inputs, copytree, filecop
 # specified version. Later releases default to a full build. Only vendor
 # headers and static archives are reused, never the Cone's sources or glue.
 PREVIOUS = {
+    "scoop/scoop.compression/v0.2.0": "0.1.5",
+    "scoop/scoop.crypto/v0.2.0": "0.1.5",
+    "scoop/scoop.http/v0.2.0": "0.1.7",
+    "scoop/scoop.regex/v0.2.0": "0.1.6",
+    "scoop/scoop.tls/v0.2.0": "0.1.5",
+    "scoop.tests/tls-system-native/v0.2.0": "0.1.4",
     "scoop/scoop.compression/v0.1.5": "0.1.4",
     "scoop/scoop.crypto/v0.1.5": "0.1.4",
     "scoop/scoop.http/v0.1.5": "0.1.4",
