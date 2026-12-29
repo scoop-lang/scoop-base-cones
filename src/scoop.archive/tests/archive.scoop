@@ -7,6 +7,32 @@ import scoop.test.*
 @Test
 private class ArchiveTest {
     @Test
+    fun `chunk reads append only the selected bytes through a short final block`() {
+        val bytes = Array<Byte>(32773L) { i -> (i % 251L).toByte() }
+        val source = ArchiveByteSource(bytes, 3L, 32769L)
+        NativeByteBuffer
+            .allocate(8193L)
+            .use { buffer ->
+                var position = 3L
+                for (length in [8192L, 8192L, 8192L, 8192L, 1L, 0L]) {
+                    buffer.clear()
+                    buffer.writeByte(42)
+                    assertEquals(0L, source.readInto(buffer, 0L))
+                    assertEquals(length, source.readInto(buffer, 8192L))
+                    assertEquals(length + 1L, buffer.writePosition)
+                    assertEquals(42.toByte(), buffer.readByte())
+                    val actual = buffer.readBytes(length)
+                    for (i in 0L..<length)
+                        assertEquals(bytes[position + i], actual[i])
+                    position += length
+                }
+            }
+        val sink = ArchiveByteSink()
+        assertEquals(bytes.size, ArchiveByteSource(bytes).copyTo(sink, bytes.size))
+        assertEquals(bytes.size, sink.toByteArray().size)
+    }
+
+    @Test
     fun `slices stop at their boundary and borrowed buffers advance only on reads`() {
         val bytes = "#abc!".toByteArray()
         val source = ArchiveByteSource(bytes, 1L, 3L)

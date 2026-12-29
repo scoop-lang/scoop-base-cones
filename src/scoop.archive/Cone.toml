@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.archive"
-version = "0.1.0"
+version = "0.1.1"
 kind = "library"
 description = "提供可扩展的归档读写接口、条目、格式能力与字节流适配器"
 categories = ["base", "compression"]

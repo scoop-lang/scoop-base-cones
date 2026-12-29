@@ -4,6 +4,15 @@ import scoop.bytes.ByteArrayBuilder
 import scoop.platform.io.ByteSource
 import scoop.platform.io.ByteSink
 import scoop.platform.memory.NativeByteBuffer
+import scoop.platform.system.Architecture
+import scoop.platform.system.OperatingSystem
+import scoop.platform.system.architecture
+import scoop.platform.system.operatingSystem
+
+private val wasmGc = architecture ==
+    Architecture.Wasm32 &&
+    operatingSystem ==
+    OperatingSystem.Unknown
 
 private fun checkCount(count: Long, available: Long) {
     if (count < 0L) throw IllegalArgumentException(Some("negative transfer count"))
@@ -36,7 +45,13 @@ public class ArchiveByteSource public constructor(
     public override fun readInto(buffer: NativeByteBuffer, count: Long): Long {
         checkCount(count, buffer.writableBytes)
         val length = if (count < remaining) count else remaining
-        buffer.writeBytes(bytes, position, length)
+        // Wasm GC pins the entire array into linear memory before applying
+        // the offset. Keep each pin bounded by this read, even for large ZIPs.
+        if (wasmGc && length > 0L && length < bytes.size) {
+            val start = position
+            buffer.writeBytes(Array<Byte>(length) { i -> bytes[start + i] })
+        } else
+            buffer.writeBytes(bytes, position, length)
         position += length
         remaining -= length
         return length
