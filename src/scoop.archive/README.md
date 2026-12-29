@@ -15,7 +15,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.archive" = "0.1.0"
+"scoop:scoop.archive" = "0.1.1"
 "scoop:scoop.archive.tar" = "0.1.0"
 "scoop:scoop.archive.zip" = "0.1.0"
 "scoop:scoop.platform" = "0.1.6"
@@ -59,6 +59,7 @@ fun main() {
 
 ## 读写约定
 
+- `ArchiveByteSource` 只读取构造时指定的数组范围。在 Wasm GC 上分块读取时，每次只把当前块复制到线性内存，临时空间随本次读取的字节数变化。
 - `ArchiveEntry` 描述名称、未压缩字节数、类型、链接目标、Unix 模式和修改时间。名称和链接目标按归档中的原值返回。库不访问这些路径。写入文件系统时由调用方决定目录边界和链接策略。
 - `ArchiveReader.next()` 选择下一个条目，并跳过上个条目剩下的内容。读取器本身是当前条目的 `ByteSource`。对正数长度的请求返回 0 表示当前条目结束，`next()` 返回 `None` 表示整个归档结束。需要完整校验时读至 `None`。
 - `ArchiveWriter.add(entry, source)` 恰好读取 `entry.size` 字节。内存写入还可用 `add(entry, bytes)`、`addFile(name, bytes)` 和 `addDirectory(name)`。调用 `finish()` 写出结束记录并刷新输出。失败时丢弃不完整的输出。
