@@ -5,10 +5,13 @@ import scoop.time.Duration
 /** The host drives Wasm callbacks on one thread. */
 public interface EventLoop {
     /** Suspends for a nonnegative duration, cancellable by the current job. */
-    public suspend fun sleep(duration: Duration)
+    public suspend fun sleep(duration: Duration) !{Context<EventLoop>, Throw<Throwable>}
 
     /** Returns a registration that suppresses an undelivered timer when disposed. */
-    public fun schedule(duration: Duration, completion: (Throwable?) -> Unit): Disposable
+    public fun schedule(
+        duration: Duration,
+        completion: (Throwable?) -> Unit !{Throw<Throwable>}
+    ): Disposable !{Context<EventLoop>, Throw<Throwable>}
 }
 
 /** Creates a single-use root for a standalone Web application. */
@@ -27,7 +30,7 @@ public class PlatformEventLoop internal constructor() : EventLoop {
         started = true
         val root = WebRoot()
         val loop: EventLoop = this
-        context(loop) {
+        handle(Context(loop)) {
             startCoroutine<Unit>(
                 {
                     coroutineScope {
@@ -51,7 +54,10 @@ public class PlatformEventLoop internal constructor() : EventLoop {
         }
     }
 
-    public override fun schedule(duration: Duration, completion: (Throwable?) -> Unit): Disposable {
+    public override fun schedule(
+        duration: Duration,
+        completion: (Throwable?) -> Unit !{Throw<Throwable>}
+    ): Disposable {
         if (duration < Duration.ZERO)
             throw IllegalArgumentException(Some("negative timer duration"))
         val job = currentJobOrNone() ?: throw IllegalStateException(Some("timer requires a Job"))
@@ -116,7 +122,11 @@ private class WebRoot : Continuation<Unit> {
     }
 }
 
-private class WebTimer(job: Job, duration: Duration, private val completion: (Throwable?) -> Unit) :
+private class WebTimer(
+    job: Job,
+    duration: Duration,
+    private val completion: (Throwable?) -> Unit !{Throw<Throwable>}
+) :
     Disposable {
     private var pending = true
     private var callback: ForeignCallback<(Ptr<Unit>) -> Int>? = None
@@ -159,10 +169,10 @@ private class WebTimer(job: Job, duration: Duration, private val completion: (Th
 }
 
 @Extern(name = "scoop_web_loop_mount")
-private fun mountRoot(retire: FunPtr<(Ptr<Unit>) -> Int>, data: Ptr<Unit>): Int
+private fun mountRoot(retire: FunPtr<(Ptr<Unit>) -> Int>, data: Ptr<Unit>): Int !{}
 
 @Extern(name = "scoop_web_loop_finish")
-private fun finishRoot()
+private fun finishRoot() !{}
 
 @Extern(name = "scoop_web_loop_timer")
 private fun startTimer(
@@ -170,7 +180,7 @@ private fun startTimer(
     data: Ptr<Unit>,
     seconds: Long,
     nanos: Int
-)
+) !{}
 
 @Extern(name = "scoop_web_loop_cancel_timer")
-private fun stopTimer(data: Ptr<Unit>)
+private fun stopTimer(data: Ptr<Unit>) !{}

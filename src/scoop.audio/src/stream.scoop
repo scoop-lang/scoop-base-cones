@@ -178,7 +178,7 @@ public class AudioStream internal constructor(
      * Rejects overlapping producers without holding the close lock during application callbacks; the
      * producer claim is released on every exit.
      */
-    private fun <T> withProducer(block: () -> T): T {
+    private fun <T, effect E> withProducer(block: () -> T !E): T {
         if (!producing.compareAndSet(false, true))
             throw IllegalStateException(
                 Some("audio stream already has an active producer operation")
@@ -245,25 +245,25 @@ private fun copySamples(stream: Ptr<Unit>, samples: List<Float>, offset: Long, c
 }
 
 @Extern(name = "scoop_audio_stream_open")
-private fun createStream(output: Ptr<Unit>, capacity: Int): AudioResult
+private fun createStream(output: Ptr<Unit>, capacity: Int): AudioResult !{}
 
 @Extern(name = "scoop_audio_stream_write")
-private fun writeStream(stream: Ptr<Unit>, data: Ptr<Float>, offset: Long, count: UInt): Int
+private fun writeStream(stream: Ptr<Unit>, data: Ptr<Float>, offset: Long, count: UInt): Int !{}
 
 @Extern(name = "scoop_audio_stream_writable")
-private fun streamWritable(stream: Ptr<Unit>): Int
+private fun streamWritable(stream: Ptr<Unit>): Int !{}
 
 @Extern(name = "scoop_audio_stream_consumed")
-private fun streamConsumed(stream: Ptr<Unit>): Long
+private fun streamConsumed(stream: Ptr<Unit>): Long !{}
 
 @Extern(name = "scoop_audio_stream_set_paused")
-private fun setStreamPaused(stream: Ptr<Unit>, paused: Boolean): Int
+private fun setStreamPaused(stream: Ptr<Unit>, paused: Boolean): Int !{}
 
 @Extern(name = "scoop_audio_stream_wait")
-private fun waitStream(stream: Ptr<Unit>, drain: Boolean): Int
+private fun waitStream(stream: Ptr<Unit>, drain: Boolean): Int !{}
 
 @Extern(name = "scoop_audio_stream_cancel")
-private fun cancelStream(stream: Ptr<Unit>)
+private fun cancelStream(stream: Ptr<Unit>) !{}
 
 @Extern(name = "scoop_audio_stream_destroy")
-private fun destroyStream(stream: Ptr<Unit>)
+private fun destroyStream(stream: Ptr<Unit>) !{}

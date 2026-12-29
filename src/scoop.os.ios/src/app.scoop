@@ -16,4 +16,4 @@ public fun isProtectedDataAvailable(): Boolean {
 }
 
 @Extern(name = "scoop_os_ios_protected_data_available")
-private fun nativeProtectedDataAvailable(): Boolean
+private fun nativeProtectedDataAvailable(): Boolean !{}

@@ -1,4 +1,4 @@
-//! dep: scoop:scoop.std:0.1.0
+//! dep: scoop:scoop.std:0.2.0
 
 import scoop.collections.*
 

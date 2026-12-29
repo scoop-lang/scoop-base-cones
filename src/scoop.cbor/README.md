@@ -4,7 +4,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.cbor" = "0.1.0"
+"scoop:scoop.cbor" = "0.2.0"
 ```
 
 ## 读写值树
@@ -37,7 +37,7 @@ fun main() {
 
 ## 类型编解码
 
-Scoop 0.1.3 使用独立生成器。运行以下示例和本库测试前，先执行 `scoop install scoop:scoop-codec-generator:0.1.0`。手写 codec 或只操作值树时无需生成器。
+Scoop 0.2 使用独立生成器。运行以下示例和本库测试前，先执行 `scoop install scoop:scoop-codec-generator:0.2.0`。手写 codec 或只操作值树时无需生成器。
 
 ```scoop
 import scoop.cbor.*

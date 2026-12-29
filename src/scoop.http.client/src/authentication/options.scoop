@@ -1,5 +1,7 @@
 package scoop.http.client
 
+import scoop.asyncio.EventLoop
+
 import scoop.collections.emptyList
 import scoop.http.HttpAuthChallenge
 import scoop.url.Url
@@ -128,7 +130,7 @@ public class HttpAuthenticator private constructor(
                     HttpDigestAlgorithm.Md5Sess
                 ],
             preferIntegrity: Boolean = false,
-            credentials: suspend (HttpAuthenticationRequest) -> HttpPasswordCredentials
+            credentials: suspend (HttpAuthenticationRequest) -> HttpPasswordCredentials !{Context<EventLoop>, Throw<Throwable>}
         ): HttpAuthenticator =
             HttpAuthenticator(
                 origin,
@@ -147,9 +149,9 @@ public class HttpAuthenticator private constructor(
             origin: UrlOrigin,
             realm: List<Byte>? = None,
             sendWithoutChallenge: Boolean = true,
-            refreshTokens: suspend (HttpBearerRefreshRequest) -> HttpBearerTokens? =
+            refreshTokens: suspend (HttpBearerRefreshRequest) -> HttpBearerTokens? !{Context<EventLoop>, Throw<Throwable>} =
                 suspend { _ -> None },
-            loadTokens: suspend (HttpAuthenticationRequest) -> HttpBearerTokens
+            loadTokens: suspend (HttpAuthenticationRequest) -> HttpBearerTokens !{Context<EventLoop>, Throw<Throwable>}
         ): HttpAuthenticator =
             HttpAuthenticator(
                 origin,
@@ -169,7 +171,7 @@ public class HttpAuthenticator private constructor(
             realm: List<Byte>? = None,
             sendWithoutChallenge: Boolean = false,
             charset: HttpBasicCharset = HttpBasicCharset.Iso8859_1,
-            credentials: suspend (HttpAuthenticationRequest) -> HttpPasswordCredentials
+            credentials: suspend (HttpAuthenticationRequest) -> HttpPasswordCredentials !{Context<EventLoop>, Throw<Throwable>}
         ): HttpAuthenticator =
             HttpAuthenticator(
                 origin,
@@ -188,5 +190,5 @@ internal enum ClientAuthenticationProvider {
 
 internal class ClientBasicAuthentication(
     val charset: HttpBasicCharset,
-    val credentials: suspend (HttpAuthenticationRequest) -> HttpPasswordCredentials
+    val credentials: suspend (HttpAuthenticationRequest) -> HttpPasswordCredentials !{Context<EventLoop>, Throw<Throwable>}
 )

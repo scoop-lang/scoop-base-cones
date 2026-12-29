@@ -8,8 +8,8 @@ private class ApplicationCounter(val label: String) {
     var count: Int = 0
 }
 
-context(marker: IsolationMarker)
-private fun markerValue(): String = marker.value
+private fun markerValue(): String =
+    (askOrNone<Context<IsolationMarker>>() ?: throw MissingContextException(None)).value
 
 private fun counterApplication(counter: ApplicationCounter): HttpApplication {
     val routes =
@@ -45,7 +45,7 @@ private class ServerIsolationTests {
                 this.use(
                     suspend {
                         _, next ->
-                        context(IsolationMarker("request")) {
+                        handle(Context(IsolationMarker("request"))) {
                             next();
                             order.append(markerValue())
                         }
@@ -56,7 +56,7 @@ private class ServerIsolationTests {
                     "/",
                     suspend {
                         _ ->
-                        context(IsolationMarker("endpoint")) {
+                        handle(Context(IsolationMarker("endpoint"))) {
                             order.append(markerValue())
                         }
                         text(markerValue())
@@ -64,7 +64,7 @@ private class ServerIsolationTests {
                 )
             }
         val application = routes
-        context(IsolationMarker("caller")) {
+        handle(Context(IsolationMarker("caller"))) {
             assertEquals("request", exercise(application).text())
             assertEquals("caller", markerValue())
         }

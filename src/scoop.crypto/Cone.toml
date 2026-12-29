@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.crypto"
-version = "0.1.5"
+version = "0.2.0"
 kind = "library"
 description = "计算摘要与签名，处理加密密钥和 X.509 证书"
 categories = ["base", "cryptography"]
@@ -36,11 +36,11 @@ when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.std" = "0.1.0"
-"scoop:scoop.json" = "0.1.0"
+"scoop:scoop.std" = "0.2.0"
+"scoop:scoop.json" = "0.2.0"
 
 [test-dependencies]
-"scoop.tests:crypto-certificates" = { version = "0.1.1", path = "test-certificates" }
+"scoop.tests:crypto-certificates" = { version = "0.2.0", path = "test-certificates" }
 "scoop:scoop.test" = "0.1.0"
 
 [native]

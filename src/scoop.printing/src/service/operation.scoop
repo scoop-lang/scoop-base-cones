@@ -3,7 +3,10 @@ package scoop.printing
 import scoop.platform.concurrent.Mutex
 
 /** A subscription owns the callback. Dropping the callback must not delay the print worker. */
-private class PrintListener<T>(private val lock: Mutex, private var callback: ((T) -> Unit)?) :
+private class PrintListener<T>(
+    private val lock: Mutex,
+    private var callback: ((T) -> Unit !{Throw<Throwable>})?
+) :
     Closeable {
     internal fun dropLocked() {
         callback = None
@@ -53,7 +56,7 @@ public class PrintOperation<T> internal constructor(internal val dispatch: Print
         lock.withLock<Unit> { if (!hasLockedResult()) cancelled = true }
     }
 
-    public fun onComplete(callback: (PrintResult<T>) -> Unit): Closeable {
+    public fun onComplete(callback: (PrintResult<T>) -> Unit !{Throw<Throwable>}): Closeable {
         val listener = PrintListener<PrintResult<T>>(lock, Some(callback))
         val settled = lock
             .withLock {
@@ -69,7 +72,7 @@ public class PrintOperation<T> internal constructor(internal val dispatch: Print
     }
 
     /** Observes future progress. Read progress to get the last local update. */
-    public fun onProgress(callback: (PrintProgress) -> Unit): Closeable {
+    public fun onProgress(callback: (PrintProgress) -> Unit !{Throw<Throwable>}): Closeable {
         val listener = PrintListener<PrintProgress>(lock, Some(callback))
         val ended = lock
             .withLock {

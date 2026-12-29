@@ -3,10 +3,10 @@ package scoop.platform.io
 import scoop.platform.memory.NativeByteBuffer
 
 @Extern(name = "scoop_host_write", abi = "scoop")
-private fun hostWrite(stream: Int, pointer: Ptr<UInt8>, length: UInt)
+private fun hostWrite(stream: Int, pointer: Ptr<UInt8>, length: UInt) !{}
 
 @Extern(name = "scoop_host_flush", abi = "scoop")
-private fun hostFlush(stream: Int)
+private fun hostFlush(stream: Int) !{}
 
 private class StandardSink(private val stream: Int) : ByteSink {
     public override fun writeFrom(buffer: NativeByteBuffer, count: Long): Long {

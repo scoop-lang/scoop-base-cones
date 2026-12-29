@@ -14,14 +14,16 @@
 | WebSocket 会话 | `AsyncWebSocketSession`、`WebSocketMessageWriter` |
 | 正文记录流 | `AwsEventStreamSource`、`NdjsonSource` |
 
+HTTP/2 的 `onEvent` 会保存在连接状态中，在收到通知时调用。回调可以抛出异常，效应上界是 `!{Throw<Throwable>}`。需要请求作用域里的值时，应在登记回调前读取并捕获该值。
+
 ## 依赖与入门
 
 在应用的 `Cone.toml` 中声明直接使用的库：
 
 ```toml
 [dependencies]
-"scoop:scoop.http" = "0.1.7"
-"scoop:scoop.http.asyncio" = "0.1.5"
+"scoop:scoop.http" = "0.2.0"
+"scoop:scoop.http.asyncio" = "0.2.0"
 ```
 
 以下片段使用公开 API：

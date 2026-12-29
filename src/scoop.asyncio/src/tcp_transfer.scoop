@@ -54,7 +54,7 @@ internal fun LoopOwner.submitTcp(
     pendingTransfers = Some(flushTcpBatch)
 }
 
-private val flushTcpBatch: (LoopOwner) -> Unit = { loop ->
+private val flushTcpBatch: (LoopOwner) -> Unit !{Throw<Throwable>} = { loop ->
     @Unsafe
     {
         val completed = nativeTcpFlush(loop.nativePointer())

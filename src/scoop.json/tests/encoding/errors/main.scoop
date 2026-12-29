@@ -3,7 +3,7 @@ package scoop.json.tests.encoding.errors
 import scoop.test.*
 import scoop.json.Json
 
-fun rejectCodec(path: String, message: String, body: (Unit, Encoder) -> Unit) {
+fun rejectCodec(path: String, message: String, body: (Unit, Encoder) -> Unit !{Throw<Throwable>}) {
     reject(path, message) { Json.encodeToString(Unit, ValueEncoderFunction<Unit>(body)) }
 }
 
@@ -64,11 +64,12 @@ private fun exercise() {
         val _ = child.keyed().field("missing")
         fields.end()
     }
-
 }
 
 @Test
 private class ApiTests {
     @Test
-    fun behavior() { exercise() }
+    fun behavior() {
+        exercise()
+    }
 }

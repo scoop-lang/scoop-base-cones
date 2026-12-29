@@ -1,13 +1,13 @@
 package scoop.http.asyncio
 
-private class WsSourceOperation(val state: WsState) {
+internal class WsSourceOperation(val state: WsState) {
     var active: Boolean = true
 }
 
 internal suspend fun <T> runWsSource(state: WsState, block: suspend () -> T): T {
     val operation = WsSourceOperation(state)
     try {
-        return context(operation) {
+        return handle(Context(operation)) {
             coroutineScope<T> {
                 val scope = this
 
@@ -31,7 +31,7 @@ internal suspend fun <T> runWsSource(state: WsState, block: suspend () -> T): T 
 }
 
 internal fun checkWsCloseContext(state: WsState) {
-    val operation = contextOrNone<WsSourceOperation>()
+    val operation = askOrNone<Context<WsSourceOperation>>()
     if (
         present(operation) &&
             operation!!.state ===

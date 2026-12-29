@@ -106,8 +106,8 @@ private fun armH1IdleLocked(
     if (present(previous)) previous!!.notification?.dispose()
     val job = state.ownerJob!!
     val loop = state.loop
-    context(job) {
-        context(loop) {
+    handle(Context(job)) {
+        handle(Context(loop)) {
             alarm.notification = Some(
                 loop
                     .schedule(
@@ -161,7 +161,7 @@ private fun finishH1IdleTick(
 }
 
 // Called under the state lock; disposal runs after the lock is released.
-internal fun retireH1IdleAlarms(state: H1State, actions: ArrayList<() -> Unit>) {
+internal fun retireH1IdleAlarms(state: H1State, actions: ArrayList<HttpAction>) {
     val read = state.readAlarm
     val write = state.writeAlarm
     state.readAlarm = None

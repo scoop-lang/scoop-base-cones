@@ -27,7 +27,7 @@ internal fun tcpTraceCallback(phase: TcpConnectPhase, kind: TcpConnectEventKind)
                         }
                     } catch (_: CancellationException) {}
                 }
-            val callback: (TcpConnectEvent) -> Unit =
+            val callback: (TcpConnectEvent) -> Unit !{Throw<Throwable>} =
                 {
                     event ->
                     assertEquals("callback", tcpTraceMarker())
@@ -36,7 +36,7 @@ internal fun tcpTraceCallback(phase: TcpConnectPhase, kind: TcpConnectEventKind)
                         throw state.failure
                 }
             try {
-                context(TcpTraceMarker("callback")) {
+                handle(Context(TcpTraceMarker("callback"))) {
                     val options =
                         tcpConnectOptions {
                             this.resolutionDelay = Duration.ZERO

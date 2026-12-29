@@ -160,16 +160,16 @@ private fun checkFileBoundary(path: Path) {
 }
 
 @Extern(name = "scoop_test_iocp_file_controls")
-private fun testFileControls(path: Ptr<Byte>): Int
+private fun testFileControls(path: Ptr<Byte>): Int !{}
 
 @Extern(name = "scoop_test_iocp_file_append")
-private fun testFileAppend(path: Ptr<Byte>): Int
+private fun testFileAppend(path: Ptr<Byte>): Int !{}
 
 @Extern(name = "scoop_test_iocp_file_cancel")
-private fun testFileCancel(): Int
+private fun testFileCancel(): Int !{}
 
 @Extern(name = "scoop_test_iocp_file_queued")
-private fun testFileQueued(path: Ptr<Byte>): Int
+private fun testFileQueued(path: Ptr<Byte>): Int !{}
 
 @Extern(name = "scoop_test_iocp_drain")
-private fun testFileDrain(loop: Ptr<Unit>): Int
+private fun testFileDrain(loop: Ptr<Unit>): Int !{}

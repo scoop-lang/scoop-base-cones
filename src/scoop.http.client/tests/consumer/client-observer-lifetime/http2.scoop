@@ -71,7 +71,7 @@ internal fun observerHttp2(trust: TrustStore, where: HttpCallEventKind) {
                 val held =
                     scope.launch suspend {
                         try {
-                            context(ObserverMarker("held")) {
+                            handle(Context(ObserverMarker("held"))) {
                                 val response =
                                     client.execute(
                                         httpRequest(url) {
@@ -93,7 +93,7 @@ internal fun observerHttp2(trust: TrustStore, where: HttpCallEventKind) {
                         }
                     }
                 entered.await()
-                context(ObserverMarker("other")) {
+                handle(Context(ObserverMarker("other"))) {
                     observerResponse(client, url.resolve("/other"))
                 }
                 assertFalse(held.isCompleted)

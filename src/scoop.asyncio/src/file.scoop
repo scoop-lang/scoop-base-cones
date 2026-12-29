@@ -13,31 +13,31 @@ public interface AsyncFile: AsyncByteSource, AsyncByteSink, AsyncCloseable {
     /**
      * Obtains metadata for the open file.
      */
-    public suspend fun metadata(): FileMetadata
+    public suspend fun metadata(): FileMetadata !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Returns the current file size in bytes.
      */
-    public suspend fun size(): Long
+    public suspend fun size(): Long !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Returns the current logical byte position.
      */
-    public suspend fun position(): Long
+    public suspend fun position(): Long !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Sets the logical byte position; negative positions are invalid.
      */
-    public suspend fun seek(position: Long)
+    public suspend fun seek(position: Long) !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Sets the file length in bytes according to the open file's write permissions.
      */
-    public suspend fun truncate(size: Long)
+    public suspend fun truncate(size: Long) !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Requests persistence of file data and metadata needed to retrieve it.
      */
-    public suspend fun syncData()
+    public suspend fun syncData() !{Context<EventLoop>, Throw<Throwable>}
     /**
      * Requests persistence of file data and full associated metadata.
      */
-    public suspend fun syncAll()
+    public suspend fun syncAll() !{Context<EventLoop>, Throw<Throwable>}
 }
 
 internal class WorkerFile(private val owner: OwnedFile): AsyncFile {

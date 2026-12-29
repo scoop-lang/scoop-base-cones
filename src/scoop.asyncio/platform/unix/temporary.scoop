@@ -13,4 +13,4 @@ internal fun startTemporaryFile(loop: Ptr<Unit>, id: Long, base: Path, pattern: 
 }
 
 @Extern(name = "scoop_io_file_temporary")
-private fun nativeTemporaryFile(loop: Ptr<Unit>, id: Long, pattern: Ptr<Byte>): Int
+private fun nativeTemporaryFile(loop: Ptr<Unit>, id: Long, pattern: Ptr<Byte>): Int !{}

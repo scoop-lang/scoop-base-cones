@@ -5,13 +5,16 @@ import scoop.http.*
 
 internal interface ClientResponseStream : AsyncByteSource {
     public val isReadComplete: Boolean
+        get() !{Throw<Throwable>}
     public val trailers: Array<HttpField>?
+        get() !{Throw<Throwable>}
 }
 
 internal interface ClientExchange : ClientResponseStream, AsyncByteStream, AsyncCloseable {
     public val version: HttpVersion
-    public suspend fun receiveResponse(): HttpResponseHead
-    public suspend fun finish(trailers: List<HttpField>)
+        get() !{Throw<Throwable>}
+    public suspend fun receiveResponse(): HttpResponseHead !{Context<EventLoop>, Throw<Throwable>}
+    public suspend fun finish(trailers: List<HttpField>): Unit !{Context<EventLoop>, Throw<Throwable>}
 }
 
 internal suspend fun openClientExchange(call: ClientCall, connection: ClientConnection): ClientExchange {

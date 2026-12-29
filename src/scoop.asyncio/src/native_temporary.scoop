@@ -32,7 +32,7 @@ internal fun takeTemporaryFile(pointer: Ptr<Unit>): CreatedTemporaryFile {
 }
 
 @Extern(name = "scoop_io_temporary_take")
-private fun nativeTakeTemporary(pointer: Ptr<Unit>): NativeTemporaryFile
+private fun nativeTakeTemporary(pointer: Ptr<Unit>): NativeTemporaryFile !{}
 
 @Extern(name = "scoop_io_temporary_path_free")
-private fun nativeFreeTemporaryPath(path: Ptr<Byte>)
+private fun nativeFreeTemporaryPath(path: Ptr<Byte>) !{}

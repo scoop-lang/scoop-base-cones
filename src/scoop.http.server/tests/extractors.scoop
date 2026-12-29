@@ -13,8 +13,9 @@ private class ExtractorMarker(val events: StringBuilder) {
     var active: Boolean = true
 }
 
-context(marker: ExtractorMarker, bound: HttpContext)
 private suspend fun extractedStream(ctx: HttpContext, page: ExtractorPage): HttpResult {
+    val marker = askOrNone<Context<ExtractorMarker>>() ?: throw MissingContextException(None)
+    val bound = askOrNone<Context<HttpContext>>() ?: throw MissingContextException(None)
     assertSame(bound, ctx)
     currentEventLoop().sleep(Duration.milliseconds(1))
     marker.events.append("handler,")
@@ -173,7 +174,7 @@ private class ServerExtractorTests {
                         _, next ->
                         events.append("open,")
                         try {
-                            context(marker) {
+                            handle(Context(marker)) {
                                 next()
                             }
                         }

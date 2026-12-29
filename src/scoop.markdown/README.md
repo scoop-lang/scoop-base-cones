@@ -4,7 +4,7 @@ Scoop 内置的纯文档库。解析、UTF-8 源码映射、持久化编辑、�
 
 ```toml
 [dependencies]
-"scoop:scoop.markdown" = "0.1.0"
+"scoop:scoop.markdown" = "0.2.0"
 ```
 
 源码和所有模型位置采用文稿相对的 UTF-8 字节坐标。文档编辑由调用方串行执行，快照和语法树保持不可变；节点身份只属于实际解析结果，程序修改应使用当前快照。公开 API 注释可通过 `scoop doc`／`scoop api` 查询。完整可运行消费示例见 [examples/source](examples/source/README.md)。
@@ -26,7 +26,9 @@ val change = document.replace(MarkdownRange(2L, 7L), "Updated")
 document.apply(MarkdownEdit(document.revision, change.inverseReplacements))
 ```
 
-`snapshot()` 不复制全文；`read(range)` 和 `toMarkdown()` 显式生成字符串。`writeTo(TextWriter)` 顺序输出分块。回调接收差量，不能重入修改；不编辑时输出保留所有源码字节。`change.map(anchor)` 将 before 锚点移到 after；`change.mapBack(anchor)` 用同样的偏向规则反向映射，删除内部的位置不能被反向恢复。
+`snapshot()` 不复制全文。`read(range)` 和 `toMarkdown()` 显式生成字符串。`writeTo(TextWriter)` 顺序输出分块。不编辑时输出保留所有源码字节。
+
+`observe` 接收 `(MarkdownChange) -> Unit !{Throw<Throwable>}` 回调。回调不能重入修改文档。通知期间若有回调抛出异常，文档会先通知其余观察者再报告失败。`change.map(anchor)` 将 before 锚点移到 after。`change.mapBack(anchor)` 用同样的偏向规则反向映射，删除内部的位置不能被反向恢复。
 
 解析层以 CommonMark 0.31.2 为基础，默认启用 GFM 表格、任务列表、删除线和自动链接。独立程序直接取得绑定快照的完整语法树：
 

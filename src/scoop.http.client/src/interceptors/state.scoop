@@ -64,7 +64,7 @@ internal fun clientInvocationFailure(invocation: ClientInvocation): Throwable? =
     }
 
 internal fun checkClientInvocationClose(client: ClientState) {
-    val invocation = contextOrNone<ClientInvocation>()
+    val invocation = askOrNone<Context<ClientInvocation>>()
     if (
         clientPresent(invocation) &&
             invocation!!.client ===

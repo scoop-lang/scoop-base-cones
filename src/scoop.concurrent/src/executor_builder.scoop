@@ -62,12 +62,12 @@ public class ExecutorBuilder public constructor() : WorkerThreadBuilder() {
 }
 
 internal enum BlockingPoolConfig {
-    Owned(Int, (Int) -> ThreadAttributes), Borrowed(BlockingTaskPool)
+    Owned(Int, (Int) -> ThreadAttributes !{Throw<Throwable>}), Borrowed(BlockingTaskPool)
 }
 
 internal struct ExecutorConfig(
     val workers: Int,
-    val attributes: (Int) -> ThreadAttributes,
+    val attributes: (Int) -> ThreadAttributes !{Throw<Throwable>},
     val pool: BlockingPoolConfig,
     val drivers: Array<CoroutineWorkerDriver>?
 )

@@ -58,7 +58,7 @@ private class ServerMultipartPartTests {
         )
         assertTrue(holder.value!!.isClosed)
         val ignored = exercise(app, "/ignore", "POST", body, fields = requestMultipartFields())
-        expectState { ignored.context.request.body.multipart() }
+        eventLoop().run { expectState { ignored.context.request.body.multipart() } }
         expectState { ignored.context.request.body.openStream() }
         expectState { ignored.context.request.body.setLimit(None) }
     }

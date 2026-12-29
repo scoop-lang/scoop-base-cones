@@ -15,8 +15,8 @@ fun check(value: Boolean) {
 
 class BodyCallContext(val name: String)
 
-context(call: BodyCallContext)
-fun currentCallName(): String = call.name
+fun currentCallName(): String =
+    (askOrNone<Context<BodyCallContext>>() ?: throw MissingContextException(None)).name
 
 class BodyGate {
     private var ready: Boolean = false
@@ -54,7 +54,7 @@ fun payload(): String = "文件正文：Scoop preserves ordered bytes.\n"
 
 private fun exercise(name: String, path: Path, body: RequestBody, factory: RequestBody) {
     val loop = eventLoop()
-    context(BodyCallContext(name)) {
+    handle(Context(BodyCallContext(name))) {
         loop.run {
             val scope = this;
             runBodyHttp1(loop, scope, path, body)

@@ -8,7 +8,7 @@ internal fun fileExchange(
     fields: List<HttpField> = ArrayList<HttpField>(),
     method: String = "GET",
     options: FileResponseOptions = fileResponseOptions(),
-    configure: (HttpContext) -> Unit = { _ -> Unit },
+    configure: (HttpContext) -> Unit !{Throw<Throwable>} = { _ -> Unit },
     output: TestOutput = TestOutput()
 ): Exchange {
     val routes =

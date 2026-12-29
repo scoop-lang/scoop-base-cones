@@ -7,7 +7,7 @@ internal class ImagePngInput(val bytes: ImageBytes, val profileBytes: Long) : Cl
     }
 }
 
-internal fun prepareImagePng(input: ImageBytes, beforeAllocate: (Long) -> Unit): ImagePngInput {
+internal fun prepareImagePng(input: ImageBytes, beforeAllocate: (Long) -> Unit !{Throw<Throwable>}): ImagePngInput {
     val bytes = input.bytes
     var offset = 8L
     var kept = 8L
@@ -42,7 +42,7 @@ private fun pngProfileBytes(
     input: ImageBytes,
     start: Long,
     length: Long,
-    beforeAllocate: (Long) -> Unit
+    beforeAllocate: (Long) -> Unit !{Throw<Throwable>}
 ): Long {
     val encoded = input.bytes
     val end = start + length

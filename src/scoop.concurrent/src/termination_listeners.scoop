@@ -7,17 +7,15 @@ internal class TerminationListeners(private val lock: Mutex) {
     private val entries = WaitQueue<TerminationListener>()
     private var finished = false
 
-    internal fun subscribe(handler: () -> Unit): Disposable {
+    internal fun subscribe(handler: () -> Unit !{Throw<Throwable>}): Disposable {
         val entry = TerminationListener(this, handler)
-        val callNow =
-            lock.withLock {
-                if (finished)
-                    return@withLock true
+        val callNow = lock
+            .withLock {
+                if (finished) return@withLock true
                 entry.link = Some(entries.append(entry))
                 false
             }
-        if (callNow)
-            fire(entry)
+        if (callNow) fire(entry)
         return entry
     }
 
@@ -32,19 +30,20 @@ internal class TerminationListeners(private val lock: Mutex) {
     }
 
     internal fun remove(entry: TerminationListener) {
-        lock.withLock {
-            when (entry.link) {
-                case Some(val link) -> entries.remove(link)
-                case None -> {}
+        lock
+            .withLock {
+                when (entry.link) {
+                    case Some(val link) -> entries.remove(link)
+                    case None -> {}
+                }
+                entry.link = None
+                entry.handler = None
             }
-            entry.link = None
-            entry.handler = None
-        }
     }
 
     private fun fire(entry: TerminationListener) {
-        val action =
-            lock.withLock {
+        val action = lock
+            .withLock {
                 val handler = entry.handler
                 entry.handler = None
                 handler
@@ -58,9 +57,9 @@ internal class TerminationListeners(private val lock: Mutex) {
 
 internal class TerminationListener(
     private val owner: TerminationListeners,
-    handler: () -> Unit
-): Disposable {
-    internal var handler: (() -> Unit)? = Some(handler)
+    handler: () -> Unit !{Throw<Throwable>}
+) : Disposable {
+    internal var handler: (() -> Unit !{Throw<Throwable>})? = Some(handler)
     internal var link: WaitLink<TerminationListener>? = None
     public override fun dispose() {
         owner.remove(this)

@@ -19,7 +19,7 @@ internal class OwnedDirectory(
     private var ended: Boolean = false
     private var active: LoopOperation? = None
     private var closing: Boolean = false
-    private var waiters: ArrayList<(Throwable?) -> Unit> = ArrayList<(Throwable?) -> Unit>()
+    private var waiters: ArrayList<(Throwable?) -> Unit !{Throw<Throwable>}> = ArrayList<(Throwable?) -> Unit !{Throw<Throwable>}>()
 
     private val isClosed: Boolean get() = lock.withLock { phase == DirectoryPhase.Closed }
 
@@ -74,7 +74,7 @@ internal class OwnedDirectory(
         }
     }
 
-    fun closeOnLoop(waiter: (Throwable?) -> Unit) {
+    fun closeOnLoop(waiter: (Throwable?) -> Unit !{Throw<Throwable>}) {
         val previous =
             lock.withLock {
                 val old = phase
@@ -130,7 +130,7 @@ internal class OwnedDirectory(
                         lock.withLock {
                             phase = DirectoryPhase.Closed
                             val previous = waiters
-                            waiters = ArrayList<(Throwable?) -> Unit>()
+                            waiters = ArrayList<(Throwable?) -> Unit !{Throw<Throwable>}>()
                             previous
                         }
                     loop.forget(this)
@@ -160,4 +160,4 @@ internal class DirectoryReservation(private val owner: OwnedDirectory): Disposab
 }
 
 @Extern(name = "scoop_io_directory_close")
-private fun nativeDirectoryClose(directory: Ptr<Unit>, id: Long): Int
+private fun nativeDirectoryClose(directory: Ptr<Unit>, id: Long): Int !{}

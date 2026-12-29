@@ -7,7 +7,7 @@ public interface TimeSource {
     /**
      * Captures a current reading together with this source identity.
      */
-    public fun markNow(): TimeMark
+    public fun markNow(): TimeMark !{Throw<Throwable>}
 }
 
 /**

@@ -1,6 +1,6 @@
-//! dep: scoop:scoop.std:0.1.0
-//! dep: scoop:scoop.asyncio:0.1.2
-//! dep: scoop:scoop.concurrent:0.1.2
+//! dep: scoop:scoop.std:0.2.0
+//! dep: scoop:scoop.asyncio:0.2.0
+//! dep: scoop:scoop.concurrent:0.2.0
 
 import scoop.asyncio.*
 import scoop.concurrent.Channel

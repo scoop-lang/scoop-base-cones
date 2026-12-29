@@ -6,11 +6,11 @@ package scoop.log
  */
 public interface LogProvider {
     /** Checks whether to evaluate and submit an event, without producing output. */
-    public fun isEnabled(level: LogLevel, target: String): Boolean
+    public fun isEnabled(level: LogLevel, target: String): Boolean !{Throw<Throwable>}
     /** Accepts an event that has passed this provider's filter. */
-    public fun emit(record: LogRecord)
+    public fun emit(record: LogRecord): Unit !{Throw<Throwable>}
     /** Submits events accepted before this call without closing the provider. */
-    public fun flush()
+    public fun flush(): Unit !{Throw<Throwable>}
 }
 
 /** The initial provider, also usable to explicitly disable all logging. */

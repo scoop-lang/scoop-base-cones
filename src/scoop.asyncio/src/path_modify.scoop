@@ -42,20 +42,22 @@ internal suspend fun deleteFileOnLoop(loop: LoopOwner, path: Path) {
     )
 }
 
-internal fun deleteFileForCleanup(loop: LoopOwner, path: Path, complete: (Throwable?) -> Unit) {
-    val operation =
-        CallbackOperation(
-            loop,
-            loop.nextOperation(),
-            { native, id -> nativeStatus(id, deletePathNative(path, native, id)) },
-            { _, _ -> },
-            {
-                event,
-                selected -> complete(
-                    completionFailure("delete", event.result, selected, Some(path.toOsString()))
-                )
-            }
-        )
+internal fun deleteFileForCleanup(
+    loop: LoopOwner,
+    path: Path,
+    complete: (Throwable?) -> Unit !{Throw<Throwable>}
+) {
+    val operation = CallbackOperation(
+        loop,
+        loop.nextOperation(),
+        { native, id -> nativeStatus(id, deletePathNative(path, native, id)) },
+        { _, _ -> },
+        { event, selected ->
+            complete(
+                completionFailure("delete", event.result, selected, Some(path.toOsString()))
+            )
+        }
+    )
     loop.submit(operation)
 }
 
@@ -95,7 +97,7 @@ private suspend fun pathModification(
     loop: LoopOwner,
     name: String,
     context: OsString,
-    start: (Ptr<Unit>, Long) -> Int
+    start: (Ptr<Unit>, Long) -> Int !{Throw<Throwable>}
 ) {
     val job = loop.requireJob()
     suspendCoroutine<Unit> {
@@ -132,10 +134,10 @@ private fun nativePathMove(
     source: Ptr<Byte>,
     destination: Ptr<Byte>,
     replace: Boolean
-): Int
+): Int !{}
 
 @Extern(name = "scoop_io_path_delete")
-private fun nativePathDelete(loop: Ptr<Unit>, id: Long, path: Ptr<Byte>): Int
+private fun nativePathDelete(loop: Ptr<Unit>, id: Long, path: Ptr<Byte>): Int !{}
 
 @Extern(name = "scoop_io_path_mkdir")
-private fun nativePathMkdir(loop: Ptr<Unit>, id: Long, path: Ptr<Byte>, mode: Int): Int
+private fun nativePathMkdir(loop: Ptr<Unit>, id: Long, path: Ptr<Byte>, mode: Int): Int !{}

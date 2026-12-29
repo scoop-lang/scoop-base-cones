@@ -50,8 +50,8 @@ internal suspend fun digestWrite(output: AsyncByteSink, text: String) {
 
 internal class DigestContext(val value: String)
 
-context(context: DigestContext)
-internal fun digestContext(): String = context.value
+internal fun digestContext(): String =
+    (askOrNone<Context<DigestContext>>() ?: throw MissingContextException(None)).value
 
 internal fun digestAlgorithm(name: String): HttpDigestAlgorithm =
     when (name) {

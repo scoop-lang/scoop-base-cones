@@ -23,4 +23,4 @@ public fun systemVersion(): String {
 }
 
 @Extern(name = "scoop_platform_system_version", captureErrno = true)
-private fun nativeSystemVersion(): (Ptr<Byte>?, Int)
+private fun nativeSystemVersion(): (Ptr<Byte>?, Int) !{}

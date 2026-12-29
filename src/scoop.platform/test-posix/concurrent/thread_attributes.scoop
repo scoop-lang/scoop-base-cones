@@ -5,16 +5,16 @@ import scoop.platform.system.*
 import scoop.test.*
 
 @Extern(name = "pthread_attr_getstacksize")
-private fun getStackSize(attributes: Ptr<Unit>, size: Ptr<PthreadWord>): Int
+private fun getStackSize(attributes: Ptr<Unit>, size: Ptr<PthreadWord>): Int !{}
 
 @Extern(name = "pthread_attr_setstacksize")
-private fun setStackSize(attributes: Ptr<Unit>, size: PthreadWord): Int
+private fun setStackSize(attributes: Ptr<Unit>, size: PthreadWord): Int !{}
 
 @Extern(name = "pthread_attr_setdetachstate")
-private fun setDetachState(attributes: Ptr<Unit>, state: Int): Int
+private fun setDetachState(attributes: Ptr<Unit>, state: Int): Int !{}
 
 @Extern(name = "pthread_getname_np")
-private fun getName(thread: PthreadWord, buffer: Ptr<Byte>, size: PthreadWord): Int
+private fun getName(thread: PthreadWord, buffer: Ptr<Byte>, size: PthreadWord): Int !{}
 
 @Test
 private class PthreadAttributesTest {

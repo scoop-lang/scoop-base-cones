@@ -17,7 +17,8 @@ public class MarkdownNodeExtensionInput internal constructor(
 /** Selects an extension for existing syntax without reparsing it or accessing resources. */
 public interface MarkdownNodeExtension {
     public val name: String
-    public fun match(input: MarkdownNodeExtensionInput): MarkdownExtensionForm?
+        get() !{Throw<Throwable>}
+    public fun match(input: MarkdownNodeExtensionInput): MarkdownExtensionForm? !{Throw<Throwable>}
 }
 
 /** Matches a fenced code language; the extension name may differ from that language. */

@@ -1,6 +1,6 @@
 # Scoop HTTP server 库规范
 
-状态：[设计](../http-server/DESIGN.md)阶段 A～D7 已实现，验证范围见[实施记录](../http-server/PROGRESS.md)。本文规定普通 Cone `scoop:scoop.http.server:0.1.0` 的应用层合同。协议与异步传输继续遵守 [HTTP 规范](SCOOP-HTTP-SPEC.md)，不增加编译器或 runtime 特例。
+状态：[设计](../http-server/DESIGN.md)阶段 A～D7 已实现，验证范围见[实施记录](../http-server/PROGRESS.md)。本文规定普通 Cone `scoop:scoop.http.server:0.2.0` 的应用层合同。协议与异步传输继续遵守 [HTTP 规范](SCOOP-HTTP-SPEC.md)，不增加编译器或 runtime 特例。
 
 ## 1. 请求分派与依赖
 

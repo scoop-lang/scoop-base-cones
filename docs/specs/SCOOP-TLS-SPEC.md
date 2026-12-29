@@ -4,7 +4,7 @@
 
 ## 1. 分层
 
-`scoop:scoop.tls:0.1.0` 提供配置、公共协议引擎和同步流，依赖 crypto、platform 和实际使用的基础库，链接同一目标 OpenSSL libssl；不依赖 asyncio 或其平台后端。`scoop:scoop.tls.asyncio:0.1.0` 依赖 TLS 和 asyncio，复用公共引擎与平台 NativeByteBuffer／NativeByteBorrow，不重复编译后端。
+`scoop:scoop.tls:0.2.0` 提供配置、公共协议引擎和同步流，依赖 crypto、platform 和实际使用的基础库，链接同一目标 OpenSSL libssl；不依赖 asyncio 或其平台后端。`scoop:scoop.tls.asyncio:0.2.0` 依赖 TLS 和 asyncio，复用公共引擎与平台 NativeByteBuffer／NativeByteBorrow，不重复编译后端。
 
 不提供 HTTP／DTLS／QUIC、自动重连、会话恢复 API、0-RTT、动态 SNI 或用户证书验证 callback，不新增 runtime ABI。客户端证书身份与系统信任按第 8 节在 M54 补齐。C 仅管理 SSL_CTX、SSL、有限 BIO pair、自有配置及必要的平台信任工作，不访问 runtime 私有头、不保存 managed 引用、不恢复 continuation。
 

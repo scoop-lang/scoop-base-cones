@@ -6,9 +6,9 @@ import scoop.http.HttpResponseHead
 import scoop.platform.memory.NativeByteBuffer
 
 internal interface ResponseOutput {
-    suspend fun begin(head: HttpResponseHead, length: Long?): AsyncByteSink
-    suspend fun finish(trailers: List<HttpField>)
-    suspend fun abort()
+    suspend fun begin(head: HttpResponseHead, length: Long?): AsyncByteSink !{Context<EventLoop>, Throw<Throwable>}
+    suspend fun finish(trailers: List<HttpField>): Unit !{Context<EventLoop>, Throw<Throwable>}
+    suspend fun abort(): Unit !{Context<EventLoop>, Throw<Throwable>}
 }
 
 /** A borrowed output view valid only while the framework executes one response body. */

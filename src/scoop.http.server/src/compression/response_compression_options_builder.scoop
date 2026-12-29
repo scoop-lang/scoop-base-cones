@@ -42,7 +42,7 @@ public class ResponseCompressionOptionsBuilder internal constructor() {
     /** The bounded output buffer used by the asynchronous compressor. */
     public var bufferSize: Long = 8192L
     /** Selects compressible media types without reading the body. */
-    public var shouldCompress: (HttpMediaType) -> Boolean = { media ->
+    public var shouldCompress: (HttpMediaType) -> Boolean !{Throw<Throwable>} = { media ->
         media.type ==
             "text" ||
             (media.type == "application" && (media.subtype == "json" || media.subtype == "xml")) ||

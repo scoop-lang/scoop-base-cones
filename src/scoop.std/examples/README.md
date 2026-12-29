@@ -1,6 +1,6 @@
 # scoop.std 示例
 
-先完成[运行准备](../../../README.md#开发)，以下命令在本目录执行。示例通过文件头的 `//! dep: scoop:scoop.std:0.1.0` 从缺省 registry 引入 std，具体名称仍需显式 import。
+先完成[运行准备](../../../README.md#开发)，以下命令在本目录执行。示例通过文件头的 `//! dep: scoop:scoop.std:0.2.0` 从缺省 registry 引入 std，具体名称仍需显式 import。
 
 | 文件 | 内容 |
 | --- | --- |

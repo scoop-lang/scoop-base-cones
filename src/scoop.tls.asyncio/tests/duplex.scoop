@@ -45,7 +45,7 @@ private fun duplex(version: TlsVersion) {
                     assertFalse(client.isClosed)
                 }
                 val otherLoop: EventLoop = eventLoop()
-                context(otherLoop) {
+                handle(Context(otherLoop)) {
                     try {
                         client.flush();
                         fail(Some("wrong loop accepted"))

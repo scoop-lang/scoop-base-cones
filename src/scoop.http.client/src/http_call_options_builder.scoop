@@ -58,7 +58,7 @@ public class HttpCallOptionsBuilder internal constructor() {
      */
     public var timeouts: HttpTimeoutOptions? = None
     /** Suspend callback for informational response heads before the final response. */
-    public var onInformational: suspend (HttpResponseHead) -> Unit = suspend { _ -> }
+    public var onInformational: suspend (HttpResponseHead) -> Unit !{Context<EventLoop>, Throw<Throwable>} = suspend { _ -> }
     /**
      * Overrides the client's redirect count, enablement, and HTTPS downgrade policy. None inherits
      * the client default.

@@ -38,8 +38,8 @@ class ClientGate {
 
 class ClientBinding(val name: String)
 
-context(binding: ClientBinding)
-fun clientBinding(): String = binding.name
+fun clientBinding(): String =
+    (askOrNone<Context<ClientBinding>>() ?: throw MissingContextException(None)).name
 
 private fun exercise(path: Path, version: HttpVersion, secure: Boolean) {
     TrustStore.fromPem(rootPem()).use {
@@ -59,7 +59,7 @@ private fun exercise(path: Path, version: HttpVersion, secure: Boolean) {
                         this.tls = httpClientTlsConfig { this.trust = TlsTrustSource.Store(trust) }
                     }
                 val client =
-                    context(ClientBinding("owner")) {
+                    handle(Context(ClientBinding("owner"))) {
                         HttpClient.open(scope, config)
                     }
                 try {
@@ -91,7 +91,7 @@ private fun exercise(path: Path, version: HttpVersion, secure: Boolean) {
                                     events.add(head.status)
                                 }
                         }
-                    context(ClientBinding("request")) {
+                    handle(Context(ClientBinding("request"))) {
                         client.withResponse(
                             httpRequest(url) {
                                 this.method = "POST"

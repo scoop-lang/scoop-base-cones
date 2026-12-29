@@ -26,7 +26,7 @@ private class DroppingIterator<T>(private val source: Iterator<T>, private var r
 
 private class TakingWhileIterator<T>(
     private val source: Iterator<T>,
-    private val predicate: (T) -> Boolean
+    private val predicate: (T) -> Boolean !{Throw<Throwable>}
 ) : Iterator<T> {
     public override fun next(): T? = when (source.next()) {
         case Some(val value) -> if (predicate(value)) Some(value) else None
@@ -36,7 +36,7 @@ private class TakingWhileIterator<T>(
 
 private class DroppingWhileIterator<T>(
     private val source: Iterator<T>,
-    private val predicate: (T) -> Boolean
+    private val predicate: (T) -> Boolean !{Throw<Throwable>}
 ) : Iterator<T> {
     private var dropping: Boolean = true
     public override fun next(): T? {
@@ -80,14 +80,12 @@ public fun <T> Sequence<T>.drop(count: Long): Sequence<T> {
 /**
  * Evaluation is deferred until iteration. Copies the longest initial run satisfying the predicate.
  */
-public fun <T> Sequence<T>.takeWhile(predicate: (T) -> Boolean): Sequence<T> = FactorySequence<T> {
-    TakingWhileIterator<T>(iterator(), predicate)
-}
+public fun <T> Sequence<T>.takeWhile(predicate: (T) -> Boolean !{Throw<Throwable>}): Sequence<T> =
+    FactorySequence<T> { TakingWhileIterator<T>(iterator(), predicate) }
 
 /**
  * Evaluation is deferred until iteration. Skips the initial run satisfying the predicate and
  * copies the remainder.
  */
-public fun <T> Sequence<T>.dropWhile(predicate: (T) -> Boolean): Sequence<T> = FactorySequence<T> {
-    DroppingWhileIterator<T>(iterator(), predicate)
-}
+public fun <T> Sequence<T>.dropWhile(predicate: (T) -> Boolean !{Throw<Throwable>}): Sequence<T> =
+    FactorySequence<T> { DroppingWhileIterator<T>(iterator(), predicate) }

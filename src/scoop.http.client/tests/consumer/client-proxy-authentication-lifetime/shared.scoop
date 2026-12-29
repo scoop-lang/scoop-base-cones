@@ -58,7 +58,7 @@ internal fun lifeSharedCancellation(trust: TrustStore) {
                 client ->
                 val failure = LifeFailure()
                 val first =
-                    context(LifeContext("loading")) {
+                    handle(Context(LifeContext("loading"))) {
                         scope.launch suspend {
                             try {
                                 client.execute(httpRequest(lifeTarget())).close()
@@ -72,7 +72,7 @@ internal fun lifeSharedCancellation(trust: TrustStore) {
                 entered.await()
                 val waiting = LifeGate()
                 val second =
-                    context(LifeContext("waiting")) {
+                    handle(Context(LifeContext("waiting"))) {
                         scope.async<Unit> suspend {
                             lifeDone(client, lifeWaitingRequest(lifeTarget(), waiting))
                             lifeCheck(lifeContext() == "waiting")

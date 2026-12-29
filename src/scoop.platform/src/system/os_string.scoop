@@ -53,7 +53,7 @@ public class OsString private constructor(private val bytes: Array<Byte>) : Equa
         /**
          * Copies the UTF-8 encoding of the supplied text.
          */
-        public fun fromString(value: String): OsString = fromByteArray(value.toByteArray())
+        public fun fromString(value: String): OsString = OsString(value.toByteArray())
 
         /**
          * Copies arbitrary UTF-16 code units as WTF-8, preserving unpaired surrogates and NUL.
@@ -80,7 +80,10 @@ internal fun byteContentsEqual(left: Array<Byte>, right: Array<Byte>): Boolean {
 
 internal fun byteContentsHash(bytes: Array<Byte>): Long {
     var result = 1L
-    for (value in bytes)
-        result = result * 31L + value.toLong()
+    var index = 0L
+    while (index < bytes.size) {
+        result = result * 31L + bytes[index].toLong()
+        index += 1L
+    }
     return result
 }

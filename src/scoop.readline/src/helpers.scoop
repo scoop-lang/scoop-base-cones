@@ -29,7 +29,7 @@ public struct Completions(
 /** Supplies completion candidates for the current input. */
 public interface Completer {
     /** Returns replacement candidates for the current line and Unicode code point cursor position. */
-    public fun complete(line: String, cursor: Long, context: Context): Completions
+    public fun complete(line: String, cursor: Long, context: Context): Completions !{Throw<Throwable>}
 }
 
 /** A visible suggestion with an optional independently accepted suffix. */
@@ -43,13 +43,13 @@ public struct Hint(
 /** Supplies suggestions without changing the input. */
 public interface Hinter {
     /** Returns a visible suggestion for the current input, or None. */
-    public fun hint(line: String, cursor: Long, context: Context): Hint?
+    public fun hint(line: String, cursor: Long, context: Context): Hint? !{Throw<Throwable>}
 }
 
 /** ANSI styling must preserve the original visible text and width. */
 public interface Highlighter {
     /** Returns styled input while preserving its visible text and width. */
-    public fun highlight(line: String, cursor: Long): String = line
+    public fun highlight(line: String, cursor: Long): String !{Throw<Throwable>} = line
     /** Returns styled prompt text while preserving its visible text and width. */
     public fun highlightPrompt(prompt: String): String = prompt
     /** Returns styled hint text while preserving its visible text and width. */
@@ -77,7 +77,7 @@ public enum ValidationResult {
 /** Input validation invoked on acceptance. */
 public interface Validator {
     /** Returns whether the input is valid, invalid, or incomplete. */
-    public fun validate(input: String): ValidationResult
+    public fun validate(input: String): ValidationResult !{Throw<Throwable>}
 }
 
 /** Default completion provider with no candidates. */

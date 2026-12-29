@@ -14,7 +14,7 @@ iOS 应用状态扩展，提供 UIKit 受保护数据可用性的即时查询。
 
 ```toml
 [dependencies]
-"scoop:scoop.os.ios" = "0.1.0"
+"scoop:scoop.os.ios" = "0.2.0"
 ```
 
 以下片段使用公开 API：

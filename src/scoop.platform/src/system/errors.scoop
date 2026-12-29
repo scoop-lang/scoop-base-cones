@@ -192,4 +192,4 @@ private fun errorKind(category: Int): PlatformErrorKind = when (category) {
 
 @GCLeaf
 @Extern(name = "scoop_platform_error_kind")
-private fun nativeErrorKind(domain: Int, code: Int, systemCode: Int): Int
+private fun nativeErrorKind(domain: Int, code: Int, systemCode: Int): Int !{}

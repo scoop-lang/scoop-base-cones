@@ -21,9 +21,9 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.asyncio" = "0.1.10"
-"scoop:scoop.url" = "0.1.1"
-"scoop:scoop.http.client" = "0.1.5"
+"scoop:scoop.asyncio" = "0.2.0"
+"scoop:scoop.url" = "0.2.0"
+"scoop:scoop.http.client" = "0.2.0"
 ```
 
 以下片段使用公开 API：
@@ -62,6 +62,8 @@ node src/scoop.http.client/test-web/run.mjs
 ```
 
 ## 原生目标的使用约定
+
+`HttpObserver` 的事件回调和 Bearer 认证的令牌加载、刷新回调使用 `!{Context<EventLoop>, Throw<Throwable>}`。如果回调还需要其他动态绑定，可在注册前取得所需的值并让闭包捕获它。
 
 在长期运行的应用中复用 client，并在所属 CoroutineScope 结束前关闭。`withResponse` 关闭响应；直接 execute 得到的结果由调用者负责。非 2xx 仍是可消费响应，`requireSuccess` 才把它转换为状态异常。
 

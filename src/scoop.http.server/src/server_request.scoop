@@ -88,7 +88,7 @@ internal suspend fun closeRequestViews(result: RequestExecution, views: RequestB
 }
 
 internal fun completeRequest(
-    observer: (HttpRequestCompletion) -> Unit,
+    observer: (HttpRequestCompletion) -> Unit !{Throw<Throwable>},
     result: RequestExecution,
     started: TimeMark,
     cancelledByStream: Boolean = false

@@ -1,5 +1,5 @@
-//! dep: scoop:scoop.platform:0.1.1
-//! dep: scoop:scoop.terminal:0.1.1
+//! dep: scoop:scoop.platform:0.2.0
+//! dep: scoop:scoop.terminal:0.2.0
 
 import scoop.platform.io.standardOutput
 import scoop.terminal.*

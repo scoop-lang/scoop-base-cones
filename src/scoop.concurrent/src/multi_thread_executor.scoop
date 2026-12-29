@@ -34,8 +34,9 @@ public class MultiThreadExecutor internal constructor(
     public val isTerminated: Boolean get() = lock.withLock { phase == ExecutorPhase.Terminated }
 
     /** Registers an ordinary termination notification without creating another coroutine. */
-    public fun invokeOnTermination(handler: () -> Unit): Disposable = terminationListeners
-        .subscribe(handler)
+    public fun invokeOnTermination(handler: () -> Unit !{Throw<Throwable>}): Disposable =
+        terminationListeners
+            .subscribe(handler)
 
     /**
      * Registers a root while open, or a child of this executor's active parent while draining.

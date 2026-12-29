@@ -53,7 +53,7 @@ private class ConnectionExecutorTest {
                         .start {
                             startCoroutine<Unit>(
                                 suspend {
-                                    context(loop) {
+                                    handle(Context(loop)) {
                                         coroutineScope {
                                             assertNoLoopValue(currentCoroutineExecutorOrNone())
                                             checkConnectionExecutor(loop, loop.executor)

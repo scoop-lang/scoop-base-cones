@@ -135,5 +135,5 @@ internal class BasicFailureHolder {
 
 internal class BasicContext(val name: String)
 
-context(value: BasicContext)
+using(value: Context<BasicContext>)
 internal fun basicContext(): String = value.name

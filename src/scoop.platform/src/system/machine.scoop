@@ -27,8 +27,8 @@ internal fun currentArchitecture(): Architecture {
 
 @GCLeaf
 @Extern(name = "scoop_platform_operating_system")
-private fun nativeOperatingSystem(): Int
+private fun nativeOperatingSystem(): Int !{}
 
 @GCLeaf
 @Extern(name = "scoop_platform_architecture")
-private fun nativeArchitecture(): Int
+private fun nativeArchitecture(): Int !{}

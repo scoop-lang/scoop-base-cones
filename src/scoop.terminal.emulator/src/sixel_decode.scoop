@@ -20,7 +20,7 @@ internal class SixelDecoder(
     private val registers: SixelRegisters,
     transparent: Boolean = false,
     macro: Long = 0L,
-    private val beforeAllocate: (Long) -> Unit = {}
+    private val beforeAllocate: (Long) -> Unit !{Throw<Throwable>} = {}
 ) : Closeable {
     private val pixels = ImageIndexedBuilder(memory, if (transparent) -1 else 0, beforeAllocate)
     private var scaleX = 1L

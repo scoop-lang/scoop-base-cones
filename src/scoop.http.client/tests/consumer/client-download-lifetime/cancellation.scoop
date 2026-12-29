@@ -25,7 +25,7 @@ internal fun downloadCancellation(
         val downloading =
             scope.launch suspend {
                 try {
-                    context(DownloadMarker("download-context")) {
+                    handle(Context(DownloadMarker("download-context"))) {
                         val options =
                             httpCallOptions {
                                 this.timeouts =

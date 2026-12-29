@@ -3,7 +3,7 @@ package scoop.http.client
 // Queued cancellation and entering user work choose exactly one cleanup owner.
 internal fun launchClientTask(
     parent: CoroutineScope,
-    beforeStart: (CancellationException) -> Unit,
+    beforeStart: (CancellationException) -> Unit !{Throw<Throwable>},
     block: suspend CoroutineScope.() -> Unit
 ): Job {
     val claimed = AtomicBoolean(false)

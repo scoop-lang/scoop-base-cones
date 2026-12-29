@@ -16,8 +16,8 @@ private fun awaitFlag(flag: AtomicBoolean) {
 
 private class ObservedSamples(
     private val values: List<Float>,
-    private val onSize: () -> Unit = {},
-    private val onRead: () -> Unit = {}
+    private val onSize: () -> Unit !{Throw<Throwable>} = {},
+    private val onRead: () -> Unit !{Throw<Throwable>} = {}
 ) : List<Float> {
     public override val size: Long
         get() {

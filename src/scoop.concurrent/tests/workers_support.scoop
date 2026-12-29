@@ -11,26 +11,29 @@ internal class WorkerGate {
     private var opened = false
 
     fun await() {
-        lock.withLock {
-            entered += 1
-            changed.broadcast()
-            while (!opened)
-                changed.await()
-        }
+        lock
+            .withLock {
+                entered += 1
+                changed.broadcast()
+                while (!opened)
+                    changed.await()
+            }
     }
 
     fun awaitEntered(count: Int) {
-        lock.withLock {
-            while (entered < count)
-                changed.await()
-        }
+        lock
+            .withLock {
+                while (entered < count)
+                    changed.await()
+            }
     }
 
     fun open() {
-        lock.withLock {
-            opened = true;
-            changed.broadcast()
-        }
+        lock
+            .withLock {
+                opened = true;
+                changed.broadcast()
+            }
     }
 }
 
@@ -40,13 +43,15 @@ internal fun <T> dispatch(executor: CoroutineExecutor, block: suspend () -> T): 
     return done
 }
 
-internal class FunctionBlockingWork(private val block: () -> Unit): BlockingWork {
+internal class FunctionBlockingWork(private val block: () -> Unit !{Throw<Throwable>}) :
+    BlockingWork {
     public override fun run() {
         block()
     }
 }
 
-internal class FunctionCoroutineWork(private val block: () -> Unit): CoroutineWork {
+internal class FunctionCoroutineWork(private val block: () -> Unit !{Throw<Throwable>}) :
+    CoroutineWork {
     public override fun run() {
         block()
     }

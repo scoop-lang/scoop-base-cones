@@ -61,7 +61,9 @@ private class HarmonyBackend : DeviceBackend {
         unsupportedPrintOperation()
 }
 
-private fun <T> withClient(read: (Ptr<Unit>) -> PrintResult<T>): PrintResult<T> {
+private fun <T> withClient(read: (Ptr<Unit>) -> PrintResult<T> !{Throw<Throwable>}): PrintResult<
+    T
+> {
     @Unsafe {
         val ctx = hmosOpen() ?: return PrintResult.Failed(hmosError(-2))
         try {
@@ -76,7 +78,7 @@ private fun <T> withClient(read: (Ptr<Unit>) -> PrintResult<T>): PrintResult<T> 
 
 private fun <T> withPrinter(
     id: PrinterId,
-    read: (Ptr<Unit>, PrinterCapabilities) -> PrintResult<T>
+    read: (Ptr<Unit>, PrinterCapabilities) -> PrintResult<T> !{Throw<Throwable>}
 ): PrintResult<T> {
     if (id.backend != "ohprint") return unsupportedPrintOperation()
     return withClient { ctx ->

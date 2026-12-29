@@ -204,10 +204,10 @@ private suspend fun waitReadStarted(loop: PlatformEventLoop, tty: AsyncTty) {
 }
 
 @Extern(name = "scoop_test_tty_read_started")
-private fun nativeTtyReadStarted(tty: Ptr<Unit>): Int
+private fun nativeTtyReadStarted(tty: Ptr<Unit>): Int !{}
 
 @Extern(name = "scoop_terminal_open")
-private fun nativeSyncTtyOpen(): Ptr<Unit>?
+private fun nativeSyncTtyOpen(): Ptr<Unit>? !{}
 
 @Extern(name = "scoop_terminal_close")
-private fun nativeSyncTtyClose(terminal: Ptr<Unit>): Int
+private fun nativeSyncTtyClose(terminal: Ptr<Unit>): Int !{}

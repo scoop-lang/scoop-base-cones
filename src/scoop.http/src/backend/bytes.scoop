@@ -116,14 +116,14 @@ internal class HttpByteStorage : Closeable {
 }
 
 @Extern(name = "scoop_platform_memory_resize", captureErrno = true)
-private fun httpMemoryResize(pointer: Ptr<Byte>?, capacity: Long): (Ptr<Byte>?, Int)
+private fun httpMemoryResize(pointer: Ptr<Byte>?, capacity: Long): (Ptr<Byte>?, Int) !{}
 
 @GCLeaf
 @Extern(name = "scoop_platform_memory_free")
-private fun httpMemoryFree(pointer: Ptr<Byte>)
+private fun httpMemoryFree(pointer: Ptr<Byte>) !{}
 
 @GCLeaf
 @Extern(name = "scoop_platform_memory_move")
-internal fun httpMemoryMove(destination: Ptr<Byte>, source: Ptr<Byte>, count: Long)
+internal fun httpMemoryMove(destination: Ptr<Byte>, source: Ptr<Byte>, count: Long) !{}
 
 internal fun httpMinimum(first: Long, second: Long): Long = if (first < second) first else second

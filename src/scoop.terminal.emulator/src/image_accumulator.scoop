@@ -4,7 +4,7 @@ package scoop.terminal.emulator
 internal class ImageAccumulator(
     private val memory: ImageMemory,
     private val limit: Long,
-    private val beforeAllocate: (Long) -> Unit = {}
+    private val beforeAllocate: (Long) -> Unit !{Throw<Throwable>} = {}
 ) :
     Closeable {
     private var pages = ArrayList<ImageBytes>()

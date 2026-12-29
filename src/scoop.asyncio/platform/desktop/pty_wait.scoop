@@ -13,18 +13,17 @@ internal class PtyExitWaiters(private val loop: LoopOwner) {
     val result: PtyExit? get() = outcome
     private var waiters = ArrayList<PtyWaiter>()
 
-    suspend fun await(job: Job, closing: () -> Boolean): ExitStatus = suspendCoroutine<ExitStatus> {
-        continuation
-        ->
-        loop
-            .post {
-                val waiter = PtyWaiter(continuation)
-                val available = if (closing())
-                    Some(PtyExit.Failure(IoClosedException()))
-                else
-                    result
-                when (available) {
-                    case Some(val exit) -> notify(waiter, exit)
+    suspend fun await(job: Job, closing: () -> Boolean !{Throw<Throwable>}): ExitStatus =
+        suspendCoroutine<ExitStatus> { continuation ->
+            loop
+                .post {
+                    val waiter = PtyWaiter(continuation)
+                    val available = if (closing())
+                        Some(PtyExit.Failure(IoClosedException()))
+                    else
+                        result
+                    when (available) {
+                        case Some(val exit) -> notify(waiter, exit)
 
                     case None -> {
                         waiters.add(waiter)

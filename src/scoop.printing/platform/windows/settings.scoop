@@ -78,7 +78,7 @@ private fun WinOptions.configuration(geometry: WinGeometry): String = f"${copies
 
 internal fun <T> WinQueue.configured(
     settings: PrintSettings,
-    useDC: (Ptr<Unit>, WinGeometry, PrinterCapabilities) -> PrintResult<T>
+    useDC: (Ptr<Unit>, WinGeometry, PrinterCapabilities) -> PrintResult<T> !{Throw<Throwable>}
 ): PrintResult<T> {
     val queue = this
     return inspect()

@@ -272,7 +272,7 @@ internal class ImageIndexedPlane private constructor(storage: IndexedImageStorag
 private class MutableImageTile(
     private val memory: ImageMemory,
     background: Int,
-    private val beforeAllocate: (Long) -> Unit
+    private val beforeAllocate: (Long) -> Unit !{Throw<Throwable>}
 ) : Closeable {
     private val reservation = indexedReserve(memory, imageTileBytes + 512L, beforeAllocate)
     private var pixels: MutableArray<Int>? = Some(MutableArray<Int>(4096L) { background })
@@ -309,7 +309,7 @@ private class MutableImageTile(
 internal class ImageIndexedBuilder(
     val memory: ImageMemory,
     val background: Int,
-    private val beforeAllocate: (Long) -> Unit = {}
+    private val beforeAllocate: (Long) -> Unit !{Throw<Throwable>} = {}
 ) : Closeable {
     private val reservation = indexedReserve(memory, 512L, beforeAllocate)
     private var tiles = HashMap<Long, MutableImageTile>()
@@ -410,7 +410,7 @@ internal class ImageIndexedBuilder(
 private fun indexedReserve(
     memory: ImageMemory,
     bytes: Long,
-    beforeAllocate: (Long) -> Unit
+    beforeAllocate: (Long) -> Unit !{Throw<Throwable>}
 ): ImageReservation {
     beforeAllocate(bytes)
     return memory.reserve(bytes)

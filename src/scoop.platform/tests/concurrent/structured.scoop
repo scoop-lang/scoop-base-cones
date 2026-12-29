@@ -10,7 +10,7 @@ fun check(value: Boolean) {
 
 class Label(val value: Int)
 
-context(label: Label)
+using(label: Context<Label>)
 fun labelValue(): Int = label.value
 
 class State: Continuation<Unit> {
@@ -86,7 +86,7 @@ fun scopeClosingRace() {
 
 fun begin(): State {
     val state = State()
-    context(Label(7)) {
+    handle(Context(Label(7))) {
         startCoroutine<Unit>(
             suspend {
                 coroutineScope<Unit> {
@@ -129,7 +129,7 @@ fun checkFinished(state: State) {
 private fun exerciseStructuredThreads() {
     val successful = begin()
     Thread.start {
-        context(Label(99)) {
+        handle(Context(Label(99))) {
             check(successful.pending!!.tryResume(31))
             check(labelValue() == 99)
         }

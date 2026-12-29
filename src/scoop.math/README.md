@@ -22,7 +22,7 @@ ARMv7 Linux 和 WASI 分别使用对应 C sysroot 中的数学库。WASI 产物�
 
 ```toml
 [dependencies]
-"scoop:scoop.math" = "0.1.4"
+"scoop:scoop.math" = "0.2.0"
 ```
 
 以下片段使用公开 API：

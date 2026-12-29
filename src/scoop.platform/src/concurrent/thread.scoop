@@ -155,20 +155,20 @@ private fun nativeThreadStart(
     function: FunPtr<(Ptr<Unit>) -> Int>,
     context: Ptr<Unit>,
     settings: Ptr<Unit>?
-): (Ptr<Unit>?, Int)
+): (Ptr<Unit>?, Int) !{}
 
 @Extern(name = "scoop_platform_thread_join")
-private fun nativeThreadJoin(thread: Ptr<Unit>): NativeSyncResult
+private fun nativeThreadJoin(thread: Ptr<Unit>): NativeSyncResult !{}
 
 @Extern(name = "scoop_platform_thread_abandon")
-private fun nativeThreadAbandon(thread: Ptr<Unit>)
+private fun nativeThreadAbandon(thread: Ptr<Unit>) !{}
 
 @GCLeaf
 @Extern(name = "scoop_platform_current_thread_id")
-private fun nativeCurrentThreadId(): ULong
+private fun nativeCurrentThreadId(): ULong !{}
 
 @Extern(name = "scoop_platform_thread_yield", captureErrno = true)
-private fun nativeYield(): (Int, Int)
+private fun nativeYield(): (Int, Int) !{}
 
 @Extern(name = "scoop_platform_thread_wait_initialized")
-private fun nativeWaitInitialized(settings: Ptr<Unit>): Int
+private fun nativeWaitInitialized(settings: Ptr<Unit>): Int !{}

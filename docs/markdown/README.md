@@ -1,6 +1,6 @@
 # Markdown API 导航
 
-Markdown 是普通内置 Scoop 库。文档处理依赖 `scoop:scoop.markdown:0.1.0`，窗口显示与编辑另依赖 `scoop:scoop.ui.markdown:0.1.0`；普通应用使用已准备的系统库。
+Markdown 是普通内置 Scoop 库。文档处理依赖 `scoop:scoop.markdown:0.2.0`，窗口显示与编辑另依赖 `scoop:scoop.ui.markdown:0.2.0`；普通应用使用已准备的系统库。
 
 | 任务 | 入口与材料 |
 | --- | --- |

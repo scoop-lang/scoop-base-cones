@@ -75,19 +75,19 @@ internal fun initializeThread(attributes: ThreadAttributes, settings: Ptr<Unit>)
 }
 
 @Extern(name = "scoop_platform_thread_settings", captureErrno = true)
-private fun nativeSettings(size: Long, priority: Int): (Ptr<Unit>?, Int)
+private fun nativeSettings(size: Long, priority: Int): (Ptr<Unit>?, Int) !{}
 
 @Extern(name = "scoop_platform_thread_settings_destroy")
-internal fun nativeDestroySettings(settings: Ptr<Unit>)
+internal fun nativeDestroySettings(settings: Ptr<Unit>) !{}
 
 @Extern(name = "scoop_platform_thread_initialized")
-private fun nativeInitialized(settings: Ptr<Unit>, status: Int)
+private fun nativeInitialized(settings: Ptr<Unit>, status: Int) !{}
 
 @Extern(name = "scoop_platform_thread_name")
-private fun nativeName(bytes: Ptr<UInt8>, length: Long): Int
+private fun nativeName(bytes: Ptr<UInt8>, length: Long): Int !{}
 
 @Extern(name = "scoop_platform_thread_priority")
-private fun nativePriority(priority: Int): Int
+private fun nativePriority(priority: Int): Int !{}
 
 @Extern(name = "scoop_platform_thread_affinity")
-private fun nativeAffinity(processors: Ptr<Int>, count: Long): Int
+private fun nativeAffinity(processors: Ptr<Int>, count: Long): Int !{}

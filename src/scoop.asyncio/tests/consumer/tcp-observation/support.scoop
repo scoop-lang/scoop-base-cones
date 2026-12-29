@@ -18,8 +18,7 @@ internal class TcpTraceState {
     var observed: Throwable? = None
 }
 internal class TcpTraceMarker(val value: String)
-context(marker: TcpTraceMarker)
-internal fun tcpTraceMarker(): String = marker.value
+internal fun tcpTraceMarker(): String = contextOrNone<TcpTraceMarker>()!!.value
 internal suspend fun tcpTraceFailure(block: suspend () -> Unit): Throwable {
     try { block() } catch (error: Throwable) { return error }
     throw IllegalStateException(Some("expected TCP trace failure"))

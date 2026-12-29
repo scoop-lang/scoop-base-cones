@@ -42,7 +42,7 @@ public class DirectoryWatch private constructor(private val root: Path) : Closea
 
     // The control block is owned until GC. A close can race with a read, and a release
     // hook must not free the block while a native call is still using its address.
-    private fun <R> withState(block: (Ptr<Unit>) -> R): R {
+    private fun <R, effect E> withState(block: (Ptr<Unit>) -> R !E): R {
         @Unsafe {
             val owner = getGcHandle(this)
             try {
@@ -135,23 +135,23 @@ private struct ReadResult(val batch: Ptr<Unit>?, val count: Long, val error: Int
 private struct NativeEvent(val path: Ptr<Byte>, val id: ULong, val flags: UInt)
 
 @Extern(name = "scoop_os_macos_watch_open")
-private fun nativeOpen(path: Ptr<Byte>): OpenResult
+private fun nativeOpen(path: Ptr<Byte>): OpenResult !{}
 
 @Extern(name = "scoop_os_macos_watch_closed")
-private fun nativeClosed(watch: Ptr<Unit>): Boolean
+private fun nativeClosed(watch: Ptr<Unit>): Boolean !{}
 
 @Extern(name = "scoop_os_macos_next_batch")
-private fun nativeNext(watch: Ptr<Unit>): ReadResult
+private fun nativeNext(watch: Ptr<Unit>): ReadResult !{}
 
 @GCLeaf
 @Extern(name = "scoop_os_macos_batch_event")
-private fun nativeEvent(batch: Ptr<Unit>, index: Long): NativeEvent
+private fun nativeEvent(batch: Ptr<Unit>, index: Long): NativeEvent !{}
 
 @Extern(name = "scoop_os_macos_finish_read")
-private fun nativeFinish(watch: Ptr<Unit>, batch: Ptr<Unit>)
+private fun nativeFinish(watch: Ptr<Unit>, batch: Ptr<Unit>) !{}
 
 @Extern(name = "scoop_os_macos_watch_close")
-private fun nativeClose(watch: Ptr<Unit>)
+private fun nativeClose(watch: Ptr<Unit>) !{}
 
 @Extern(name = "scoop_os_macos_watch_release")
-private fun nativeRelease(watch: Ptr<Unit>)
+private fun nativeRelease(watch: Ptr<Unit>) !{}

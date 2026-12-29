@@ -6,7 +6,7 @@ internal fun drive(state: TlsConnection) {
     }
     if (!start) return
     while (true) {
-        val actions = ArrayList<() -> Unit>()
+        val actions = ArrayList<() -> Unit !{Throw<Throwable>}>()
         val keepGoing = state.lock.withLock {
             var changed = false
             if (!state.closed) {

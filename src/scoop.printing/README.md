@@ -4,7 +4,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.printing" = "0.1.1"
+"scoop:scoop.printing" = "0.2.0"
 ```
 
 ## 先检查，再提交
@@ -21,7 +21,7 @@ scoop run src/scoop.printing --example cli --release -- --prepare 'Office' repor
 2. 调用 `printers()`、`defaultPrinter()` 和 `describe(id)` 获取设备及其支持的设置。用返回的 `PrinterId`，保留服务器、队列和实例信息。
 3. 调用 `prepare(PrintRequest(document, PrintTarget.Printer(id)))`。只对用户明确选择的项赋值。例如用 `PrintPages.Ranges([PrintPageRange(1L, 2L), PrintPageRange(3L, 5L)])` 选择原稿第 2、4、5 页。
 4. 确认后在同一服务上调用一次 `submit(plan)`。有作业引用且后端支持时可用 `query(job)` 和 `cancelJob(job)`。队列接收作业后仍可能暂停、失败或被取消。
-5. 每个操作都返回 `PrintOperation<T>`。使用 `onComplete` 处理四种结果，原生 CLI 还可调用 `waitForResult()`。结束时关闭服务。不要在服务的工作线程上等待另一个操作或同步关闭服务。
+5. 每个操作都返回 `PrintOperation<T>`。使用 `onComplete` 处理四种结果，原生 CLI 还可调用 `waitForResult()`。`onComplete` 和 `onProgress` 的回调可在工作线程运行，效应上界为 `!{Throw<Throwable>}`。需要当前绑定时，请在注册前取值并捕获。结束时关闭服务。不要在服务的工作线程上等待另一个操作或同步关闭服务。
 
 ## 运行条件
 

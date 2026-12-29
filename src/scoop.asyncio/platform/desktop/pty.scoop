@@ -7,13 +7,13 @@ import scoop.platform.process.spawnPtyNative
 /** An owned asynchronous pseudoterminal with a single merged child output stream. */
 public interface AsyncPty : AsyncByteStream, AsyncCloseable {
     /** Changes the terminal cell dimensions. May run while reading or writing. */
-    public suspend fun resize(columns: Long, rows: Long)
+    public suspend fun resize(columns: Long, rows: Long) !{Context<EventLoop>, Throw<Throwable>}
 
     /** Waits for the direct child. Keep reading concurrently to retain its terminal output. */
-    public suspend fun wait(): ExitStatus
+    public suspend fun wait(): ExitStatus !{Context<EventLoop>, Throw<Throwable>}
 
     /** Ends the session and reaps its direct child, discarding unread output if necessary. */
-    public override suspend fun close()
+    public override suspend fun close() !{Context<EventLoop>, Throw<Throwable>}
 }
 
 internal suspend fun spawnPtyOnLoop(

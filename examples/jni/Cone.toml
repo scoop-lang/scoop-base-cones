@@ -7,8 +7,8 @@ version = "0.1.0"
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.jni" = { path = "../../src/scoop.jni", version = "0.1.0" }
-"scoop:scoop.platform" = { path = "../../src/scoop.platform", version = "0.1.7" }
+"scoop:scoop.jni" = { path = "../../src/scoop.jni", version = "0.2.0" }
+"scoop:scoop.platform" = { path = "../../src/scoop.platform", version = "0.2.0" }
 
 [overrides]
 "scoop:scoop.platform" = { path = "../../src/scoop.platform" }

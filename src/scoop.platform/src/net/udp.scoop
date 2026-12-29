@@ -137,11 +137,11 @@ private fun nativeSend(
     bytes: Ptr<Byte>?,
     count: Long,
     destination: NativeSocketAddress
-): NativeSocketResult
+): NativeSocketResult !{}
 
 @Extern(name = "scoop_platform_udp_receive")
 private fun nativeReceive(
     descriptor: NativeSocketHandle,
     bytes: Ptr<Byte>,
     count: Long
-): NativeSocketReceived
+): NativeSocketReceived !{}

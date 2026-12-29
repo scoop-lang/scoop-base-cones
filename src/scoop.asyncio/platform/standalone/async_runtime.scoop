@@ -32,7 +32,7 @@ public class AsyncRuntime internal constructor(private val config: AsyncRuntimeC
                             .use { executor ->
                                 runtime.bindExecutor(executor)
                                 val loop: EventLoop = runtime
-                                context(loop) {
+                                handle(Context(loop)) {
                                     startDispatchedCoroutine<T>(
                                         executor,
                                         {

@@ -173,25 +173,25 @@ internal fun checkNativeStatus(value: Int, code: Int, operation: String) {
 }
 
 @Extern(name = "scoop_readline_test_pty_open", captureErrno = true)
-private fun nativeOpen(executable: Ptr<Byte>, selector: Ptr<Byte>): (Ptr<Unit>?, Int)
+private fun nativeOpen(executable: Ptr<Byte>, selector: Ptr<Byte>): (Ptr<Unit>?, Int) !{}
 
 @Extern(name = "scoop_readline_test_pty_read", captureErrno = true)
-private fun nativeRead(handle: Ptr<Unit>, bytes: Ptr<Byte>, count: Long): (Long, Int)
+private fun nativeRead(handle: Ptr<Unit>, bytes: Ptr<Byte>, count: Long): (Long, Int) !{}
 
 @Extern(name = "scoop_readline_test_pty_write", captureErrno = true)
-private fun nativeWrite(handle: Ptr<Unit>, bytes: Ptr<Byte>, count: Long): (Long, Int)
+private fun nativeWrite(handle: Ptr<Unit>, bytes: Ptr<Byte>, count: Long): (Long, Int) !{}
 
 @Extern(name = "scoop_readline_test_pty_wait", captureErrno = true)
-private fun nativeWait(handle: Ptr<Unit>): (Int, Int)
+private fun nativeWait(handle: Ptr<Unit>): (Int, Int) !{}
 
 @Extern(name = "scoop_readline_test_pty_resize", captureErrno = true)
-private fun nativeResize(handle: Ptr<Unit>, rows: Int, columns: Int): (Int, Int)
+private fun nativeResize(handle: Ptr<Unit>, rows: Int, columns: Int): (Int, Int) !{}
 
 @Extern(name = "scoop_readline_test_pty_close")
-private fun nativeClose(handle: Ptr<Unit>)
+private fun nativeClose(handle: Ptr<Unit>) !{}
 
 @Extern(name = "scoop_readline_test_capture_modes", captureErrno = true)
-private fun nativeCaptureModes(): (Int, Int)
+private fun nativeCaptureModes(): (Int, Int) !{}
 
 @Extern(name = "scoop_readline_test_current_modes_restored")
-private fun nativeCurrentModesRestored(): Boolean
+private fun nativeCurrentModesRestored(): Boolean !{}

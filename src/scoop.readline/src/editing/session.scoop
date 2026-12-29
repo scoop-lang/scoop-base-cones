@@ -17,7 +17,7 @@ internal class CompletionState(val original: BufferState, val result: Completion
     var index: Long = -1L
 }
 
-internal struct KeyBinding(val keys: Array<KeyEvent>, val handler: (LineBuffer, Context) -> Command)
+internal struct KeyBinding(val keys: Array<KeyEvent>, val handler: (LineBuffer, Context) -> Command !{Throw<Throwable>})
 
 /** The production editor core, driven by terminal events or application-provided events. */
 public class EditingSession public constructor(
@@ -106,7 +106,7 @@ public class EditingSession public constructor(
      *
      * @throws IllegalArgumentException If keys is empty.
      */
-    public fun bindSequence(keys: Array<KeyEvent>, handler: (LineBuffer, Context) -> Command) {
+    public fun bindSequence(keys: Array<KeyEvent>, handler: (LineBuffer, Context) -> Command !{Throw<Throwable>}) {
         if (keys.size == 0L) throw IllegalArgumentException(Some("empty key sequence"))
         var index = 0L
         while (index < bindings.size) {

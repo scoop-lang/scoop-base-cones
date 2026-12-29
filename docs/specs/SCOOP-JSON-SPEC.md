@@ -1,6 +1,6 @@
 # Scoop JSON 库规范
 
-`scoop:scoop.json:0.1.0`是显式依赖core和std的普通Cone，公开package为`scoop.json`。类型codec、字段派生和默认表示遵守[语言规范11.13](https://github.com/scoop-lang/scoop/blob/main/docs/specs/SCOOP-SPEC.md#1113-编码解码与缺省实现)。本库不增加语言语法、运行期反射或runtime ABI；字段级codec定制不在本次范围。
+`scoop:scoop.json:0.2.0`是显式依赖core和std的普通Cone，公开package为`scoop.json`。类型codec、字段派生和默认表示遵守[语言规范11.13](https://github.com/scoop-lang/scoop/blob/main/docs/specs/SCOOP-SPEC.md#1113-编码解码与缺省实现)。本库不增加语言语法、运行期反射或runtime ABI；字段级codec定制不在本次范围。
 
 ## 1. 文本、值树与typed入口
 

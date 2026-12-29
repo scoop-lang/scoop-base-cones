@@ -53,8 +53,8 @@ internal class Http1HeadDeadline(private val job: Job) : Closeable {
         }
         val next = Http1HeadAlarm(expires)
         alarm = Some(next)
-        context(job) {
-            context(loop) {
+        handle(Context(job)) {
+            handle(Context(loop)) {
                 next.notification = Some(
                     loop.schedule(expires - now, { error -> tick(next, error) })
                 )

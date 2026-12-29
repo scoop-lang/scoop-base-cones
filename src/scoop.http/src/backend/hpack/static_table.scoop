@@ -1,7 +1,22 @@
 package scoop.http
 
+internal class HpackInitializationException(val cause: Throwable) :
+    Exception(Some("failed to initialize the HPACK static table"))
+
+// Only literal bytes and integer keys participate in these two initializers.
+// Their generic List and HashMap APIs also permit failures from user code.
+internal fun <T, effect E> initializeHpackStaticData(block: () -> T !E): T = try {
+    block()
+} catch (error: RecoverableException) {
+    throw HpackInitializationException(error)
+} catch (error: ResourceUseException) {
+    throw HpackInitializationException(error)
+}
+
+internal val hpackStaticTable: Array<HttpField> = initializeHpackStaticData { hpackStaticFields() }
+
 // RFC 7541 Appendix A, in wire-index order.
-internal val hpackStaticTable: Array<HttpField> = [
+private fun hpackStaticFields(): Array<HttpField> = [
     HttpField(":authority".toByteArray(), "".toByteArray()),
     HttpField(":method".toByteArray(), "GET".toByteArray()),
     HttpField(":method".toByteArray(), "POST".toByteArray()),

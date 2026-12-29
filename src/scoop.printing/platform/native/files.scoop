@@ -14,7 +14,7 @@ public enum PrintSource {
 internal fun readPrintSource(
     source: PrintSource,
     limit: Long,
-    cancelled: () -> Boolean
+    cancelled: () -> Boolean !{Throw<Throwable>}
 ): PrintResult<Array<Byte>> = when (source) {
     case PrintSource.Bytes(val bytes) -> PrintResult.Success(bytes)
     case PrintSource.File(val path) -> readPrintFile(path, limit, cancelled)
@@ -23,7 +23,7 @@ internal fun readPrintSource(
 private fun readPrintFile(
     path: Path,
     limit: Long,
-    cancelled: () -> Boolean
+    cancelled: () -> Boolean !{Throw<Throwable>}
 ): PrintResult<Array<Byte>> {
     try {
         if (path.metadata().kind != FileKind.Regular)

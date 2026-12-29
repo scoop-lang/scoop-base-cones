@@ -61,7 +61,7 @@ internal fun stopClientDownload(download: ClientDownload, reason: Throwable) {
 }
 
 internal fun checkClientDownloadClose(state: ClientState) {
-    val current = contextOrNone<ClientDownload>()
+    val current = askOrNone<Context<ClientDownload>>()
     if (
         clientPresent(current) &&
             current!!.client ===

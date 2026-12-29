@@ -2,6 +2,8 @@
 
 协程与线程之间的并发工具库，提供 channel、异步锁、多线程执行器和阻塞任务池。它把 core 的结构化任务模型连接到真实工作线程，适合需要并行计算或跨任务通信的程序。
 
+执行器和阻塞任务池会保存 `invokeOnTermination` 和 `threadAttributesByIndex` 登记的回调。它们与工作线程驱动的 `enter()`、`poll()`、`park()`、`wake()`、`close()` 一样，效应上界都是 `!{Throw<Throwable>}`。工作线程可以在登记时的调用栈退出后执行这些操作。如果回调依赖当前绑定，请在登记前读取所需的值，或在回调中显式安装绑定。
+
 Wasm GC 和 WASI 可使用 `Channel`、`AsyncMutex` 和 `AsyncConditionVariable`。多线程执行器与阻塞任务池需要原生线程。
 
 ## 主要 API
@@ -20,7 +22,7 @@ Wasm GC 和 WASI 可使用 `Channel`、`AsyncMutex` 和 `AsyncConditionVariable`
 
 ```toml
 [dependencies]
-"scoop:scoop.concurrent" = "0.1.2"
+"scoop:scoop.concurrent" = "0.2.0"
 ```
 
 以下片段使用公开 API：
@@ -37,7 +39,7 @@ suspend fun waitForReady(channel: Channel<String>): String = channel.receive()
 
 ## 工作线程属性
 
-直接使用线程属性时，还需依赖 `"scoop:scoop.platform" = "0.1.1"`。下例给两条协程线程分别命名，阻塞线程使用独立的栈大小。
+直接使用线程属性时，还需依赖 `"scoop:scoop.platform" = "0.2.0"`。下例给两条协程线程分别命名，阻塞线程使用独立的栈大小。
 
 ```scoop
 import scoop.concurrent.multiThreadExecutor

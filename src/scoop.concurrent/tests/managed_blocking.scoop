@@ -15,7 +15,7 @@ private class ManagedBlockingTest {
             executor ->
             val gate = WorkerGate()
             val result = ThreadResult<BlockingValue>()
-            context(Label(11)) {
+            handle(Context(Label(11))) {
                 startDispatchedCoroutine(
                     executor,
                     {
@@ -139,7 +139,7 @@ private class ManagedBlockingTest {
                 target ->
                 val error = IllegalStateException(Some("blocking failure"))
                 val result = ThreadResult<Int>()
-                context(Label(33)) {
+                handle(Context(Label(33))) {
                     startDispatchedCoroutine(
                         caller,
                         {

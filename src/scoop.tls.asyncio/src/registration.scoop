@@ -66,7 +66,7 @@ internal fun terminate(state: TlsConnection, origin: TlsRequest?, error: Throwab
     }
 }
 
-internal fun releaseRequest(state: TlsConnection, entry: TlsRequest, actions: ArrayList<() -> Unit>) {
+internal fun releaseRequest(state: TlsConnection, entry: TlsRequest, actions: ArrayList<() -> Unit !{Throw<Throwable>}>) {
     finishBorrow(entry)
     entry.released = true
     when (entry.kind) {

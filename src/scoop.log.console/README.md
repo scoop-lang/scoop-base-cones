@@ -19,8 +19,8 @@ Wasm GC 将日志写入宿主提供的标准输出或标准错误流，时间戳
 
 ```toml
 [dependencies]
-"scoop:scoop.log" = "0.1.1"
-"scoop:scoop.log.console" = "0.1.1"
+"scoop:scoop.log" = "0.2.0"
+"scoop:scoop.log.console" = "0.2.0"
 ```
 
 以下片段使用公开 API：

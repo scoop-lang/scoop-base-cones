@@ -3,9 +3,11 @@ package scoop.markdown
 /** Starts a block in the current Markdown container, before paragraph boundaries are decided. */
 public interface MarkdownBlockExtension {
     public val name: String
+        get() !{Throw<Throwable>}
     public val trigger: String
+        get() !{Throw<Throwable>}
     public val interruptsParagraph: Boolean get() = false
-    public fun start(input: MarkdownExtensionInput): MarkdownBlockStart?
+    public fun start(input: MarkdownExtensionInput): MarkdownBlockStart? !{Throw<Throwable>}
 }
 
 /** Owns one occurrence's parser; a closed start consumes only its opening line. */
@@ -23,8 +25,8 @@ public enum MarkdownBlockContinuation {
 /** Receives mapped logical lines after the Markdown container prefixes have been removed. */
 public interface MarkdownBlockParser {
     public val closedAtBoundary: Boolean get() = false
-    public fun next(input: MarkdownExtensionInput): MarkdownBlockContinuation
-    public fun finish(input: MarkdownExtensionInput, closed: Boolean): MarkdownBlockResult
+    public fun next(input: MarkdownExtensionInput): MarkdownBlockContinuation !{Throw<Throwable>}
+    public fun finish(input: MarkdownExtensionInput, closed: Boolean): MarkdownBlockResult !{Throw<Throwable>}
 }
 
 /** Body positions refer to the complete mapped input supplied to finish. */

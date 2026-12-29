@@ -65,18 +65,18 @@ internal fun sendToWindows(
 
 /** A narrow device boundary lets the transaction be exercised without any printer. */
 internal interface WindowsOutput {
-    fun begin(title: String): WinStart
-    fun submitted(id: Int): Long?
-    fun beginPage(): Int
+    fun begin(title: String): WinStart !{Throw<Throwable>}
+    fun submitted(id: Int): Long? !{Throw<Throwable>}
+    fun beginPage(): Int !{Throw<Throwable>}
     fun draw(
         reader: PdfDocument,
         index: Long,
         page: WindowsPage,
         operation: PrintOperation<PrintReceipt>
-    ): PrintError?
-    fun endPage(): Int
-    fun finish(): Int
-    fun abort(): Int
+    ): PrintError? !{Throw<Throwable>}
+    fun endPage(): Int !{Throw<Throwable>}
+    fun finish(): Int !{Throw<Throwable>}
+    fun abort(): Int !{Throw<Throwable>}
 }
 
 private class PrinterDC(

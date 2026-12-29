@@ -96,40 +96,40 @@ public struct JavaVM(
 }
 
 @Extern(name = "scoop_jni_version")
-private fun nativeVersion(env: Ptr<Unit>): Int
+private fun nativeVersion(env: Ptr<Unit>): Int !{}
 
 @Extern(name = "scoop_jni_vm")
-private fun nativeVM(env: Ptr<Unit>): Ptr<Unit>?
+private fun nativeVM(env: Ptr<Unit>): Ptr<Unit>? !{}
 
 @Extern(name = "scoop_jni_get_env")
-private fun nativeGetEnv(vm: Ptr<Unit>, result: Ptr<Ptr<Unit>?>): Int
+private fun nativeGetEnv(vm: Ptr<Unit>, result: Ptr<Ptr<Unit>?>): Int !{}
 
 @Extern(name = "scoop_jni_attach")
-private fun nativeAttach(vm: Ptr<Unit>): Ptr<Unit>?
+private fun nativeAttach(vm: Ptr<Unit>): Ptr<Unit>? !{}
 
 @Extern(name = "scoop_jni_detach")
-private fun nativeDetach(vm: Ptr<Unit>): Int
+private fun nativeDetach(vm: Ptr<Unit>): Int !{}
 
 @Extern(name = "scoop_jni_exception_check")
-private fun nativeExceptionCheck(env: Ptr<Unit>): Boolean
+private fun nativeExceptionCheck(env: Ptr<Unit>): Boolean !{}
 
 @Extern(name = "scoop_jni_exception_occurred")
-private fun nativeExceptionOccurred(env: Ptr<Unit>): Ptr<Unit>?
+private fun nativeExceptionOccurred(env: Ptr<Unit>): Ptr<Unit>? !{}
 
 @Extern(name = "scoop_jni_exception_clear")
-private fun nativeExceptionClear(env: Ptr<Unit>)
+private fun nativeExceptionClear(env: Ptr<Unit>) !{}
 
 @Extern(name = "scoop_jni_throw")
-private fun nativeThrow(env: Ptr<Unit>, error: Ptr<Unit>): Int
+private fun nativeThrow(env: Ptr<Unit>, error: Ptr<Unit>): Int !{}
 
 @Extern(name = "scoop_jni_global")
-private fun nativeGlobal(env: Ptr<Unit>, value: Ptr<Unit>): Ptr<Unit>?
+private fun nativeGlobal(env: Ptr<Unit>, value: Ptr<Unit>): Ptr<Unit>? !{}
 
 @Extern(name = "scoop_jni_delete_global")
-private fun nativeDeleteGlobal(env: Ptr<Unit>, value: Ptr<Unit>)
+private fun nativeDeleteGlobal(env: Ptr<Unit>, value: Ptr<Unit>) !{}
 
 @Extern(name = "scoop_jni_delete_local")
-private fun nativeDeleteLocal(env: Ptr<Unit>, value: Ptr<Unit>)
+private fun nativeDeleteLocal(env: Ptr<Unit>, value: Ptr<Unit>) !{}
 
 @Extern(name = "scoop_jni_same")
-private fun nativeSame(env: Ptr<Unit>, first: Ptr<Unit>?, second: Ptr<Unit>?): Boolean
+private fun nativeSame(env: Ptr<Unit>, first: Ptr<Unit>?, second: Ptr<Unit>?): Boolean !{}

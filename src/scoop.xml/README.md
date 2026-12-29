@@ -4,8 +4,10 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.xml" = "0.1.0"
+"scoop:scoop.xml" = "0.2.0"
 ```
+
+读取字节的 `readInto`、写入片段的 `emit` 和 `XmlDtdValidator.validate` 允许传播异常，效应上界均为 `!{Throw<Throwable>}`。需要任务绑定时，可在创建读写器前取值并捕获，或在回调内用 `handle` 提供绑定。
 
 ## 读取和生成 DOM
 

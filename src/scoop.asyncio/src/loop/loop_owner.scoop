@@ -3,12 +3,12 @@ package scoop.asyncio
 import scoop.collections.HashMap
 
 internal interface LoopWorkers {
-    fun nextOwner(): LoopOwner
-    fun isCurrentWorker(index: Int): Boolean
+    fun nextOwner(): LoopOwner !{Throw<Throwable>}
+    fun isCurrentWorker(index: Int): Boolean !{Throw<Throwable>}
 }
 
 internal interface LoopResource {
-    fun closeFromLoop()
+    fun closeFromLoop() !{Throw<Throwable>}
 }
 
 internal class LoopOwner(
@@ -35,7 +35,7 @@ internal class LoopOwner(
     private val resources: ArrayList<LoopResource> = ArrayList<LoopResource>()
     private val timers = LoopTimers(this)
     private var cleaning: Boolean = false
-    internal var pendingTransfers: ((LoopOwner) -> Unit)? = None
+    internal var pendingTransfers: ((LoopOwner) -> Unit !{Throw<Throwable>})? = None
     private var ready: ArrayList<LoopWork> = ArrayList<LoopWork>()
 
     fun open(loop: EventLoop, config: LoopBlockingConfig): Ptr<Unit> {
@@ -98,7 +98,7 @@ internal class LoopOwner(
         inbox.wake()
     }
 
-    fun enqueueExecution(command: () -> Unit) {
+    fun enqueueExecution(command: () -> Unit !{Throw<Throwable>}) {
         inbox.post(LoopWork.Callback(command), true)
     }
 
@@ -108,7 +108,7 @@ internal class LoopOwner(
         return requireLoopJob(binding!!, cancellable)
     }
 
-    fun post(command: () -> Unit) {
+    fun post(command: () -> Unit !{Throw<Throwable>}) {
         postWork(LoopWork.Callback(command))
     }
 
@@ -165,7 +165,7 @@ internal class LoopOwner(
         flush(this)
     }
 
-    fun enqueueReady(action: () -> Unit) {
+    fun enqueueReady(action: () -> Unit !{Throw<Throwable>}) {
         ready.add(LoopWork.Callback(action))
     }
 

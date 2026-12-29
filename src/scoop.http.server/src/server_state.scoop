@@ -59,7 +59,7 @@ internal class ServerState(val listener: AsyncTcpListener, val application: Http
     fun stopAccepting(graceful: Boolean = true) {
         val actions = lock.withLock {
             if (phase == ServerPhase.Running) phase = ServerPhase.Draining
-            val pending = ArrayList<() -> Unit>()
+            val pending = ArrayList<() -> Unit !{Throw<Throwable>}>()
             if (graceful) for (connection in connections) {
                 val http2 = connection.http2
                 val job = connection.job

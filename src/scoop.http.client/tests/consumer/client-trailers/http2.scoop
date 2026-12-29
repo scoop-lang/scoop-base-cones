@@ -11,8 +11,8 @@ import scoop.url.Url
 
 private class TrailerContext(val value: String)
 
-context(binding: TrailerContext)
-private fun trailerContextValue(): String = binding.value
+private fun trailerContextValue(): String =
+    (askOrNone<Context<TrailerContext>>() ?: throw MissingContextException(None)).value
 
 private class TrailerGate {
     private var done: Boolean = false
@@ -94,7 +94,7 @@ internal fun exerciseTrailerHttp2(trust: TrustStore) {
                 val jobs = ArrayList<Deferred<Unit>>()
                 for (text in ["first", "second"]) {
                     jobs.add(
-                        context(TrailerContext(text)) {
+                        handle(Context(TrailerContext(text))) {
                             scope.async suspend {
                                 val url =
                                     Url.parse(

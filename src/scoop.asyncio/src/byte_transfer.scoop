@@ -33,12 +33,13 @@ LoopOperation(loop, loop.nextOperation(), true), SuspendRegistration<Long> {
     private var delivering: Boolean = false
 
     protected val borrowed: NativeByteBorrow get() = borrow!!
-    protected abstract fun acquire()
-    protected abstract fun release()
-    protected abstract fun closing(): Boolean
-    protected abstract fun start(pointer: Ptr<Unit>): IoStart
-    protected abstract fun cancelRequest(pointer: Ptr<Unit>)
+    protected abstract fun acquire() !{Throw<Throwable>}
+    protected abstract fun release() !{Throw<Throwable>}
+    protected abstract fun closing(): Boolean !{Throw<Throwable>}
+    protected abstract fun start(pointer: Ptr<Unit>): IoStart !{Throw<Throwable>}
+    protected abstract fun cancelRequest(pointer: Ptr<Unit>) !{Throw<Throwable>}
     protected abstract fun failure(result: IoResult, selected: Throwable?): Throwable?
+        !{Throw<Throwable>}
 
     fun prepare(buffer: NativeByteBuffer, count: Long, current: Job): ByteTransfer {
         acquire()

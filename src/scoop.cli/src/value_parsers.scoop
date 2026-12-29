@@ -3,7 +3,7 @@ package scoop.cli
 /** A field parser with an explicit token shape and conversion function. */
 public class CliFieldParser<T> public constructor(
     private val fieldShape: CliValueShape,
-    private val convert: (CliFieldValues) -> T
+    private val convert: (CliFieldValues) -> T !{Throw<Throwable>}
 ) : CliValueParser<T> {
     /** Returns the token shape accepted by this value parser. */
     public override fun shape(): CliValueShape = fieldShape

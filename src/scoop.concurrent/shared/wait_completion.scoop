@@ -4,9 +4,11 @@ import scoop.collections.ArrayDeque
 
 // Collect while locked, then deliver every selected result outside the lock.
 internal class WaitNotifications {
-    private val actions = ArrayDeque<() -> Unit>()
+    private val actions: ArrayDeque<() -> Unit !{Throw<Throwable>}> = ArrayDeque<
+        () -> Unit !{Throw<Throwable>}
+    >()
 
-    internal fun add(action: () -> Unit) {
+    internal fun add(action: () -> Unit !{Throw<Throwable>}) {
         actions.addLast(action)
     }
 
@@ -16,10 +18,8 @@ internal class WaitNotifications {
             val action = actions.removeFirst()
             try {
                 action()
-            }
-            catch (error: Throwable) {
-                if (!waitPresent(failure))
-                    failure = Some(error)
+            } catch (error: Throwable) {
+                if (!waitPresent(failure)) failure = Some(error)
             }
         }
         when (failure) {

@@ -144,4 +144,4 @@ private fun publicSuffixTail(labels: List<String>, start: Long): String {
     return output.toString()
 }
 
-@Extern(name = "scoop_http_public_suffix_data") internal fun httpPublicSuffixData(): NativeHttpBytes
+@Extern(name = "scoop_http_public_suffix_data") internal fun httpPublicSuffixData(): NativeHttpBytes !{}

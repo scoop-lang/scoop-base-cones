@@ -99,9 +99,9 @@ public class HttpServerOptionsBuilder internal constructor() {
     /** Local HTTP/2 settings, including the bounded incoming request queue. */
     public var http2Settings: Http2Settings = Http2Settings()
     /** Observes an upgraded session only after business work and transport cleanup have ended. */
-    public var onWebSocketCompleted: ((HttpWebSocketCompletion) -> Unit)? = None
+    public var onWebSocketCompleted: ((HttpWebSocketCompletion) -> Unit !{Throw<Throwable>})? = None
     /** Observes isolated connection failures without controlling another connection. */
-    public var onConnectionError: ((HttpConnectionInfo, Throwable) -> Unit)? = None
+    public var onConnectionError: ((HttpConnectionInfo, Throwable) -> Unit !{Throw<Throwable>})? = None
 
     /**
      * Updates the request settings using configure.

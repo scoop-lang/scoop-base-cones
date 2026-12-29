@@ -2,4 +2,5 @@ package scoop.concurrent.tests
 
 internal interface ManualTask : ExecutorTask {
     public val owner: ManualExecutor
+        get() !{}
 }

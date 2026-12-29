@@ -7,8 +7,7 @@ import scoop.time.Duration
 
 private class AttachMarker(val value: Int)
 
-context(marker: AttachMarker)
-private fun attachMarker(): Int = marker.value
+private fun attachMarker(): Int = contextOrNone<AttachMarker>()!!.value
 
 @Test
 private class EventLoopSessionTest {
@@ -44,12 +43,12 @@ private class EventLoopSessionTest {
         val host = PollHost()
         val origin = AttachMarker(42)
         val session =
-            context(origin) {
+            handle(Context(origin)) {
                 eventLoop().attach(host) { error -> assertNoHostFailure(error) }
             }
         Thread.start {
             val foreign = AttachMarker(99)
-            context(foreign) {
+            handle(Context(foreign)) {
                 assertTrue(
                     session.post {
                         val scope = this;
@@ -152,7 +151,7 @@ private class FailingHost(private val problem: Throwable): EventLoopHost {
     @Unsafe
     public override fun watch(
         notification: EventLoopNotification,
-        ready: () -> Unit
+        ready: () -> Unit !{Throw<Throwable>}
     ): EventLoopWatch {
         this.notification = Some(notification)
         throw problem

@@ -1,4 +1,4 @@
-//! dep: scoop:scoop.regex:0.1.4
+//! dep: scoop:scoop.regex:0.2.0
 
 import scoop.regex.*
 

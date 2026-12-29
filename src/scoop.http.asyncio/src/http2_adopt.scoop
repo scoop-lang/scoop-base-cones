@@ -11,7 +11,7 @@ internal suspend fun adoptH2(
     create: () -> Http2Session,
     settings: Http2Settings,
     ioTimeouts: HttpIoTimeoutOptions,
-    onEvent: (Http2Notice) -> Unit,
+    onEvent: (Http2Notice) -> Unit !{Throw<Throwable>},
     upgrading: Boolean,
     captureTimings: Boolean = false
 ): AsyncHttp2Connection {
@@ -110,7 +110,7 @@ private fun allocateH2(
     loop: EventLoop,
     capacity: Long,
     ioTimeouts: HttpIoTimeoutOptions,
-    onEvent: (Http2Notice) -> Unit,
+    onEvent: (Http2Notice) -> Unit !{Throw<Throwable>},
     upgrading: Boolean,
     captureTimings: Boolean
 ): H2State {

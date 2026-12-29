@@ -16,7 +16,7 @@ internal class SixelRegisters(private val memory: ImageMemory) : Closeable {
         first: Long,
         second: Long,
         third: Long,
-        beforeAllocate: (Long) -> Unit = {}
+        beforeAllocate: (Long) -> Unit !{Throw<Throwable>} = {}
     ): Boolean {
         if (index < 0L || index >= count)
             imageFailure(TerminalImageFailure.Limit, "Sixel color register exceeds limit")

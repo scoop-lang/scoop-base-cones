@@ -124,8 +124,8 @@ public class AsyncSocks5Tunnel private constructor(
                 case Done -> continuation.resume(Unit)
                 case Pending -> {}
                 case Start(val target) ->
-                    context(job) {
-                        context(loop) {
+                    handle(Context(job)) {
+                        handle(Context(loop)) {
                             startCoroutine<Unit>(
                                 suspend { target.close() },
                                 Socks5CloseCompletion(this)

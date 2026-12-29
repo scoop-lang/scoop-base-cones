@@ -16,4 +16,4 @@ public fun suspendCurrentProcess() {
 }
 
 @Extern(name = "scoop_platform_process_suspend", captureErrno = true)
-private fun nativeSuspend(): (Int, Int)
+private fun nativeSuspend(): (Int, Int) !{}

@@ -7,11 +7,11 @@ import scoop.time.Duration
 
 private class WebSocketPrincipal(val name: String)
 
-context(principal: WebSocketPrincipal)
-private fun webSocketPrincipalName(): String = principal.name
+private fun webSocketPrincipalName(): String =
+    (askOrNone<Context<WebSocketPrincipal>>() ?: throw MissingContextException(None)).name
 
-context(ctx: HttpContext)
-private fun webSocketHttpRequestId(): String = ctx.requestId
+private fun webSocketHttpRequestId(): String =
+    (askOrNone<Context<HttpContext>>() ?: throw MissingContextException(None)).requestId
 
 @Test
 private class ServerWebSocketLifecycleTests {
@@ -25,7 +25,7 @@ private class ServerWebSocketLifecycleTests {
                 this.use(
                     suspend {
                         _,
-                        next -> context(WebSocketPrincipal("alice")) {
+                        next -> handle(Context(WebSocketPrincipal("alice"))) {
                             try {
                                 next()
                             } finally {

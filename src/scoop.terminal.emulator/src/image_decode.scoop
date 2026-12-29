@@ -7,10 +7,10 @@ package scoop.terminal.emulator
 public interface TerminalImageDecoder {
     /** Additional peak bytes, including returned pixels, encoded copies and codec work.
      * The terminal separately reserves four expanded ICC-profile copies when present. */
-    public fun peakBytes(size: TerminalImageSize, encodedBytes: Long): Long
+    public fun peakBytes(size: TerminalImageSize, encodedBytes: Long): Long !{Throw<Throwable>}
     /** Input has passed framing/CRC/dimension checks and bounded metadata preparation.
      * Only pixel/color chunks remain; the codec must reject incomplete pixels. */
-    public fun decodePng(encoded: Array<Byte>, size: TerminalImageSize): Array<Byte>
+    public fun decodePng(encoded: Array<Byte>, size: TerminalImageSize): Array<Byte> !{Throw<Throwable>}
 }
 
 internal class ImageRaster(val size: TerminalImageSize, val pixels: ImageBytes) : Closeable {
@@ -78,7 +78,7 @@ internal fun decodeImageRgb(
     width: Long,
     height: Long,
     alpha: Boolean,
-    beforeAllocate: (Long) -> Unit = {}
+    beforeAllocate: (Long) -> Unit !{Throw<Throwable>} = {}
 ): ImageRaster {
     val memory = input.memory
     val size = imageSize(width, height, memory.limits)
@@ -103,7 +103,7 @@ internal fun decodeImageRgb(
 internal fun decodeImagePng(
     input: ImageBytes,
     decoder: TerminalImageDecoder?,
-    beforeAllocate: (Long) -> Unit = {}
+    beforeAllocate: (Long) -> Unit !{Throw<Throwable>} = {}
 ): ImageRaster {
     val memory = input.memory
     val encoded = input.bytes

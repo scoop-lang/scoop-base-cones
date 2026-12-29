@@ -153,7 +153,7 @@ private fun createTemporary(loop: Ptr<Unit>, parent: Path, prefix: String): Crea
 }
 
 @Extern(name = "scoop_io_work_cancel")
-private fun cancelTemporaryWork(loop: Ptr<Unit>, id: Long)
+private fun cancelTemporaryWork(loop: Ptr<Unit>, id: Long) !{}
 
 @Extern(name = "scoop_test_iocp_drain")
-private fun drainTemporaryLoop(loop: Ptr<Unit>): Int
+private fun drainTemporaryLoop(loop: Ptr<Unit>): Int !{}

@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.jni"
-version = "0.1.0"
+version = "0.2.0"
 kind = "library"
 description = "从 Scoop 通过 JNI 调用 Java 方法、转换字符串与字节数组、管理线程和对象引用"
 categories = ["base", "platform"]
@@ -21,7 +21,7 @@ when = { os = ["darwin", "linux", "android", "windows"], arch = ["x86_64", "aarc
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.platform" = "0.1.7"
+"scoop:scoop.platform" = "0.2.0"
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"

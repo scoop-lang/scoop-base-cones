@@ -5,8 +5,8 @@ import scoop.collections.*
 
 class Hooks {
     var hashes: Int = 0
-    var onHash: () -> Unit = {}
-    var onEquals: () -> Unit = {}
+    var onHash: () -> Unit !{Throw<Throwable>} = {}
+    var onEquals: () -> Unit !{Throw<Throwable>} = {}
 }
 
 class Key(val number: Int, val hooks: Hooks) : Equals<Key>, Hash {

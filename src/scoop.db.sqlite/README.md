@@ -6,11 +6,11 @@ SQLite 驱动，实现 `scoop.db.sql.TransactionalSqlConnection`。随库包含 
 
 ```toml
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.std" = "0.1.0"
-"scoop:scoop.asyncio" = "0.1.0"
-"scoop:scoop.db" = "0.1.0"
-"scoop:scoop.db.sql" = "0.1.0"
-"scoop:scoop.db.sqlite" = "0.1.0"
+"scoop:scoop.std" = "0.2.0"
+"scoop:scoop.asyncio" = "0.2.0"
+"scoop:scoop.db" = "0.2.0"
+"scoop:scoop.db.sql" = "0.2.0"
+"scoop:scoop.db.sqlite" = "0.2.0"
 ```
 
 [record 示例](../scoop.db.sqlite/examples/records/README.md)包含运行命令。程序从普通 record 生成参数，在事务中写入，再按列名逐行读取结果。

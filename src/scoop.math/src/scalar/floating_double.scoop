@@ -305,100 +305,100 @@ public fun pow(x: Double, y: Double): Double {
 
 @GCLeaf
 @Extern(name = "sin")
-private fun nativeSin(x: Double): Double
+private fun nativeSin(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "cos")
-private fun nativeCos(x: Double): Double
+private fun nativeCos(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "tan")
-private fun nativeTan(x: Double): Double
+private fun nativeTan(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "asin")
-private fun nativeAsin(x: Double): Double
+private fun nativeAsin(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "acos")
-private fun nativeAcos(x: Double): Double
+private fun nativeAcos(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "atan")
-private fun nativeAtan(x: Double): Double
+private fun nativeAtan(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "sinh")
-private fun nativeSinh(x: Double): Double
+private fun nativeSinh(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "cosh")
-private fun nativeCosh(x: Double): Double
+private fun nativeCosh(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "tanh")
-private fun nativeTanh(x: Double): Double
+private fun nativeTanh(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "exp")
-private fun nativeExp(x: Double): Double
+private fun nativeExp(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "expm1")
-private fun nativeExpm1(x: Double): Double
+private fun nativeExpm1(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "log")
-private fun nativeLog(x: Double): Double
+private fun nativeLog(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "log10")
-private fun nativeLog10(x: Double): Double
+private fun nativeLog10(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "log1p")
-private fun nativeLog1p(x: Double): Double
+private fun nativeLog1p(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "sqrt")
-private fun nativeSqrt(x: Double): Double
+private fun nativeSqrt(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "cbrt")
-private fun nativeCbrt(x: Double): Double
+private fun nativeCbrt(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "floor")
-private fun nativeFloor(x: Double): Double
+private fun nativeFloor(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "ceil")
-private fun nativeCeil(x: Double): Double
+private fun nativeCeil(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "rint")
-private fun nativeRint(x: Double): Double
+private fun nativeRint(x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "atan2")
-private fun nativeAtan2(y: Double, x: Double): Double
+private fun nativeAtan2(y: Double, x: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "hypot")
-private fun nativeHypot(x: Double, y: Double): Double
+private fun nativeHypot(x: Double, y: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "fma")
-private fun nativeFma(a: Double, b: Double, c: Double): Double
+private fun nativeFma(a: Double, b: Double, c: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "remainder")
-private fun nativeIeeeRemainder(x: Double, y: Double): Double
+private fun nativeIeeeRemainder(x: Double, y: Double): Double !{}
 
 @GCLeaf
 @Extern(name = "scalbn")
-private fun nativeScalb(x: Double, scaleFactor: Int): Double
+private fun nativeScalb(x: Double, scaleFactor: Int): Double !{}
 
 @GCLeaf
 @Extern(name = "pow")
-private fun nativePow(x: Double, y: Double): Double
+private fun nativePow(x: Double, y: Double): Double !{}

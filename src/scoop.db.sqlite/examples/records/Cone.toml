@@ -10,8 +10,8 @@ repository = "https://github.com/scoop-lang/scoop-base-cones"
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.std" = "0.1.0"
-"scoop:scoop.asyncio" = "0.1.0"
-"scoop:scoop.db" = "0.1.0"
-"scoop:scoop.db.sql" = "0.1.0"
-"scoop:scoop.db.sqlite" = { path = "../..", version = "0.1.0" }
+"scoop:scoop.std" = "0.2.0"
+"scoop:scoop.asyncio" = "0.2.0"
+"scoop:scoop.db" = "0.2.0"
+"scoop:scoop.db.sql" = "0.2.0"
+"scoop:scoop.db.sqlite" = { path = "../..", version = "0.2.0" }

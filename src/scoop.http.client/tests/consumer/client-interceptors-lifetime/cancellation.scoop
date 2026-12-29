@@ -116,7 +116,7 @@ internal fun interceptorLifetime(
         val running =
             scope.launch suspend {
                 try {
-                    context(InterceptorMarker("callback")) {
+                    handle(Context(InterceptorMarker("callback"))) {
                         val options =
                             httpCallOptions {
                                 this.timeouts =

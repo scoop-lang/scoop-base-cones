@@ -99,7 +99,7 @@ internal suspend fun prepareClientAttempt(call: ClientCall) {
     val active = ClientAttemptCallback(call)
     val added =
         try {
-            context(active) {
+            handle(Context(active)) {
                 callback(snapshot).toArray()
             }
         }
@@ -158,7 +158,7 @@ internal suspend fun prepareClientAttempt(call: ClientCall) {
 }
 
 internal fun checkClientAttemptClose(client: ClientState) {
-    val callback = contextOrNone<ClientAttemptCallback>()
+    val callback = askOrNone<Context<ClientAttemptCallback>>()
     if (
         clientPresent(callback) &&
             callback!!.call.client ===

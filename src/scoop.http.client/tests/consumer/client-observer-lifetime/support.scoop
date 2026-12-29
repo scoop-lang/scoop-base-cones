@@ -40,8 +40,8 @@ internal class ObserverOwner {
     var response: HttpResponse? = None
 }
 
-context(marker: ObserverMarker)
-internal fun observerMarker(): String = marker.text
+internal fun observerMarker(): String =
+    (askOrNone<Context<ObserverMarker>>() ?: throw MissingContextException(None)).text
 
 internal fun <T> observerPresent(value: T?): Boolean =
     when (value) {

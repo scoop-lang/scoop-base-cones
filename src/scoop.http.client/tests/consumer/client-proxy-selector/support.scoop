@@ -50,8 +50,8 @@ internal class SelectorFailure {
 
 internal class SelectorContext(val name: String)
 
-context(value: SelectorContext)
-internal fun selectorContext(): String = value.name
+internal fun selectorContext(): String =
+    (askOrNone<Context<SelectorContext>>() ?: throw MissingContextException(None)).name
 
 internal fun selectorTarget(): Url = Url.parse("http://origin.invalid/resource")
 

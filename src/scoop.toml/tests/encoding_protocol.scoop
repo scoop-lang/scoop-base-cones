@@ -4,7 +4,7 @@ import scoop.test.*
 
 private class SavedTomlEncoder(var value: Encoder? = None)
 
-private fun probeEncoding(body: (Encoder) -> Unit): TomlValue = Toml
+private fun probeEncoding(body: (Encoder) -> Unit !{Throw<Throwable>}): TomlValue = Toml
     .encodeToValue(Unit, ValueEncoderFunction<Unit> { _, encoder -> body(encoder) })
 
 @Test

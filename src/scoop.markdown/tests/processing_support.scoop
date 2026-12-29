@@ -81,7 +81,7 @@ internal class MdProcessingTag : MarkdownExtension {
 }
 
 internal class MdTagProcessor(
-    private val action: (MarkdownProcessingInput) -> MarkdownProcessingResult
+    private val action: (MarkdownProcessingInput) -> MarkdownProcessingResult !{Throw<Throwable>}
 ) : MarkdownProcessor {
     var calls = 0L
     public override val name: String = "tag"

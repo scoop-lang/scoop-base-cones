@@ -22,4 +22,5 @@ public struct Identifier(val value: Long) {
     }
 }
 
-public fun <T> reader(body: (Decoder) -> T): ValueDecoder<T> = ValueDecoderFunction<T>(body)
+public fun <T> reader(body: (Decoder) -> T !{Throw<Throwable>}): ValueDecoder<T> =
+    ValueDecoderFunction<T>(body)

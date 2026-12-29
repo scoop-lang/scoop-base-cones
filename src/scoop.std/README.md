@@ -2,6 +2,8 @@
 
 平台无关的标准基础库，提供集合、序列、文本和字节工具、比较器、随机源、UUID，以及日期与时间值。它通过普通 Scoop 代码实现，适合应用和其他库共用。package 按领域组织，例如 `scoop.collections`、`scoop.text`、`scoop.time` 和 `scoop.datetime`。
 
+集合和映射的成员判断沿用 core 的 `Contains` 契约。自定义 `Set.contains` 和 `Map.containsKey` 实现可以抛异常，需要在实现内处理其他效应。
+
 ## 主要 API
 
 | 需求 | 入口 |
@@ -18,7 +20,7 @@
 
 ```toml
 [dependencies]
-"scoop:scoop.std" = "0.1.0"
+"scoop:scoop.std" = "0.2.0"
 ```
 
 以下片段使用公开 API：
@@ -42,6 +44,8 @@ Cone 名与 package 名分别表达依赖单位和源码命名空间。依赖 `s
 日期、时长与随机算法是普通内存计算。系统时钟、系统随机源、文件和网络由 `scoop.platform` 提供。需要密码学随机字节时使用 `scoop.crypto`，不要把可复现的普通 RNG 用于密码学用途。
 
 集合和序列操作沿声明的快照、可变性和惰性求值规则工作；`Clock`／`TimeSource` 是抽象能力，系统取时实现见平台库。
+
+`Sequence.map`、`filter`、`generateSequence` 等惰性操作会把回调保存到遍历时执行。由于 `Iterator.next` 和 `Sequence.iterator` 允许传播的效应仅为普通异常，传入这些操作的回调须自行处理其他效应。例如，读取必需绑定时可以在创建序列前读取并捕获值，或在回调内部用 `handle` 安装绑定。消费序列时应按调用契约处理异常。惰性排序和乱序遍历也遵守这一规则，保存的比较器、键选择器和随机源须满足 `Comparator.compare` 与 `Random.nextBits` 的 `!{Throw<Throwable>}` 上界。
 
 ## 示例与参考
 

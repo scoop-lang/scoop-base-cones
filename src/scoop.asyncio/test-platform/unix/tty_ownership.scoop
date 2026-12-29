@@ -14,4 +14,4 @@ private class TtyNativeOwnershipTest {
 }
 
 @Extern(name = "scoop_test_tty_controlling_owner")
-private fun testControllingTerminalOwner(): Int
+private fun testControllingTerminalOwner(): Int !{}

@@ -11,13 +11,16 @@ public enum EventLoopNotification {
 /** Owner-thread, serial notifications from an external main loop. */
 public interface EventLoopHost {
     /** Whether this caller is the host thread that will deliver notifications. */
-    public fun isCurrentThread(): Boolean
+    public fun isCurrentThread(): Boolean !{Throw<Throwable>}
     /** Borrows without consuming or resetting. Never calls ready inline or retains a failed watch. */
-    @Unsafe public fun watch(notification: EventLoopNotification, ready: () -> Unit): EventLoopWatch
+    @Unsafe public fun watch(
+        notification: EventLoopNotification,
+        ready: () -> Unit !{Throw<Throwable>}
+    ): EventLoopWatch !{Throw<Throwable>}
 }
 
 /** An installed watch. It never owns or consumes the watched resource. */
 public interface EventLoopWatch {
     /** Does not throw. Calls onRemoved once, after all ready invocations have returned. */
-    public fun remove(onRemoved: () -> Unit)
+    public fun remove(onRemoved: () -> Unit !{Throw<Throwable>}) !{Throw<Throwable>}
 }

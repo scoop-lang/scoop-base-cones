@@ -129,18 +129,18 @@ public class Mutex : Disposable {
 }
 
 @Extern(name = "scoop_platform_mutex_create", captureErrno = true)
-private fun nativeMutexCreate(): (Ptr<Unit>?, Int)
+private fun nativeMutexCreate(): (Ptr<Unit>?, Int) !{}
 
 @Extern(name = "scoop_platform_mutex_lock")
-private fun nativeMutexLock(mutex: Ptr<Unit>, attempt: Boolean): NativeSyncResult
+private fun nativeMutexLock(mutex: Ptr<Unit>, attempt: Boolean): NativeSyncResult !{}
 
 @GCLeaf
 @Extern(name = "scoop_platform_mutex_try_lock")
-private fun nativeMutexTryLock(mutex: Ptr<Unit>): NativeSyncResult
+private fun nativeMutexTryLock(mutex: Ptr<Unit>): NativeSyncResult !{}
 
 @GCLeaf
 @Extern(name = "scoop_platform_mutex_unlock")
-private fun nativeMutexUnlock(mutex: Ptr<Unit>): NativeSyncResult
+private fun nativeMutexUnlock(mutex: Ptr<Unit>): NativeSyncResult !{}
 
 @Extern(name = "scoop_platform_mutex_destroy")
-private fun nativeMutexDestroy(mutex: Ptr<Unit>): NativeSyncResult
+private fun nativeMutexDestroy(mutex: Ptr<Unit>): NativeSyncResult !{}

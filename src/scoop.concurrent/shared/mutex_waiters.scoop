@@ -3,13 +3,14 @@ package scoop.concurrent
 // Only library-owned waiters implement this protocol; all calls hold the state lock.
 internal interface MutexWaiter {
     val guard: AsyncMutexGuard
-    fun acquired(notifications: WaitNotifications)
+        get() !{}
+    fun acquired(notifications: WaitNotifications) !{Throw<Throwable>}
 }
 
 internal class MutexAcquisition(
     public override val guard: AsyncMutexGuard,
     continuation: Continuation<AsyncMutexGuard>
-): MutexWaiter {
+) : MutexWaiter {
     internal val result = PendingResume(continuation)
     internal var link: WaitLink<MutexWaiter>? = None
 
@@ -26,7 +27,7 @@ internal enum ConditionStage {
 internal class ConditionWaiter(
     public override val guard: AsyncMutexGuard,
     continuation: Continuation<Unit>
-): MutexWaiter {
+) : MutexWaiter {
     internal val result = PendingResume(continuation)
     internal var stage = ConditionStage.Registering
     internal var link: WaitLink<ConditionWaiter>? = None

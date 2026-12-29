@@ -1,0 +1,23 @@
+name: Prepare the 0.2.0 test workspace
+description: Build host generators and use candidate sources for printing
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7
+      with:
+        repository: scoop-lang/scoop-text
+        ref: a7446477c6a6d8ba2cb50fe670e7417551f5a8d9
+        path: .text
+        sparse-checkout: src/scoop.text
+        persist-credentials: false
+    - uses: actions/checkout@v7
+      with:
+        repository: scoop-lang/scoop-pdf
+        ref: ee08aa4e5599ecda1437d703e2c5eb20c19bbe8c
+        path: .pdf
+        sparse-checkout: src/scoop.pdf.reader
+        persist-credentials: false
+    - shell: bash
+      run: |
+        python -m pip install 'tomli-w>=1.2,<2'
+        python scripts/registry/prepare_ci.py

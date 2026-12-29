@@ -24,7 +24,17 @@ internal class RequestTarget(
     val literalNode: RouteNode? = None
 )
 
-private val emptyQuery = UrlQuery()
+private class EmptyQueryInitializationException(val cause: Throwable) :
+    Exception(Some("failed to initialize the empty HTTP query"))
+
+// The generic constructor accepts arbitrary lists, but this one has no entries.
+private val emptyQuery = try {
+    UrlQuery()
+} catch (error: RecoverableException) {
+    throw EmptyQueryInitializationException(error)
+} catch (error: ResourceUseException) {
+    throw EmptyQueryInitializationException(error)
+}
 
 internal fun requestTarget(
     target: HttpRequestTarget,

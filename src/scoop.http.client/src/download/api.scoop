@@ -1,5 +1,7 @@
 package scoop.http.client
 
+import scoop.asyncio.EventLoop
+
 import scoop.http.HttpField
 import scoop.http.HttpResponseHead
 import scoop.platform.fs.Path
@@ -26,7 +28,7 @@ public class HttpDownloadOptions internal constructor(
      * Suspend callback for written-byte progress; it participates in cancellation and failure
      * cleanup.
      */
-    public val onProgress: suspend (HttpDownloadProgress) -> Unit = suspend { _ -> }
+    public val onProgress: suspend (HttpDownloadProgress) -> Unit !{Context<EventLoop>, Throw<Throwable>} = suspend { _ -> }
 ) {
     init {
         if (bufferSize <= 0L)

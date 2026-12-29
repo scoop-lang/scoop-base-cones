@@ -4,8 +4,10 @@ import scoop.platform.memory.NativeByteBuffer
 
 private val crcTable = Array<UInt>(256L) { index ->
     var value = index.toUInt()
-    for (_ in 0 until 8) {
+    var bit = 0
+    while (bit < 8) {
         value = if ((value and 1U) == 0U) value shr 1 else (value shr 1) xor 0xedb88320U
+        bit += 1
     }
     value
 }

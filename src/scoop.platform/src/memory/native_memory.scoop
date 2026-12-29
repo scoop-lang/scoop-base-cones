@@ -4,12 +4,12 @@ package scoop.platform.memory
 internal struct NativeBufferResult(val pointer: Ptr<Byte>?, val error: Int)
 
 @Extern(name = "scoop_platform_buffer_resize")
-internal fun nativeBufferResize(pointer: Ptr<Byte>?, capacity: Long): NativeBufferResult
+internal fun nativeBufferResize(pointer: Ptr<Byte>?, capacity: Long): NativeBufferResult !{}
 
 @GCLeaf
 @Extern(name = "scoop_platform_memory_free")
-internal fun nativeMemoryFree(pointer: Ptr<Byte>)
+internal fun nativeMemoryFree(pointer: Ptr<Byte>) !{}
 
 @GCLeaf
 @Extern(name = "scoop_platform_memory_move")
-internal fun nativeMemoryMove(destination: Ptr<Byte>, source: Ptr<Byte>, count: Long)
+internal fun nativeMemoryMove(destination: Ptr<Byte>, source: Ptr<Byte>, count: Long) !{}

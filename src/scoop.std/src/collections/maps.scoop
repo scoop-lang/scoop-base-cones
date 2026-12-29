@@ -9,14 +9,15 @@ public interface Map<K, V> : IndexGet<K, V?>, Contains<K>, Iterable<Map.Entry<K,
      * The number of key-value associations.
      */
     public val size: Long
+        get() !{Throw<Throwable>}
     /**
      * Returns the value associated with the key, or None when absent.
      */
-    public override operator fun get(key: K): V?
+    public override operator fun get(key: K): V? !{Throw<Throwable>}
     /**
      * Tests whether the key has an association.
      */
-    public fun containsKey(key: K): Boolean
+    public fun containsKey(key: K): Boolean !{Throw<Throwable>}
     /**
      * Tests key membership, not value membership.
      */
@@ -25,14 +26,17 @@ public interface Map<K, V> : IndexGet<K, V?>, Contains<K>, Iterable<Map.Entry<K,
      * A read-only view of the map's current keys.
      */
     public val keys: Set<K>
+        get() !{Throw<Throwable>}
     /**
      * A read-only view of current values, retaining duplicates.
      */
     public val values: Collection<V>
+        get() !{Throw<Throwable>}
     /**
      * A read-only view of current key-value entries.
      */
     public val entries: Collection<Map.Entry<K, V>>
+        get() !{Throw<Throwable>}
 
     /**
      * A key and its associated value, captured together as one map entry.
@@ -52,7 +56,7 @@ public interface MutableMap<K, V> : Map<K, V>, IndexSet<K, V> {
     /**
      * Associates the value with the key and returns the previous value, or None for a new key.
      */
-    public fun put(key: K, value: V): V?
+    public fun put(key: K, value: V): V? !{Throw<Throwable>}
     /**
      * Associates the value with the key, discarding any previous value.
      */
@@ -62,11 +66,11 @@ public interface MutableMap<K, V> : Map<K, V>, IndexSet<K, V> {
     /**
      * Removes the key and returns its former value, or None if absent.
      */
-    public fun remove(key: K): V?
+    public fun remove(key: K): V? !{Throw<Throwable>}
     /**
      * Removes every association.
      */
-    public fun clear(): Unit
+    public fun clear(): Unit !{Throw<Throwable>}
 }
 
 /**

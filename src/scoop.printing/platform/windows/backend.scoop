@@ -81,7 +81,10 @@ internal class WinQueue(val ctx: Ptr<Unit>, val index: Int, val info: PrinterInf
     }
 }
 
-internal fun <T> withWinQueue(id: PrinterId, read: (WinQueue) -> PrintResult<T>): PrintResult<T> {
+internal fun <T> withWinQueue(
+    id: PrinterId,
+    read: (WinQueue) -> PrintResult<T> !{Throw<Throwable>}
+): PrintResult<T> {
     if (id.backend != "winspool") return unsupportedPrintOperation()
     return withQueues { ctx ->
         @Unsafe {
@@ -96,7 +99,9 @@ internal fun <T> withWinQueue(id: PrinterId, read: (WinQueue) -> PrintResult<T>)
     }
 }
 
-private fun <T> withQueues(read: (Ptr<Unit>) -> PrintResult<T>): PrintResult<T> {
+private fun <T> withQueues(read: (Ptr<Unit>) -> PrintResult<T> !{Throw<Throwable>}): PrintResult<
+    T
+> {
     @Unsafe {
         val ctx = winOpen() ?:
             return PrintResult

@@ -36,7 +36,7 @@ private fun launchH2Idle(scope: CoroutineScope, idle: H2Idle): Job {
     val state = idle.state
     val loop = state.loop
     val claimed = AtomicBoolean(false)
-    context(loop) {
+    handle(Context(loop)) {
         val task =
             scope.launch {
                 if (claimed.compareAndSet(false, true)) {
@@ -74,7 +74,7 @@ private suspend fun runH2Idle(idle: H2Idle) {
             return
         if (remaining!! > Duration.ZERO)
             state.loop.sleep(remaining!!)
-        val actions = ArrayList<() -> Unit>()
+        val actions = ArrayList<HttpAction>()
         val expired =
             state.lock.withLock {
                 if (!idle.active || state.closing)
@@ -97,7 +97,7 @@ private suspend fun runH2Idle(idle: H2Idle) {
 private fun finishH2Idle(idle: H2Idle) {
     val state = idle.state
     val stream = idle.stream
-    val actions = ArrayList<() -> Unit>()
+    val actions = ArrayList<HttpAction>()
     state.lock.withLock {
         if (idle.finished)
             return@withLock

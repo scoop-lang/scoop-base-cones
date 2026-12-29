@@ -68,7 +68,7 @@ private fun pdfPrintFailure(error: PdfException): PrintError {
 internal class PrintDocumentLoader(
     private val source: PrintSource,
     private val policy: PrintPolicy,
-    private val cancelled: () -> Boolean = { false }
+    private val cancelled: () -> Boolean !{Throw<Throwable>} = { false }
 ) : Closeable {
     private var bytes: Array<Byte> = []
     private var reader: PdfDocument? = None
@@ -163,6 +163,6 @@ internal class PrintDocumentLoader(
 internal fun loadPrintDocument(
     source: PrintSource,
     policy: PrintPolicy,
-    cancelled: () -> Boolean = { false }
+    cancelled: () -> Boolean !{Throw<Throwable>} = { false }
 ): PrintResult<PrintDocument> = PrintDocumentLoader(source, policy, cancelled)
     .use { loader -> loader.readBatch(Long.MAX_VALUE)!! }

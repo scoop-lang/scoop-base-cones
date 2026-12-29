@@ -41,8 +41,7 @@ internal class WsBlockedSource : AsyncByteSource {
 }
 
 internal class WsMarker(val name: String)
-context(marker: WsMarker)
-internal fun wsMarker(): String = marker.name
+internal fun wsMarker(): String = contextOrNone<WsMarker>()!!.name
 internal suspend fun wsExpect(block: suspend () -> Unit): Throwable {
     try { block() } catch (error: Throwable) { return error }
     throw IllegalStateException(Some("expected WebSocket failure"))

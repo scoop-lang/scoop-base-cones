@@ -61,7 +61,7 @@ private suspend fun <T> runClientSseOperation(state: ClientSseState, block: susp
     try {
         result =
             Some(
-                context(state) {
+                handle(Context(state)) {
                     coroutineScope<T> {
                         val scope = this
 

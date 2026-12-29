@@ -96,4 +96,4 @@ private class MainDispatchHostTest {
 }
 
 @Extern(name = "scoop_test_main_turn")
-private fun nativeTestMainTurn()
+private fun nativeTestMainTurn() !{}

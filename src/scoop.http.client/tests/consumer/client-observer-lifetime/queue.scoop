@@ -71,14 +71,14 @@ internal fun observerQueue(trust: TrustStore) {
         val client = HttpClient.open(scope, config)
         try {
             val first =
-                context(ObserverMarker("first")) {
+                handle(Context(ObserverMarker("first"))) {
                     client.execute(httpRequest(url))
                 }
             val failed = ObserverFailure()
             val second =
                 scope.launch suspend {
                     try {
-                        context(ObserverMarker("queued")) {
+                        handle(Context(ObserverMarker("queued"))) {
                             observerResponse(client, url.resolve("/queued"))
                         }
                     }

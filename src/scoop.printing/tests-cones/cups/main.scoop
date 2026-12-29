@@ -4,10 +4,10 @@ import scoop.printing.*
 
 // Only run under run.py. Check libcups' effective configuration before enumerating anything.
 @Extern(name = "cupsServer")
-private fun nativeServer(): Ptr<Byte>
+private fun nativeServer(): Ptr<Byte> !{}
 
 @Extern(name = "ippPort")
-private fun nativePort(): Int
+private fun nativePort(): Int !{}
 
 private fun expect(ok: Boolean, message: String) {
     if (!ok) {

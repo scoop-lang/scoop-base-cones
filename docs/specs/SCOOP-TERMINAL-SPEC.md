@@ -4,7 +4,7 @@
 
 ## 1. 库与平台边界
 
-`scoop:scoop.terminal:0.1.6` 是普通 library Cone，显式依赖 core、std、platform，测试依赖 scoop.test，不默认导入。Scoop 实现命令、数据模型和协议，C11 shim 仅承担实际 OS／ABI 操作。生产代码不依赖 Rust crossterm，不新增编译器角色或 runtime ABI。
+`scoop:scoop.terminal:0.2.0` 是普通 library Cone，显式依赖 core、std、platform，测试依赖 scoop.test，不默认导入。Scoop 实现命令、数据模型和协议，C11 shim 仅承担实际 OS／ABI 操作。生产代码不依赖 Rust crossterm，不新增编译器角色或 runtime ABI。
 
 支持 `aarch64-apple-darwin`、`x86_64-unknown-linux-gnu`、`x86_64-unknown-linux-musl`，并按 [Windows targets 设计](https://github.com/scoop-lang/scoop/blob/main/docs/windows-targets/DESIGN.md)接入三个 Windows x64 环境。公共 API 不暴露 fd、termios、HANDLE 或 OS bitmask；平台实现按普通源码选择分开。Windows 的实际验收范围见对应实施记录。
 
@@ -372,7 +372,7 @@ EOF 沿 7.1 报告断开。无关／迟到回复在无匹配查询时丢弃，�
 
 ## 10. 异步终端适配
 
-普通 Cone `scoop:scoop.terminal.asyncio:0.1.5` 显式依赖 core、std、platform、
+普通 Cone `scoop:scoop.terminal.asyncio:0.2.0` 显式依赖 core、std、platform、
 terminal、asyncio，package `scoop.terminal.asyncio`：
 
 ```scoop

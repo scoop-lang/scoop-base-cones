@@ -33,13 +33,13 @@ public fun Pty.resume() {
 }
 
 @Extern(name = "scoop_readline_test_pty_restored")
-private fun nativeRestored(handle: Ptr<Unit>): Boolean
+private fun nativeRestored(handle: Ptr<Unit>): Boolean !{}
 
 @Extern(name = "scoop_readline_test_suspend_probe", captureErrno = true)
-private fun nativeSuspendProbe(): (Int, Int)
+private fun nativeSuspendProbe(): (Int, Int) !{}
 
 @Extern(name = "scoop_readline_test_pty_stopped", captureErrno = true)
-private fun nativeStopped(handle: Ptr<Unit>): (Int, Int)
+private fun nativeStopped(handle: Ptr<Unit>): (Int, Int) !{}
 
 @Extern(name = "scoop_readline_test_pty_resume", captureErrno = true)
-private fun nativeResume(handle: Ptr<Unit>): (Int, Int)
+private fun nativeResume(handle: Ptr<Unit>): (Int, Int) !{}

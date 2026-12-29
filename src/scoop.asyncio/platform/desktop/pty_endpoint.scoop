@@ -31,7 +31,9 @@ internal class PtyEndpoint(val loop: LoopOwner, val pointer: Ptr<Unit>) : AsyncP
     private var outputDetached = false
     private var finalizing = false
     private var closeFailure: Throwable? = None
-    private val closeWaiters = ArrayList<(Throwable?) -> Unit>()
+    private val closeWaiters: ArrayList<(Throwable?) -> Unit !{Throw<Throwable>}> = ArrayList<
+        (Throwable?) -> Unit !{Throw<Throwable>}
+    >()
 
     val isClosing: Boolean get() = gate.withLock { phase != PtyPhase.Open }
 
@@ -241,7 +243,7 @@ internal class PtyEndpoint(val loop: LoopOwner, val pointer: Ptr<Unit>) : AsyncP
         }
     }
 
-    fun closeOnLoop(waiter: (Throwable?) -> Unit) {
+    fun closeOnLoop(waiter: (Throwable?) -> Unit !{Throw<Throwable>}) {
         val previous = gate
             .withLock {
                 val old = phase

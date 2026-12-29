@@ -83,7 +83,7 @@ internal fun lifeCallbackFailure(trust: TrustStore, kind: String) {
                 )
             )
         ) suspend {
-            client -> context(LifeContext("operation")) {
+            client -> handle(Context(LifeContext("operation"))) {
                 val failed = LifeFailure()
                 try {
                     client.execute(httpRequest(lifeTarget())).close()

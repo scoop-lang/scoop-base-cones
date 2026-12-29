@@ -17,7 +17,7 @@ internal fun testNotificationOpen(notification: EventLoopNotification): Boolean 
     }
 
 @Extern(name = "scoop_test_host_wait")
-private fun nativeTestHostWait(event: Ptr<Unit>, timeout: Int): Int
+private fun nativeTestHostWait(event: Ptr<Unit>, timeout: Int): Int !{}
 
 @Extern(name = "scoop_test_event_open")
-private fun nativeTestEventOpen(event: Ptr<Unit>): Boolean
+private fun nativeTestEventOpen(event: Ptr<Unit>): Boolean !{}

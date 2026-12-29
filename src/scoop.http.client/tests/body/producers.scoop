@@ -11,7 +11,7 @@ private class RequestBodyProducerTest {
     fun `producer factories inherit each sending task context across suspension`() {
         val factories = AtomicLong(0L)
         val body =
-            context(BodyTestContext("construction")) {
+            handle(Context(BodyTestContext("construction"))) {
                 RequestBody.fromProducerFactory suspend {
                     factories.fetchAdd(1L)
                     val value = currentBodyTestContext()
@@ -29,7 +29,7 @@ private class RequestBodyProducerTest {
         loop.run {
             val scope = this;
             val first =
-                context(BodyTestContext("first")) {
+                handle(Context(BodyTestContext("first"))) {
                     scope.async suspend {
                         val sink = BodyTestSink()
                         assertEquals(5L, body.writeTo(sink, 1L))
@@ -38,7 +38,7 @@ private class RequestBodyProducerTest {
                     }
                 }
             val second =
-                context(BodyTestContext("second")) {
+                handle(Context(BodyTestContext("second"))) {
                     scope.async suspend {
                         val sink = BodyTestSink()
                         assertEquals(6L, body.writeTo(sink))

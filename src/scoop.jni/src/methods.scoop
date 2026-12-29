@@ -122,13 +122,13 @@ internal fun checkSymbol(value: String) {
 }
 
 @Extern(name = "scoop_jni_find_class")
-private fun nativeFindClass(env: Ptr<Unit>, name: Ptr<Byte>): Ptr<Unit>?
+private fun nativeFindClass(env: Ptr<Unit>, name: Ptr<Byte>): Ptr<Unit>? !{}
 
 @Extern(name = "scoop_jni_class")
-private fun nativeClass(env: Ptr<Unit>, value: Ptr<Unit>): Ptr<Unit>?
+private fun nativeClass(env: Ptr<Unit>, value: Ptr<Unit>): Ptr<Unit>? !{}
 
 @Extern(name = "scoop_jni_is_instance")
-private fun nativeInstance(env: Ptr<Unit>, value: Ptr<Unit>, type: Ptr<Unit>): Boolean
+private fun nativeInstance(env: Ptr<Unit>, value: Ptr<Unit>, type: Ptr<Unit>): Boolean !{}
 
 @Extern(name = "scoop_jni_method")
 private fun nativeMethod(
@@ -137,7 +137,7 @@ private fun nativeMethod(
     name: Ptr<Byte>,
     signature: Ptr<Byte>,
     isStatic: Boolean
-): Ptr<Unit>?
+): Ptr<Unit>? !{}
 
 @Extern(name = "scoop_jni_create")
 private fun nativeCreate(
@@ -145,4 +145,4 @@ private fun nativeCreate(
     type: Ptr<Unit>,
     constructor: Ptr<Unit>,
     args: Ptr<JniValue>
-): Ptr<Unit>?
+): Ptr<Unit>? !{}

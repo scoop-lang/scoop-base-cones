@@ -76,10 +76,10 @@ private fun foundValue(status: Int, subkey: OsString): Boolean {
 }
 
 @Unsafe
-private fun <T> withNames(
+private fun <T, effect E> withNames(
     key: OsString,
     name: OsString,
-    block: (Ptr<UShort>, Ptr<UShort>) -> T
+    block: (Ptr<UShort>, Ptr<UShort>) -> T !E
 ): T {
     return key
         .withRegistryName { keyPointer ->
@@ -92,7 +92,7 @@ private fun <T> withNames(
 
 /** Adds a UTF-16 terminator after rejecting embedded NUL. Both the code-unit array and borrowed pointer remain alive for block. */
 @Unsafe
-internal fun <T> OsString.withRegistryName(block: (Ptr<UShort>) -> T): T {
+internal fun <T, effect E> OsString.withRegistryName(block: (Ptr<UShort>) -> T !E): T {
     val units = toUtf16()
     if (units.size == Long.MAX_VALUE) throw ArithmeticException()
     val terminated = Array<UShort>(units.size + 1L) { index ->
@@ -111,10 +111,10 @@ private struct RegistryDword(val value: UInt, val status: Int)
 private struct RegistryString(val data: Ptr<UShort>?, val length: Long, val status: Int)
 
 @Extern(name = "scoop_os_windows_registry_dword")
-private fun nativeDword(root: Int, key: Ptr<UShort>, name: Ptr<UShort>): RegistryDword
+private fun nativeDword(root: Int, key: Ptr<UShort>, name: Ptr<UShort>): RegistryDword !{}
 
 @Extern(name = "scoop_os_windows_registry_string")
-private fun nativeString(root: Int, key: Ptr<UShort>, name: Ptr<UShort>): RegistryString
+private fun nativeString(root: Int, key: Ptr<UShort>, name: Ptr<UShort>): RegistryString !{}
 
 @Extern(name = "scoop_os_windows_registry_free")
-private fun nativeFree(data: Ptr<UShort>)
+private fun nativeFree(data: Ptr<UShort>) !{}

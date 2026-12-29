@@ -24,32 +24,33 @@ public struct SearchResult(
 public interface History {
     /** Number of stored history entries. */
     public val size: Long
+        get() !{Throw<Throwable>}
     /** Whether history contains no entries. */
     public val isEmpty: Boolean get() = size == 0L
     /** Returns a history entry for the requested index and search direction, or None. */
-    public fun get(index: Long, direction: SearchDirection = SearchDirection.Forward): SearchResult?
+    public fun get(index: Long, direction: SearchDirection = SearchDirection.Forward): SearchResult? !{Throw<Throwable>}
     /** Adds an entry if the history policies permit it; reports whether it was stored. */
-    public fun add(line: String): Boolean
+    public fun add(line: String): Boolean !{Throw<Throwable>}
     /** Removes all stored history entries. */
-    public fun clear()
+    public fun clear(): Unit !{Throw<Throwable>}
     /** Sets the maximum history length and removes excess oldest entries. */
-    public fun setMaxLength(length: Long)
+    public fun setMaxLength(length: Long): Unit !{Throw<Throwable>}
     /** Changes whether consecutive duplicate entries are ignored. */
-    public fun setIgnoreDuplicates(ignore: Boolean)
+    public fun setIgnoreDuplicates(ignore: Boolean): Unit !{Throw<Throwable>}
     /** Changes whether lines beginning with whitespace are ignored. */
-    public fun setIgnoreSpace(ignore: Boolean)
+    public fun setIgnoreSpace(ignore: Boolean): Unit !{Throw<Throwable>}
     /** Finds a containing history match from the inclusive start index in the supplied direction. */
-    public fun search(term: String, start: Long, direction: SearchDirection): SearchResult?
+    public fun search(term: String, start: Long, direction: SearchDirection): SearchResult? !{Throw<Throwable>}
     /** Finds a history entry beginning with term in the supplied direction. */
-    public fun startsWith(term: String, start: Long, direction: SearchDirection): SearchResult?
+    public fun startsWith(term: String, start: Long, direction: SearchDirection): SearchResult? !{Throw<Throwable>}
 }
 
 /** Optional persistence capability; memory-only backends need not implement it. */
 public interface PersistentHistory : History {
     /** Loads history entries from the file using this backend's history format. */
-    public fun load(path: Path)
+    public fun load(path: Path): Unit !{Throw<Throwable>}
     /** Writes the current history to the file. */
-    public fun save(path: Path)
+    public fun save(path: Path): Unit !{Throw<Throwable>}
     /** Appends pending history entries using the backend's persistent format. */
-    public fun append(path: Path)
+    public fun append(path: Path): Unit !{Throw<Throwable>}
 }

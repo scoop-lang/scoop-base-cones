@@ -133,7 +133,7 @@ private fun exercise(trust: TrustStore) {
             withHttpClient(config) suspend {
                 client ->
                 holder.value = Some(client)
-                context(BearerContext("outer")) {
+                handle(Context(BearerContext("outer"))) {
                     val first =
                         scope.async<Unit> suspend {
                             client.withResponse(httpRequest(url)) suspend {

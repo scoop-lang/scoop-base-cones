@@ -33,17 +33,17 @@ import scoop.tls.*
     }, result.count)
 }
 
-@Extern(name = "scoop_tls_context_new") internal fun contextNew(server: Int, minimum: Int, maximum: Int, alpn: Ptr<Byte>, size: Long, store: ULong): CryptoResult
-@Extern(name = "scoop_tls_identity_new") internal fun identityNew(key: ULong, chain: Ptr<ULong>, count: Long): CryptoResult
-@Extern(name = "scoop_tls_identity_free") internal fun identityFree(handle: ULong)
-@Extern(name = "scoop_tls_context_identity") internal fun contextIdentity(handle: ULong, identity: ULong): CryptoResult
-@Extern(name = "scoop_tls_context_free") internal fun contextFree(handle: ULong)
-@Extern(name = "scoop_tls_session_new") internal fun sessionNew(context: ULong, server: Int, nameKind: Int, name: Ptr<Byte>?, size: Long): CryptoResult
-@Extern(name = "scoop_tls_session_free") internal fun sessionFree(handle: ULong)
-@Extern(name = "scoop_tls_step") internal fun sessionStep(handle: ULong, operation: Int, data: Ptr<Byte>?, count: Long): NativeTlsStep
-@Extern(name = "scoop_tls_version") internal fun sessionVersion(handle: ULong): Int
-@Extern(name = "scoop_tls_alpn") internal fun sessionAlpn(handle: ULong): CryptoResult
-@Extern(name = "scoop_tls_input_capacity") internal fun inputCapacity(handle: ULong): Long
-@Extern(name = "scoop_tls_pending_output") internal fun pendingOutput(handle: ULong): Long
-@Extern(name = "scoop_tls_ciphertext") internal fun ciphertext(handle: ULong, input: Int, data: Ptr<Byte>, count: Long): CryptoResult
-@Extern(name = "scoop_tls_end_input") internal fun endInput(handle: ULong)
+@Extern(name = "scoop_tls_context_new") internal fun contextNew(server: Int, minimum: Int, maximum: Int, alpn: Ptr<Byte>, size: Long, store: ULong): CryptoResult !{}
+@Extern(name = "scoop_tls_identity_new") internal fun identityNew(key: ULong, chain: Ptr<ULong>, count: Long): CryptoResult !{}
+@Extern(name = "scoop_tls_identity_free") internal fun identityFree(handle: ULong) !{}
+@Extern(name = "scoop_tls_context_identity") internal fun contextIdentity(handle: ULong, identity: ULong): CryptoResult !{}
+@Extern(name = "scoop_tls_context_free") internal fun contextFree(handle: ULong) !{}
+@Extern(name = "scoop_tls_session_new") internal fun sessionNew(context: ULong, server: Int, nameKind: Int, name: Ptr<Byte>?, size: Long): CryptoResult !{}
+@Extern(name = "scoop_tls_session_free") internal fun sessionFree(handle: ULong) !{}
+@Extern(name = "scoop_tls_step") internal fun sessionStep(handle: ULong, operation: Int, data: Ptr<Byte>?, count: Long): NativeTlsStep !{}
+@Extern(name = "scoop_tls_version") internal fun sessionVersion(handle: ULong): Int !{}
+@Extern(name = "scoop_tls_alpn") internal fun sessionAlpn(handle: ULong): CryptoResult !{}
+@Extern(name = "scoop_tls_input_capacity") internal fun inputCapacity(handle: ULong): Long !{}
+@Extern(name = "scoop_tls_pending_output") internal fun pendingOutput(handle: ULong): Long !{}
+@Extern(name = "scoop_tls_ciphertext") internal fun ciphertext(handle: ULong, input: Int, data: Ptr<Byte>, count: Long): CryptoResult !{}
+@Extern(name = "scoop_tls_end_input") internal fun endInput(handle: ULong) !{}

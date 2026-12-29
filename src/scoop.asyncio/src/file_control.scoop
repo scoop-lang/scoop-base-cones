@@ -86,8 +86,8 @@ private suspend fun <R> fileControl(
     owner: OwnedFile,
     job: Job,
     operationName: String,
-    start: (Long) -> Int,
-    result: (IoResult) -> R
+    start: (Long) -> Int !{Throw<Throwable>},
+    result: (IoResult) -> R !{Throw<Throwable>}
 ): R {
     val reservation = owner.reserve()
     try {

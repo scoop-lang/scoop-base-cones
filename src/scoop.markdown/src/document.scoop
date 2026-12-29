@@ -75,7 +75,7 @@ public class MarkdownDocument private constructor(private var current: MarkdownS
      * Observers see the new snapshot and must not reenter document mutation. Observer failure is
      * reported after all current observers have received the already-published change.
      */
-    public fun observe(callback: (MarkdownChange) -> Unit): MarkdownSubscription {
+    public fun observe(callback: (MarkdownChange) -> Unit !{Throw<Throwable>}): MarkdownSubscription {
         if (!notifying) removeClosedSubscriptions()
         val subscription = MarkdownSubscription(callback)
         subscriptions.add(subscription)

@@ -12,7 +12,7 @@ public interface Clock {
     /**
      * Reads the current absolute instant from this clock.
      */
-    public fun now(): Instant
+    public fun now(): Instant !{Throw<Throwable>}
 }
 
 /**

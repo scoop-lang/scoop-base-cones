@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.audio"
-version = "0.1.8"
+version = "0.2.0"
 kind = "library"
 description = "播放 WAV 音效，混合多路 PCM 音频流"
 categories = ["base", "multimedia"]
@@ -38,8 +38,8 @@ when = { os = "android" }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.platform" = "0.1.6"
-"scoop:scoop.jni" = { version = "0.1.0", when = { os = "android" } }
+"scoop:scoop.platform" = "0.2.0"
+"scoop:scoop.jni" = { version = "0.2.0", when = { os = "android" } }
 
 [overrides]
 "scoop:scoop.audio" = { path = "." }
@@ -100,7 +100,7 @@ when = { os = "windows" }
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
-"scoop:scoop.std" = "0.1.0"
+"scoop:scoop.std" = "0.2.0"
 
 [[test.sources]]
 path = "tests"

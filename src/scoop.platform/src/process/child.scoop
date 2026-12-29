@@ -314,10 +314,10 @@ internal fun combineProcessFailure(previous: Throwable?, next: Throwable): Throw
     }
 
 @Extern(name = "scoop_platform_process_wait")
-private fun nativeWait(process: NativeProcessHandle, noHang: Boolean): NativeProcessWait
+private fun nativeWait(process: NativeProcessHandle, noHang: Boolean): NativeProcessWait !{}
 
 @Extern(name = "scoop_platform_process_signal")
-private fun nativeSignal(process: NativeProcessHandle, force: Boolean): Int
+private fun nativeSignal(process: NativeProcessHandle, force: Boolean): Int !{}
 
 @Extern(name = "scoop_platform_process_abandon")
-private fun nativeAbandon(process: NativeProcessHandle)
+private fun nativeAbandon(process: NativeProcessHandle) !{}

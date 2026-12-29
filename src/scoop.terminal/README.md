@@ -20,8 +20,8 @@ Wasm GC 和 WASI 支持命令编码、样式和输入协议解析。默认启用
 
 ```toml
 [dependencies]
-"scoop:scoop.platform" = "0.1.8"
-"scoop:scoop.terminal" = "0.1.6"
+"scoop:scoop.platform" = "0.2.0"
+"scoop:scoop.terminal" = "0.2.0"
 ```
 
 以下片段使用公开 API：

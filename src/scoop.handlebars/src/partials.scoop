@@ -91,7 +91,7 @@ internal fun Renderer.renderPartial(
 
                 case PartialDefinition.Callback(val callback) -> {
                     val block = partialBlock
-                    val renderBody: (Value, Value) -> String = { context, data ->
+                    val renderBody: (Value, Value) -> String !{Throw<Throwable>} = { context, data ->
                         when (block) {
                             case Some(val body) -> {
                                 val frame = if (data === invocation.data.value)

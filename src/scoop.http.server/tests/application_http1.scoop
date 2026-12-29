@@ -8,8 +8,8 @@ import scoop.time.Duration
 
 private class ApplicationExecutionMarker(val value: String)
 
-context(marker: ApplicationExecutionMarker)
-private fun executionMarker(): String = marker.value
+private fun executionMarker(): String =
+    (askOrNone<Context<ApplicationExecutionMarker>>() ?: throw MissingContextException(None)).value
 
 @Test
 private class ApplicationHttp1Tests {
@@ -81,7 +81,7 @@ private class ApplicationHttp1Tests {
                     suspend {
                         ctx, next ->
                         contexts.add(ctx)
-                        context(ApplicationExecutionMarker("middleware")) {
+                        handle(Context(ApplicationExecutionMarker("middleware"))) {
                             next()
                             assertEquals("middleware", executionMarker())
                         }
@@ -118,7 +118,7 @@ private class ApplicationHttp1Tests {
         withApplicationHttp1(
             suspend {
                 scope, server, client, info ->
-                context(ApplicationExecutionMarker("caller")) {
+                handle(Context(ApplicationExecutionMarker("caller"))) {
                     val serving =
                         scope.async<Unit> suspend {
                             for (index in 0L ..< 3L) {

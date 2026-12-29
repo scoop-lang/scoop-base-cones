@@ -197,4 +197,4 @@ private class PtyChildProbe {
 }
 
 @Extern(name = "scoop_test_pty_child_size")
-private fun probeSize(): Long
+private fun probeSize(): Long !{}

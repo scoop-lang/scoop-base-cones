@@ -71,7 +71,7 @@ internal suspend fun nextDirectoryName(owner: OwnedDirectory, job: Job): OsStrin
     }
 
 @Extern(name = "scoop_io_directory_next")
-private fun nativeDirectoryNext(directory: Ptr<Unit>, id: Long): Int
+private fun nativeDirectoryNext(directory: Ptr<Unit>, id: Long): Int !{}
 
 @Extern(name = "scoop_io_directory_name_free")
-private fun nativeDirectoryNameFree(name: Ptr<Byte>)
+private fun nativeDirectoryNameFree(name: Ptr<Byte>) !{}

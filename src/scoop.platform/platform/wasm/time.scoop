@@ -13,11 +13,11 @@ public object SystemClock : Clock {
 }
 
 @Extern(name = "scoop_platform_epoch_milliseconds")
-private fun epochMilliseconds(): Long
+private fun epochMilliseconds(): Long !{}
 
 @GCLeaf
 @Extern(name = "scoop_platform_monotonic_nanos")
-private fun monotonicNanos(): Long
+private fun monotonicNanos(): Long !{}
 
 internal fun monotonicReading(): MonotonicInstant {
     @Unsafe {

@@ -7,8 +7,11 @@ import scoop.test.*
 
 private class H2RequestMarker(val name: String)
 
-context(marker: H2RequestMarker, ctx: HttpContext)
-private fun h2RequestIdentity(): String = marker.name + ":" + ctx.pathParams.text("name")
+private fun h2RequestIdentity(): String {
+    val marker = askOrNone<Context<H2RequestMarker>>() ?: throw MissingContextException(None)
+    val ctx = askOrNone<Context<HttpContext>>() ?: throw MissingContextException(None)
+    return marker.name + ":" + ctx.pathParams.text("name")
+}
 
 @Test
 private class ServerHttp2NetworkTests {
@@ -22,7 +25,7 @@ private class ServerHttp2NetworkTests {
                 this.use(
                     suspend {
                         ctx,
-                        next -> context(H2RequestMarker("outer")) {
+                        next -> handle(Context(H2RequestMarker("outer"))) {
                             next()
                             assertEquals(
                                 "outer:" + ctx.pathParams.text("name"),
@@ -36,7 +39,7 @@ private class ServerHttp2NetworkTests {
                     suspend {
                         ctx ->
                         val name = ctx.pathParams.text("name")
-                        context(H2RequestMarker(name)) {
+                        handle(Context(H2RequestMarker(name))) {
                             if (name == "slow") {
                                 entered.signal();
                                 release.await()

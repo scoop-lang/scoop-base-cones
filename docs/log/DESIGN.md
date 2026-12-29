@@ -8,8 +8,8 @@
 
 | Cone | 公开内容 | 生产依赖 |
 | --- | --- | --- |
-| `scoop:scoop.log:0.1.0` | `LogLevel`、`LogRecord`、`LogProvider`、`NoopLogProvider`、`Logger`、`Log` | core、platform |
-| `scoop:scoop.log.console:0.1.0` | `ConsoleLogProvider`、`ConsoleStream`、默认格式函数 | core、std、platform、log |
+| `scoop:scoop.log:0.2.0` | `LogLevel`、`LogRecord`、`LogProvider`、`NoopLogProvider`、`Logger`、`Log` | core、platform |
+| `scoop:scoop.log.console:0.2.0` | `ConsoleLogProvider`、`ConsoleStream`、默认格式函数 | core、std、platform、log |
 
 包名分别为 `scoop.log` 和 `scoop.log.console`，源码分别放在 `src/scoop.log/` 与 `src/scoop.log.console/`。使用日志的普通库只依赖 facade；可执行应用按需要依赖 console provider，并在入口配置。
 

@@ -62,4 +62,4 @@ public struct FileMetadata(
 )
 
 @Extern(name = "scoop_platform_path_metadata_result")
-internal fun nativePathMetadata(path: Ptr<Byte>, follow: Boolean): NativeFileMetadataResult
+internal fun nativePathMetadata(path: Ptr<Byte>, follow: Boolean): NativeFileMetadataResult !{}

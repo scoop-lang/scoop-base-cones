@@ -61,19 +61,19 @@ public fun consumeCryptoBytes(handle: ULong): Array<Byte> {
 }
 
 @Extern(name = "scoop_crypto_error_code")
-private fun errorCode(handle: ULong): ULong
+private fun errorCode(handle: ULong): ULong !{}
 
 @Extern(name = "scoop_crypto_error_text")
-private fun errorText(handle: ULong): Ptr<Byte>
+private fun errorText(handle: ULong): Ptr<Byte> !{}
 
 @Extern(name = "scoop_crypto_error_free")
-private fun errorFree(handle: ULong)
+private fun errorFree(handle: ULong) !{}
 
 @Extern(name = "scoop_crypto_bytes_size")
-internal fun bytesSize(handle: ULong): Long
+internal fun bytesSize(handle: ULong): Long !{}
 
 @Extern(name = "scoop_crypto_bytes_data")
-private fun bytesData(handle: ULong): Ptr<Byte>
+private fun bytesData(handle: ULong): Ptr<Byte> !{}
 
 @Extern(name = "scoop_crypto_bytes_free")
-internal fun bytesFree(handle: ULong)
+internal fun bytesFree(handle: ULong) !{}

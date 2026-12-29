@@ -8,10 +8,10 @@ import scoop.test.*
 private struct PipeEnds(val input: Int, val output: Int)
 
 @Extern(name = "pipe")
-private fun openPipe(ends: Ptr<PipeEnds>): Int
+private fun openPipe(ends: Ptr<PipeEnds>): Int !{}
 
 @Extern(name = "close")
-private fun closeFd(fd: Int): Int
+private fun closeFd(fd: Int): Int !{}
 
 @Test
 private class BorrowedDescriptorTest {

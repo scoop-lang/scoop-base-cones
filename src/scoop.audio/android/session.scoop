@@ -169,4 +169,4 @@ public fun openAndroidAudio(
 }
 
 @Extern(name = "scoop_audio_android_bind")
-private fun registerFocus(output: Ptr<Unit>, env: Ptr<Unit>, type: Ptr<Unit>): Long
+private fun registerFocus(output: Ptr<Unit>, env: Ptr<Unit>, type: Ptr<Unit>): Long !{}

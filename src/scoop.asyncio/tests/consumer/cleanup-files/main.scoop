@@ -31,7 +31,7 @@ private class CleanupGate {
 
 private class CleanupFileMarker(val value: Int)
 
-context(marker: CleanupFileMarker)
+using(marker: Context<CleanupFileMarker>)
 private fun cleanupFileMarker(): Int = marker.value
 
 private fun exercise(parent: Path, cancelBefore: Boolean) {
@@ -50,7 +50,7 @@ private fun exercise(parent: Path, cancelBefore: Boolean) {
         val cleaned = AtomicBoolean(false)
         val restored = AtomicBoolean(false)
         val worker =
-            context(CleanupFileMarker(29)) {
+            handle(Context(CleanupFileMarker(29))) {
                 scope.launch suspend {
                     val original = currentJobOrNone()!!
                     try {

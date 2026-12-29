@@ -7,7 +7,7 @@ import scoop.time.Duration
 internal fun scheduleOnLoop(
     loop: LoopOwner,
     duration: Duration,
-    completion: (Throwable?) -> Unit
+    completion: (Throwable?) -> Unit !{Throw<Throwable>}
 ): Disposable {
     val job = loop.requireJob()
     if (duration < Duration.ZERO) throw IllegalArgumentException(Some("negative timer duration"))
@@ -25,13 +25,13 @@ internal class LoopTimer(
     private val loop: LoopOwner,
     duration: Duration,
     private val notifyCancellation: Boolean,
-    completion: (Throwable?) -> Unit
+    completion: (Throwable?) -> Unit !{Throw<Throwable>}
 ) : Disposable {
     val deadline = LoopDeadline(MonotonicTimeSource.markNow(), duration)
     var heapIndex = -1L
     private val lock = IoLock()
     private var choice = TimerChoice.Pending
-    private var callback: ((Throwable?) -> Unit)? = Some(completion)
+    private var callback: ((Throwable?) -> Unit !{Throw<Throwable>})? = Some(completion)
     private var subscription: Disposable? = None
 
     private fun pending(): Boolean = when (choice) {
@@ -88,8 +88,8 @@ internal class LoopTimer(
     }
 
     // Selection happens before queuing the callback, so a later cancellation cannot replace it.
-    fun notification(error: Throwable?): (() -> Unit)? {
-        val result: (((Throwable?) -> Unit)?, Disposable?, Throwable?) = lock
+    fun notification(error: Throwable?): (() -> Unit !{Throw<Throwable>})? {
+        val result: (((Throwable?) -> Unit !{Throw<Throwable>})?, Disposable?, Throwable?) = lock
             .withLock {
                 val selected = when (choice) {
                     case Completed -> return@withLock (None, None, error)

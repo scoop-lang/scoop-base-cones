@@ -179,7 +179,7 @@ private fun nativeSpawn(
     directory: Ptr<Byte>,
     redirects: Ptr<NativeStdio>,
     result: Ptr<NativeFileHandle>
-): NativeSpawnResult
+): NativeSpawnResult !{}
 
 @Extern(name = "scoop_platform_pty_spawn")
 private fun nativeSpawnPty(
@@ -191,7 +191,7 @@ private fun nativeSpawnPty(
     directory: Ptr<Byte>,
     columns: Int,
     rows: Int
-): NativePtyOpened
+): NativePtyOpened !{}
 
 @CLayout
 private struct NativeStdio(val kind: Int, val handle: NativeFileHandle)

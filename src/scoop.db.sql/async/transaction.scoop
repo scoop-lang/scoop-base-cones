@@ -1,6 +1,7 @@
 package scoop.db.sql
 
 import scoop.asyncio.AsyncCloseable
+import scoop.asyncio.EventLoop
 import scoop.asyncio.useAsync
 import scoop.db.DbCallOptions
 
@@ -11,8 +12,9 @@ public enum SqlTransactionState {
 /** An exclusive SQL session transaction. Close rolls back only an active transaction. */
 public interface SqlTransaction : SqlSession, AsyncCloseable {
     public val state: SqlTransactionState
-    public suspend fun commit(options: DbCallOptions = DbCallOptions())
-    public suspend fun rollback()
+        get() !{Throw<Throwable>}
+    public suspend fun commit(options: DbCallOptions = DbCallOptions()): Unit !{Context<EventLoop>, Throw<Throwable>}
+    public suspend fun rollback(): Unit !{Context<EventLoop>, Throw<Throwable>}
 }
 
 /** Waits for the body's children before committing, retaining body and rollback failures. */

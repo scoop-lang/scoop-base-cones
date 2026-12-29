@@ -49,4 +49,4 @@ public fun copyNativeString(pointer: Ptr<Byte>): OsString {
 
 @GCLeaf
 @Extern(name = "scoop_platform_string_length")
-private fun nativeStringLength(pointer: Ptr<Byte>): Long
+private fun nativeStringLength(pointer: Ptr<Byte>): Long !{}

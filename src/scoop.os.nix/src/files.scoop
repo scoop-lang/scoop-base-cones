@@ -85,7 +85,7 @@ private struct NativeUnixMetadata(
 )
 
 @Extern(name = "scoop_os_nix_stat", captureErrno = true)
-private fun nativeStat(path: Ptr<Byte>, follow: Boolean): (NativeUnixMetadata, Int)
+private fun nativeStat(path: Ptr<Byte>, follow: Boolean): (NativeUnixMetadata, Int) !{}
 
 @Extern(name = "scoop_os_nix_mkfifo", captureErrno = true)
-private fun nativeCreateFifo(path: Ptr<Byte>, mode: Int): (Int, Int)
+private fun nativeCreateFifo(path: Ptr<Byte>, mode: Int): (Int, Int) !{}

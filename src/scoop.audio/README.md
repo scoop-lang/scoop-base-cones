@@ -21,7 +21,7 @@ Wasm GC 在浏览器中通过 Web Audio 播放。请在用户交互后打开设�
 
 ```toml
 [dependencies]
-"scoop:scoop.audio" = "0.1.8"
+"scoop:scoop.audio" = "0.2.0"
 ```
 
 以下片段使用公开 API：

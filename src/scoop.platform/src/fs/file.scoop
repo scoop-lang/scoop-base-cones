@@ -328,23 +328,23 @@ public class File private constructor(
 }
 
 @Extern(name = "scoop_platform_handle_open")
-private fun nativeFileOpen(path: Ptr<Byte>, flags: Int, mode: Int): NativeFileOpened
+private fun nativeFileOpen(path: Ptr<Byte>, flags: Int, mode: Int): NativeFileOpened !{}
 
 @Extern(name = "scoop_platform_handle_lock")
-private fun nativeFileLock(handle: NativeFileHandle, operation: Int): NativeFileResult
+private fun nativeFileLock(handle: NativeFileHandle, operation: Int): NativeFileResult !{}
 
 @Extern(name = "scoop_platform_handle_seek")
 private fun nativeFileSeek(
     handle: NativeFileHandle,
     offset: Long,
     current: Boolean
-): NativeFileResult
+): NativeFileResult !{}
 
 @Extern(name = "scoop_platform_handle_truncate")
-private fun nativeFileTruncate(handle: NativeFileHandle, size: Long): NativeFileResult
+private fun nativeFileTruncate(handle: NativeFileHandle, size: Long): NativeFileResult !{}
 
 @Extern(name = "scoop_platform_handle_sync")
-private fun nativeFileSync(handle: NativeFileHandle, dataOnly: Boolean): NativeFileResult
+private fun nativeFileSync(handle: NativeFileHandle, dataOnly: Boolean): NativeFileResult !{}
 
 @Extern(name = "scoop_platform_handle_same")
-internal fun nativeSameFile(first: NativeFileHandle, second: NativeFileHandle): NativeFileResult
+internal fun nativeSameFile(first: NativeFileHandle, second: NativeFileHandle): NativeFileResult !{}

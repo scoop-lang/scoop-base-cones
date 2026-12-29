@@ -1,15 +1,17 @@
 package scoop.http.server
 
+import scoop.asyncio.EventLoop
+
 import scoop.collections.Map
 
 /** Application-level error handling, independent of the server's transport configuration. */
 public class HttpApplicationOptions internal constructor(
     /** Maps an uncommitted endpoint failure while its middleware Context remains installed. */
-    public val errorMapper: suspend (HttpContext, Throwable) -> HttpResult = suspend { ctx, _ ->
+    public val errorMapper: suspend (HttpContext, Throwable) -> HttpResult !{Context<EventLoop>, Throw<Throwable>} = suspend { ctx, _ ->
         text("Internal Server Error\nRequest: " + ctx.requestId, 500U)
     },
     /** Observes failures outside internal locks; observer errors do not replace the primary cause. */
-    public val onError: ((HttpContext, Throwable) -> Unit)? = None
+    public val onError: ((HttpContext, Throwable) -> Unit !{Throw<Throwable>})? = None
 )
 
 /** An immutable routing table and request pipeline, reusable across server instances. */
@@ -21,7 +23,7 @@ public class HttpApplication internal constructor(
     private val literals: Map<String, RequestTarget>
 ) {
     internal suspend fun execute(ctx: HttpContext) {
-        context(ctx) {
+        handle(Context(ctx)) {
             try {
                 if (middleware.size == 0L)
                     dispatch(ctx)

@@ -79,4 +79,4 @@ internal class SocketOwner {
 }
 
 @Extern(name = "scoop_platform_socket_close")
-private fun nativeSocketClose(handle: NativeSocketHandle): NativeSocketResult
+private fun nativeSocketClose(handle: NativeSocketHandle): NativeSocketResult !{}

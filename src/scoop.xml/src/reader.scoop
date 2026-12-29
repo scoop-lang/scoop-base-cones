@@ -14,7 +14,7 @@ public class XmlReader private constructor(private val input: XmlInput) : Iterat
      * Fill the supplied buffer from index zero, returning the count or zero for EOF.
      * The reader borrows the source and never closes it.
      */
-    public constructor(readInto: (MutableArray<Byte>) -> Long) :
+    public constructor(readInto: (MutableArray<Byte>) -> Long !{Throw<Throwable>}) :
     this(XmlInput(bytes = Some(XmlStreamBytes(readInto)))) {}
 
     private val structure = XmlStructure { reason -> input.error(reason) }

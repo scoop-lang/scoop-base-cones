@@ -51,7 +51,7 @@ internal fun cupsString(value: Ptr<Byte>?): String? {
 
 private fun <T> cupsCall(
     id: PrinterId? = None,
-    run: (CupsCall) -> PrintResult<T>
+    run: (CupsCall) -> PrintResult<T> !{Throw<Throwable>}
 ): PrintResult<T> {
     if (id != None && id!!.backend != "cups") return unsupportedPrintOperation<T>()
     @Unsafe {

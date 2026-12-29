@@ -31,7 +31,7 @@ internal class TestOutput: ResponseOutput, AsyncByteSink {
     var aborts: Int = 0
     var writeLimit: Long = 3L
     var writeFailure: Throwable? = None
-    var beforeWrite: (suspend () -> Unit)? = None
+    var beforeWrite: (suspend () -> Unit !{Context<EventLoop>, Throw<Throwable>})? = None
     var trailers: Array<HttpField> = []
 
     public override suspend fun begin(head: HttpResponseHead, length: Long?): AsyncByteSink {

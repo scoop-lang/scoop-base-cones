@@ -6,9 +6,11 @@ import scoop.collections.ArrayDeque
 import scoop.platform.concurrent.Mutex
 import scoop.test.*
 
-internal class ManualExecutor: CoroutineExecutor {
+internal class ManualExecutor : CoroutineExecutor {
     private val lock = Mutex()
-    private val queue = ArrayDeque<() -> Unit>()
+    private val queue: ArrayDeque<() -> Unit !{Throw<Throwable>}> = ArrayDeque<
+        () -> Unit !{Throw<Throwable>}
+    >()
     val active = AtomicInt(0)
     val resumed = AtomicInt(0)
 
@@ -19,7 +21,7 @@ internal class ManualExecutor: CoroutineExecutor {
         return ManualTicket(this)
     }
 
-    fun enqueue(work: () -> Unit) {
+    fun enqueue(work: () -> Unit !{Throw<Throwable>}) {
         lock.withLock { queue.addLast(work) }
     }
 
@@ -30,6 +32,7 @@ internal class ManualExecutor: CoroutineExecutor {
                 work();
                 return true
             }
+
             case None -> return false
         }
     }
@@ -39,7 +42,7 @@ internal class ManualExecutor: CoroutineExecutor {
     }
 }
 
-private class ManualTicket(public override val owner: ManualExecutor): ManualTask {
+private class ManualTicket(public override val owner: ManualExecutor) : ManualTask {
     private val active = AtomicBoolean(true)
     public override val executor: CoroutineExecutor get() = owner
     public override fun dispatch(work: CoroutineWork) {
@@ -55,7 +58,7 @@ private class ManualTicket(public override val owner: ManualExecutor): ManualTas
     }
 }
 
-internal class TestResult<T>: Continuation<T> {
+internal class TestResult<T> : Continuation<T> {
     var value: T? = None
     var error: Throwable? = None
     var calls = 0
@@ -100,11 +103,10 @@ internal fun <T> startRaw(executor: ManualExecutor, block: suspend () -> T): Tes
     return result
 }
 
-internal fun <T> absent(value: T?): Boolean =
-    when (value) {
-        case None -> true
-        case Some(_) -> false
-    }
+internal fun <T> absent(value: T?): Boolean = when (value) {
+    case None -> true
+    case Some(_) -> false
+}
 
 internal class Probe {
     var value = 0
@@ -114,5 +116,5 @@ internal class Probe {
 
 internal class Label(val value: Int)
 
-context(label: Label)
+using(label: Context<Label>)
 internal fun labelValue(): Int = label.value

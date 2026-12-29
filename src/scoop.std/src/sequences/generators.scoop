@@ -1,11 +1,15 @@
 package scoop.sequences
 
-private class SeedSequenceIterator<T>(seed: T, private val advance: (T) -> T?) : Iterator<T> {
+private class SeedSequenceIterator<T>(seed: T, private val advance: (T) -> T? !{Throw<Throwable>}) :
+    Iterator<T> {
     private var previous: T? = Some(seed)
     private var started: Boolean = false
 
     public override fun next(): T? {
-        if (!started) { started = true; return previous }
+        if (!started) {
+            started = true;
+            return previous
+        }
         previous = when (previous) {
             case Some(val value) -> advance(value)
             case None -> None
@@ -14,7 +18,8 @@ private class SeedSequenceIterator<T>(seed: T, private val advance: (T) -> T?) :
     }
 }
 
-private class PollSequenceIterator<T>(private val produce: () -> T?) : Iterator<T> {
+private class PollSequenceIterator<T>(private val produce: () -> T? !{Throw<Throwable>}) :
+    Iterator<T> {
     public override fun next(): T? = produce()
 }
 
@@ -22,12 +27,13 @@ private class PollSequenceIterator<T>(private val produce: () -> T?) : Iterator<
  * Generates values until the producer returns None. The producer-only overload is one-shot; the
  * seed overload starts a fresh traversal from its seed.
  */
-public fun <T> generateSequence(seed: T, next: (T) -> T?): Sequence<T> =
+public fun <T> generateSequence(seed: T, next: (T) -> T? !{Throw<Throwable>}): Sequence<T> =
     FactorySequence<T> { SeedSequenceIterator<T>(seed, next) }
 
 /**
  * Generates values until the producer returns None. The producer-only overload is one-shot; the
  * seed overload starts a fresh traversal from its seed.
  */
-public fun <T> generateSequence(next: () -> T?): Sequence<T> =
-    OnceSequence<T> { PollSequenceIterator<T>(next) }
+public fun <T> generateSequence(next: () -> T? !{Throw<Throwable>}): Sequence<T> = OnceSequence<T> {
+    PollSequenceIterator<T>(next)
+}

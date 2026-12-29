@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.regex"
-version = "0.1.6"
+version = "0.2.0"
 kind = "library"
 description = "用 PCRE2 正则表达式搜索、捕获和替换 UTF-8 文本"
 categories = ["base", "text"]
@@ -45,7 +45,7 @@ when = { arch = "wasm32" }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.std" = "0.1.0"
+"scoop:scoop.std" = "0.2.0"
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
 [native]

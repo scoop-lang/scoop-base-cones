@@ -4,7 +4,7 @@ import scoop.platform.system.PlatformException
 import scoop.test.*
 
 private class Request(val value: Int)
-context(request: Request)
+using(request: Context<Request>)
 private fun requestValue(): Int = request.value
 private class SelfJoin { var thread: Thread? = None }
 
@@ -51,14 +51,14 @@ private class ThreadsTest {
 
     @Test
     fun `threads use independent captured task contexts`() {
-        val worker = context(Request(7)) {
+        val worker = handle(Context(Request(7))) {
             Thread.start {
                 assertEquals(7, requestValue())
-                context(Request(9)) { gcCollect(); assertEquals(9, requestValue()) }
+                handle(Context(Request(9))) { gcCollect(); assertEquals(9, requestValue()) }
                 assertEquals(7, requestValue())
             }
         }
-        context(Request(11)) { worker.join(); assertEquals(11, requestValue()) }
+        handle(Context(Request(11))) { worker.join(); assertEquals(11, requestValue()) }
     }
 
     @Test

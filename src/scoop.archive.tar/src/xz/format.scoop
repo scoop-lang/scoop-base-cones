@@ -9,8 +9,10 @@ internal val xzMagic: Array<Byte> = [-3, 55, 122, 88, 90, 0]
 
 private val crc64Table = Array<ULong>(256L) { index ->
     var value = index.toULong()
-    for (_ in 0 until 8) {
+    var bit = 0
+    while (bit < 8) {
         value = if ((value and 1uL) == 0uL) value shr 1 else (value shr 1) xor 0xc96c5795d7870f42uL
+        bit += 1
     }
     value
 }

@@ -55,13 +55,13 @@ internal fun selectorCancellation(trust: TrustStore, mode: String, cleanup: Stri
                 }
             }
         val client =
-            context(SelectorContext("owner")) {
+            handle(Context(SelectorContext("owner"))) {
                 HttpClient.open(scope, selectorConfig(trust, selector, mode == "total"))
             }
         val failure = SelectorFailure()
         val closeFailure = SelectorFailure()
         val executing =
-            context(SelectorContext("caller")) {
+            handle(Context(SelectorContext("caller"))) {
                 scope.launch suspend {
                     try {
                         selectorDone(client)

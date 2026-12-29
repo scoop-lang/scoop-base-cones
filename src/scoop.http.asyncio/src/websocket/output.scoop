@@ -58,7 +58,7 @@ private fun encodeWsControl(state: WsState, opcode: WebSocketOpcode, bytes: Arra
     state.output.writeBytes(payload)
 }
 
-internal fun finishWsWire(state: WsState, actions: ArrayList<() -> Unit>) {
+internal fun finishWsWire(state: WsState, actions: ArrayList<HttpAction>) {
     val wire = state.wire!!
     state.wire = None
     state.output.clear()

@@ -17,10 +17,10 @@ private fun regexSubstitute(
     replacementLength: Long,
     first: Boolean,
     literal: Boolean
-): NativeRegexText
+): NativeRegexText !{}
 
 @Extern(name = "scoop_regex_text_free")
-private fun regexTextFree(data: Ptr<UInt8>?)
+private fun regexTextFree(data: Ptr<UInt8>?) !{}
 
 /**
  * Replaces every match with literal text. Dollar signs and backslashes are not template syntax.

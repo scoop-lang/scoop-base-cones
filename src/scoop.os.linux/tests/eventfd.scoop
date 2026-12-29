@@ -69,4 +69,4 @@ private class EventFdTest {
 }
 
 @Extern(name = "eventfd_write")
-private fun writeBorrowed(fd: Int, value: ULong): Int
+private fun writeBorrowed(fd: Int, value: ULong): Int !{}

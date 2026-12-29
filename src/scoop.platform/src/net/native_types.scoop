@@ -77,7 +77,7 @@ internal fun requirePort(port: Int) {
 private fun nativeSocketAddress(
     handle: NativeSocketHandle,
     peer: Boolean
-): NativeSocketAddressResult
+): NativeSocketAddressResult !{}
 
 @Extern(name = "scoop_platform_socket_bind_owned")
 internal fun nativeSocketBind(
@@ -85,4 +85,4 @@ internal fun nativeSocketBind(
     datagram: Boolean,
     reuse: Boolean,
     backlog: Int
-): NativeSocketOpened
+): NativeSocketOpened !{}

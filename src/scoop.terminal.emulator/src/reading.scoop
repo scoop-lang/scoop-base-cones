@@ -3,39 +3,59 @@ package scoop.terminal.emulator
 /** An immutable, committed terminal generation. Long-lived consumers acquire an owned snapshot. */
 public interface TerminalReading {
     public val columns: Long
+        get() !{Throw<Throwable>}
     public val rows: Long
+        get() !{Throw<Throwable>}
     public val historySize: Long
+        get() !{Throw<Throwable>}
     public val bufferEpoch: Long
+        get() !{Throw<Throwable>}
     public val alternateScreen: Boolean
+        get() !{Throw<Throwable>}
     public val ambiguousWidth: TerminalAmbiguousWidth
+        get() !{Throw<Throwable>}
     public val revision: Long
+        get() !{Throw<Throwable>}
     public val screenRevision: Long
+        get() !{Throw<Throwable>}
     public val textRevision: Long
+        get() !{Throw<Throwable>}
     public val presentationVersion: Long
+        get() !{Throw<Throwable>}
     public val cursor: TerminalCursor
+        get() !{Throw<Throwable>}
     public val mouseReporting: Boolean
+        get() !{Throw<Throwable>}
     public val pixelSize: TerminalPixelSize?
+        get() !{Throw<Throwable>}
     public val colors: TerminalColors
+        get() !{Throw<Throwable>}
     public val images: TerminalImages
+        get() !{Throw<Throwable>}
     public val metadata: TerminalMetadata
+        get() !{Throw<Throwable>}
     public val linkCount: Long
-    public fun link(key: Long): TerminalLink?
+        get() !{Throw<Throwable>}
+    public fun link(key: Long): TerminalLink? !{Throw<Throwable>}
     public val trackingVersion: Long
-    public fun trackedRange(id: Long): TerminalTrackingState?
+        get() !{Throw<Throwable>}
+    public fun trackedRange(id: Long): TerminalTrackingState? !{Throw<Throwable>}
     public val commandCount: Long
+        get() !{Throw<Throwable>}
     public val commandVersion: Long
-    public fun command(id: Long): TerminalCommandBlock?
-    public fun commands(start: Long, count: Long): Array<TerminalCommandBlock>
-    public fun lines(start: Long, count: Long): Array<TerminalLine>
-    public fun findLine(id: Long): Long?
+        get() !{Throw<Throwable>}
+    public fun command(id: Long): TerminalCommandBlock? !{Throw<Throwable>}
+    public fun commands(start: Long, count: Long): Array<TerminalCommandBlock> !{Throw<Throwable>}
+    public fun lines(start: Long, count: Long): Array<TerminalLine> !{Throw<Throwable>}
+    public fun findLine(id: Long): Long? !{Throw<Throwable>}
     public fun anchorAt(
         row: Long,
         column: Long,
         affinity: TerminalAffinity = TerminalAffinity.After
-    ): TerminalAnchor?
-    public fun resolve(anchor: TerminalAnchor): TerminalPosition?
+    ): TerminalAnchor? !{Throw<Throwable>}
+    public fun resolve(anchor: TerminalAnchor): TerminalPosition? !{Throw<Throwable>}
     /** The retained part of a logical line, including its final grid padding. */
-    public fun logicalLineRange(id: Long): TerminalRange?
+    public fun logicalLineRange(id: Long): TerminalRange? !{Throw<Throwable>}
 }
 
 /** Shares immutable text and metadata without retaining any image resources or a parent reading. */

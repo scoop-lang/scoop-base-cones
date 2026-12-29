@@ -21,7 +21,7 @@ internal suspend fun closeWs(state: WsState) {
 internal suspend fun awaitWsClosed(state: WsState) {
     suspendCoroutine<Unit> {
         continuation ->
-        val actions = ArrayList<() -> Unit>()
+        val actions = ArrayList<HttpAction>()
         state.lock.withLock {
             if (state.closed)
                 finishWsCloser(continuation, state.closeFailure, actions)
@@ -34,7 +34,7 @@ internal suspend fun awaitWsClosed(state: WsState) {
     }
 }
 
-internal fun advanceWsClose(state: WsState, actions: ArrayList<() -> Unit>): Boolean {
+internal fun advanceWsClose(state: WsState, actions: ArrayList<HttpAction>): Boolean {
     if (!state.ownerCancellationStarted) {
         state.ownerCancellationStarted = true
         val owner = state.ownerJob!!
@@ -103,7 +103,7 @@ internal fun advanceWsClose(state: WsState, actions: ArrayList<() -> Unit>): Boo
 private fun finishWsCloser(
     waiter: Continuation<Unit>,
     failure: Throwable?,
-    actions: ArrayList<() -> Unit>
+    actions: ArrayList<HttpAction>
 ) {
     actions.add {
         if (present(failure))
@@ -116,8 +116,8 @@ private fun finishWsCloser(
 private fun startWsClose(state: WsState) {
     val job = state.ownerJob!!
     val loop = state.loop
-    context(job) {
-        context(loop) {
+    handle(Context(job)) {
+        handle(Context(loop)) {
             startCoroutine<Unit>(
                 suspend { nonCancellableScope<Unit> { state.owner.close() } },
                 WsCloseCompletion(state)

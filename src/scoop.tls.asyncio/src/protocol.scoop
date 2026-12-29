@@ -74,7 +74,7 @@ internal fun outputRequest(state: TlsConnection): TlsRequest {
     return state.reader ?: throw IllegalStateException(Some("TLS output has no active request"))
 }
 
-internal fun finishRequests(state: TlsConnection, actions: ArrayList<() -> Unit>): Boolean {
+internal fun finishRequests(state: TlsConnection, actions: ArrayList<() -> Unit !{Throw<Throwable>}>): Boolean {
     if (state.outputBusy || state.output.readableBytes != 0L || state.engine.pendingOutput != 0L) return false
     var changed = false
     for (entry in requests(state)) {

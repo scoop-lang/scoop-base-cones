@@ -1,5 +1,7 @@
 package scoop.http.server
 
+import scoop.asyncio.EventLoop
+
 import scoop.collections.HashSet
 import scoop.http.*
 import scoop.http.asyncio.*
@@ -10,7 +12,7 @@ public class WebSocketOptions internal constructor(
     /** Rejects an upgrade when none of the configured protocols was offered. */
     public val requireProtocol: Boolean = false,
     /** Receives every original Origin field; absence, duplicates and invalid values remain explicit. */
-    public val originAllowed: (List<HttpField>) -> Boolean = { _ -> true },
+    public val originAllowed: (List<HttpField>) -> Boolean !{Throw<Throwable>} = { _ -> true },
     /** Bounded frame buffers and the finite WebSocket close deadline. */
     public val session: WebSocketSessionOptions = webSocketSessionOptions(),
     /** Optional compression response policy; unmatched offers leave compression disabled. */
@@ -35,13 +37,13 @@ public class HttpWebSocketBody internal constructor(
     /** The endpoint's explicit negotiation and session options. */
     public val options: WebSocketOptions,
     /** Runs after HTTP cleanup, outside the request Context and deadline. */
-    public val onSession: suspend (WebSocketContext, AsyncWebSocketSession) -> Unit
+    public val onSession: suspend (WebSocketContext, AsyncWebSocketSession) -> Unit !{Context<EventLoop>, Throw<Throwable>}
 )
 
 /** Requests an HTTP/1.1 upgrade; the session callback starts only after the HTTP pipeline exits. */
 public fun webSocket(
     options: WebSocketOptions = webSocketOptions(),
-    onSession: suspend (WebSocketContext, AsyncWebSocketSession) -> Unit
+    onSession: suspend (WebSocketContext, AsyncWebSocketSession) -> Unit !{Context<EventLoop>, Throw<Throwable>}
 ): HttpResult =
     httpResult {
         this.status = 101U

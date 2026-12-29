@@ -32,8 +32,8 @@ internal class SseFailure {
 
 internal class SseMarker(val value: String)
 
-context(marker: SseMarker)
-internal fun sseMarker(): String = marker.value
+internal fun sseMarker(): String =
+    (askOrNone<Context<SseMarker>>() ?: throw MissingContextException(None)).value
 
 internal fun <T> ssePresent(value: T?): Boolean =
     when (value) {

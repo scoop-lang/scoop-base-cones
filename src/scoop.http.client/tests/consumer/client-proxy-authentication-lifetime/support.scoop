@@ -52,8 +52,8 @@ internal class LifeFailure {
 
 internal class LifeContext(val name: String)
 
-context(value: LifeContext)
-internal fun lifeContext(): String = value.name
+internal fun lifeContext(): String =
+    (askOrNone<Context<LifeContext>>() ?: throw MissingContextException(None)).name
 
 internal fun lifeUrl(listener: AsyncTcpListener): Url =
     Url.parse("http://127.0.0.1:" + listener.localAddress.port.toString())

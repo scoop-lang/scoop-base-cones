@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.semver"
-version = "0.1.0"
+version = "0.2.0"
 kind = "library"
 description = "解析、比较与递增 SemVer 2.0.0 版本号"
 categories = ["base"]

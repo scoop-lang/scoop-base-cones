@@ -25,7 +25,7 @@ internal suspend fun runClientDownload(
     var result: HttpDownloadResult? = None
     try {
         val ready =
-            context(download) {
+            handle(Context(download)) {
                 coroutineScope<HttpDownloadResult> {
                     val scope = this
 

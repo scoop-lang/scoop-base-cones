@@ -93,7 +93,7 @@ public class HttpClientConfigBuilder internal constructor() {
     /** Ordered suspend interceptors around the logical call. */
     public var interceptors: List<HttpInterceptor> = emptyList<HttpInterceptor>()
     /** Optional suspend callback producing extra fields for each actual attempt. */
-    public var onAttempt: (suspend (HttpAttempt) -> List<HttpField>)? = None
+    public var onAttempt: (suspend (HttpAttempt) -> List<HttpField> !{Context<EventLoop>, Throw<Throwable>})? = None
     /** Optional suspend observer for call progress and timing snapshots. */
     public var observer: HttpObserver? = None
 

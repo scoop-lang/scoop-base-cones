@@ -12,7 +12,7 @@ public interface ByteSource {
      * Reads into the selected writable region, returning actual bytes and permitting short reads.
      * Zero for a positive request denotes EOF.
      */
-    public fun readInto(buffer: NativeByteBuffer, count: Long): Long
+    public fun readInto(buffer: NativeByteBuffer, count: Long): Long !{Throw<Throwable>}
 }
 
 /**
@@ -23,11 +23,11 @@ public interface ByteSink {
      * Consumes the selected readable region, returning the actual accepted byte count and
      * permitting short writes.
      */
-    public fun writeFrom(buffer: NativeByteBuffer, count: Long): Long
+    public fun writeFrom(buffer: NativeByteBuffer, count: Long): Long !{Throw<Throwable>}
     /**
      * Flushes pending output according to the sink's buffering contract.
      */
-    public fun flush()
+    public fun flush() !{Throw<Throwable>}
 }
 
 /**

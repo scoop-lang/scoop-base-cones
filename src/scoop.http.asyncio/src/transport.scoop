@@ -120,8 +120,8 @@ public class HttpTransport internal constructor(
             if (begin == -1)
                 continuation.resume(Unit)
             else if (begin == 1)
-                context(job) {
-                    context(loop) {
+                handle(Context(job)) {
+                    handle(Context(loop)) {
                         startCoroutine<Unit>(suspend { owner.close() }, HttpTransportClose(this))
                     }
                 }

@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.markdown"
-version = "0.1.2"
+version = "0.2.0"
 kind = "library"
 description = "Persistent Markdown documents, parsing, source maps and structural editing"
 categories = ["base", "text"]
@@ -17,14 +17,14 @@ readme = "README.md"
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.std" = "0.1.0"
-"scoop:scoop.charset" = "0.1.5"
-"scoop:scoop.regex" = "0.1.4"
-"scoop:scoop.url" = "0.1.4"
+"scoop:scoop.std" = "0.2.0"
+"scoop:scoop.charset" = "0.2.0"
+"scoop:scoop.regex" = "0.2.0"
+"scoop:scoop.url" = "0.2.0"
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
-"scoop:scoop.json" = "0.1.0"
+"scoop:scoop.json" = "0.2.0"
 
 [[examples]]
 path = "examples/source"

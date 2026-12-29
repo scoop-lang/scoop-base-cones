@@ -58,7 +58,7 @@ internal suspend fun failWsOperation(state: WsState, error: Throwable): Nothing 
 
 internal suspend fun closeWsLife(state: WsState, life: WsLife) {
     if (!state.lock.withLock { state.closed }) httpJob(state.loop, false)
-    val actions = ArrayList<() -> Unit>()
+    val actions = ArrayList<HttpAction>()
     val incomplete = state.lock.withLock {
         life.closed = true
         detachWsLife(life, actions)

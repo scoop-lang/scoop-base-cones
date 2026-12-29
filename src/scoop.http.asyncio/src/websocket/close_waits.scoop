@@ -1,7 +1,7 @@
 package scoop.http.asyncio
 
 // Release application waiters before waiting for their operation cleanup.
-internal fun finishWsOperations(state: WsState, actions: ArrayList<() -> Unit>) {
+internal fun finishWsOperations(state: WsState, actions: ArrayList<HttpAction>) {
     val failure = state.failure ?: wsClosed(state)
     if (present(state.reader)) {
         failWsWait(state.reader!!.wait, state.failure ?: wsInterrupted(state), actions)
@@ -19,7 +19,7 @@ internal suspend fun observeWsClosed(state: WsState) {
     checkWsCloseContext(state)
     httpJob(state.loop, true)
     suspendCancellableCoroutine<Unit> { continuation ->
-        val actions = ArrayList<() -> Unit>()
+        val actions = ArrayList<HttpAction>()
         state.lock.withLock {
             if (state.closed) finishWsObserver(continuation, state.closeFailure, actions)
             else state.closeObservers.add(continuation)
@@ -37,12 +37,12 @@ internal suspend fun observeWsClosed(state: WsState) {
     }
 }
 
-internal fun finishWsObservers(state: WsState, actions: ArrayList<() -> Unit>) {
+internal fun finishWsObservers(state: WsState, actions: ArrayList<HttpAction>) {
     for (observer in state.closeObservers) finishWsObserver(observer, state.closeFailure, actions)
     state.closeObservers.clear()
 }
 
-private fun finishWsObserver(observer: CancellableContinuation<Unit>, failure: Throwable?, actions: ArrayList<() -> Unit>) {
+private fun finishWsObserver(observer: CancellableContinuation<Unit>, failure: Throwable?, actions: ArrayList<HttpAction>) {
     actions.add {
         if (present(failure)) observer.tryResumeWithException(failure!!) else observer.tryResume(Unit)
         Unit

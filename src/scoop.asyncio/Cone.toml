@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.asyncio"
-version = "0.1.10"
+version = "0.2.0"
 kind = "library"
 description = "异步读写文件和网络数据，管理计时器与子进程"
 categories = ["base", "io"]
@@ -274,15 +274,15 @@ when = { env = "wasmgc" }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.std" = "0.1.0"
-"scoop:scoop.platform" = "0.1.8"
-"scoop:scoop.concurrent" = "0.1.2"
+"scoop:scoop.std" = "0.2.0"
+"scoop:scoop.platform" = "0.2.0"
+"scoop:scoop.concurrent" = "0.2.0"
 
 [test-dependencies]
-"scoop:scoop.os.nix" = { version = "0.1.0", when = { os = ["darwin", "linux"] } }
-"scoop:scoop.crypto" = { version = "0.1.0", when = { os = ["darwin", "linux", "windows"] } }
+"scoop:scoop.os.nix" = { version = "0.2.0", when = { os = ["darwin", "linux"] } }
+"scoop:scoop.crypto" = { version = "0.2.0", when = { os = ["darwin", "linux", "windows"] } }
 "scoop:scoop.test" = "0.1.0"
-"scoop.tests:asyncio-native" = { version = "0.1.5", path = "test-native", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
+"scoop.tests:asyncio-native" = { version = "0.2.0", path = "test-native", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
 
 [native]
 include = [

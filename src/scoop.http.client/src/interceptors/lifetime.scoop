@@ -12,7 +12,7 @@ internal suspend fun interceptClientSequence(
         return runClientSequence(client, request, sequence)
     val invocation = ClientInvocation(client, clientJob(client.loop, true), sequence)
     try {
-        context(invocation) {
+        handle(Context(invocation)) {
             coroutineScope<Unit> {
                 val scope = this
 

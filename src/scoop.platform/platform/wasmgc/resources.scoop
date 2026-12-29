@@ -24,4 +24,4 @@ public fun resourceBytes(name: String): Array<Byte> {
 }
 
 @Extern(name = "scoop_platform_web_resource")
-private fun readResource(name: Ptr<UInt8>, length: Long, out: Ptr<UInt8>?): Long
+private fun readResource(name: Ptr<UInt8>, length: Long, out: Ptr<UInt8>?): Long !{}

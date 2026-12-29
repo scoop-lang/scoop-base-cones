@@ -10,10 +10,11 @@ public interface AsyncTcpListener: AsyncCloseable {
      * The actual bound address, including a kernel-selected ephemeral port.
      */
     public val localAddress: SocketAddress
+        get() !{Throw<Throwable>}
     /**
      * Suspends until a connection is accepted and returns a separately owned TCP stream.
      */
-    public suspend fun accept(): AsyncTcpStream
+    public suspend fun accept(): AsyncTcpStream !{Context<EventLoop>, Throw<Throwable>}
 }
 
 internal class TcpListener(

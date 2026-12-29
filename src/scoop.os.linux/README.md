@@ -17,7 +17,7 @@ Linux 和 Android ARM64 的 I/O 扩展，提供拥有原生 file descriptor 的�
 
 ```toml
 [dependencies]
-"scoop:scoop.os.linux" = "0.1.4"
+"scoop:scoop.os.linux" = "0.2.0"
 ```
 
 以下片段使用公开 API：

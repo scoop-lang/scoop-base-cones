@@ -15,4 +15,4 @@ public fun temporaryDirectory(): Path {
 }
 
 @Extern(name = "scoop_platform_temporary_directory_result")
-private fun nativeTemporaryDirectory(): NativeOsString
+private fun nativeTemporaryDirectory(): NativeOsString !{}

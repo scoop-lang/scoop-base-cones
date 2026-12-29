@@ -86,7 +86,7 @@ internal fun wsSourceStop(mode: String, child: Boolean, cleanup: Boolean) {
         val sending =
             scope.launch suspend {
                 try {
-                    context(WsMarker("source")) {
+                    handle(Context(WsMarker("source"))) {
                         session.send(WebSocketMessageType.Binary, source)
                     }
                 }

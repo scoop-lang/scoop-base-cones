@@ -88,7 +88,7 @@ internal fun clientSseFailure(state: ClientSseState): Throwable? =
     }
 
 internal fun checkClientSseClose(client: ClientState, source: ClientSseState? = None) {
-    val bound = contextOrNone<ClientSseState>()
+    val bound = askOrNone<Context<ClientSseState>>()
     if (
         clientPresent(bound) &&
             bound!!.client ===

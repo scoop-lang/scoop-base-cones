@@ -37,7 +37,7 @@ public class HttpRequestOptionsBuilder internal constructor() {
     /** Total request lifetime, including response execution and structured children. */
     public var deadline: Duration? = None
     /** Observes the final snapshot after request resources and children have ended. */
-    public var onCompleted: ((HttpRequestCompletion) -> Unit)? = None
+    public var onCompleted: ((HttpRequestCompletion) -> Unit !{Throw<Throwable>})? = None
 
     internal fun snapshot(): HttpRequestOptions = HttpRequestOptions(
         bodyLimit,

@@ -81,10 +81,10 @@ private class RegistryTest {
 }
 
 @Extern(name = "scoop_test_registry_id")
-private fun nativeTestId(): ULong
+private fun nativeTestId(): ULong !{}
 
 @Extern(name = "scoop_test_registry_create")
-private fun nativeCreate(path: Ptr<UShort>): Int
+private fun nativeCreate(path: Ptr<UShort>): Int !{}
 
 @Extern(name = "scoop_test_registry_delete")
-private fun nativeDelete(path: Ptr<UShort>): Int
+private fun nativeDelete(path: Ptr<UShort>): Int !{}

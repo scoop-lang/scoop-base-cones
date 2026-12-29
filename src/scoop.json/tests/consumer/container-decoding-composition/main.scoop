@@ -16,10 +16,13 @@ private object ValueCodecDecoder : ValueDecoder<Value> {
 public class ElementFailure(public val marker: Value) : Exception(Some("element failure"))
 
 private val marker: Value = Value(99)
+
 private val failure: ElementFailure = ElementFailure(marker)
 
 private object Failing : ValueDecoder<Int> {
-    public override fun decode(decoder: Decoder): Int { throw failure }
+    public override fun decode(decoder: Decoder): Int {
+        throw failure
+    }
 }
 
 private fun check(value: Boolean, code: Int, location: SourceLocation = currentSourceLocation()) {
@@ -42,20 +45,29 @@ private fun exerciseConsumer() {
     val units = Json.decodeFromString("[null,null]", MutableArray<Unit>.decoder(UnitDecoder))
     check(units.size == 2L, 6)
     val optionalUnit = Json.decodeFromString("null", Option<Unit>.decoder(UnitDecoder))
-    check(when (optionalUnit) { case Some(_) -> false; case None -> true }, 7)
-    val functions = ValueDecoderFunction<() -> Int>({ decoder ->
-        val number = Int.Companion.decode(decoder)
-        val function: () -> Int = { -> number }
-        function
-    })
-    val thunks = Json.decodeFromString("[8,9]", ArrayList<() -> Int>.decoder(functions))
+    check(
+        when (optionalUnit) {
+            case Some(_) -> false;
+            case None -> true
+        },
+        7
+    )
+    val functions = ValueDecoderFunction<() -> Int !{}>(
+        { decoder ->
+            val number = Int.Companion.decode(decoder)
+            val function: () -> Int !{} = { -> number }
+            function
+        }
+    )
+    val thunks = Json.decodeFromString("[8,9]", ArrayList<() -> Int !{}>.decoder(functions))
     check(thunks[0L]() == 8 && thunks[1L]() == 9, 8)
     check(Json.decodeFromString("null", Option<Int>.decoder(Failing)) == None, 9)
-    try { Json.decodeFromString("[1]", Array<Int>.decoder(Failing)) }
-    catch (error: ElementFailure) {
+    try {
+        Json.decodeFromString("[1]", Array<Int>.decoder(Failing))
+    } catch (error: ElementFailure) {
         check(error.message == Some("element failure") && error.marker === marker, 10)
         check(error.marker.number == 99, 11)
-    assertEquals("composition-ok", ("composition-ok").toString())
+        assertEquals("composition-ok", ("composition-ok").toString())
         return
     }
     throw IllegalStateException(Some("element exception did not propagate"))
@@ -64,5 +76,7 @@ private fun exerciseConsumer() {
 @Test
 private class ConsumerTests {
     @Test
-    fun behavior() { exerciseConsumer() }
+    fun behavior() {
+        exerciseConsumer()
+    }
 }

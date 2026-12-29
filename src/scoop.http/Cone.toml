@@ -2,7 +2,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.http"
-version = "0.1.7"
+version = "0.2.0"
 kind = "library"
 description = "编解码 HTTP 报文，处理 HTTP/2 会话和 WebSocket 帧"
 categories = ["base", "network"]
@@ -101,16 +101,16 @@ when = { env = "wasmgc" }
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.std" = "0.1.0"
-"scoop:scoop.platform" = "0.1.9"
-"scoop:scoop.idna" = "0.1.0"
-"scoop:scoop.url" = "0.1.0"
-"scoop:scoop.charset" = "0.1.0"
-"scoop:scoop.crypto" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
-"scoop:scoop.compression" = { version = "0.1.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
+"scoop:scoop.std" = "0.2.0"
+"scoop:scoop.platform" = "0.2.0"
+"scoop:scoop.idna" = "0.2.0"
+"scoop:scoop.url" = "0.2.0"
+"scoop:scoop.charset" = "0.2.0"
+"scoop:scoop.crypto" = { version = "0.2.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
+"scoop:scoop.compression" = { version = "0.2.0", when = { os = ["darwin", "ios", "linux", "hmos", "android", "windows"] } }
 
 [test-dependencies]
-"scoop.tests:runtime" = { path = "../test-runtime", version = "0.1.1" }
+"scoop.tests:runtime" = { path = "../test-runtime", version = "0.2.0" }
 "scoop:scoop.test" = "0.1.0"
 
 [native]

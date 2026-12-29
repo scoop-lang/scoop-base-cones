@@ -26,4 +26,4 @@ private struct NativeSystemVersion(
 )
 
 @Extern(name = "scoop_platform_system_version")
-private fun nativeSystemVersion(): NativeSystemVersion
+private fun nativeSystemVersion(): NativeSystemVersion !{}

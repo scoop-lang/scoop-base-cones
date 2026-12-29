@@ -21,7 +21,8 @@ public class BlockingTaskPool public constructor(
     public val isTerminated: Boolean get() = workers.isTerminated
 
     /** Registers a disposable ordinary notification, called unlocked or immediately if terminated. */
-    public fun invokeOnTermination(handler: () -> Unit): Disposable = workers.onTermination(handler)
+    public fun invokeOnTermination(handler: () -> Unit !{Throw<Throwable>}): Disposable = workers
+        .onTermination(handler)
 
     /** Queues one work item; rejects submissions after shutdown was requested. */
     public fun submit(work: BlockingWork) {

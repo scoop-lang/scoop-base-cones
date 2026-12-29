@@ -57,7 +57,11 @@ internal fun <T> decodedTar(codec: T, options: TarReadOptions): ArchiveReader
     }
 }
 
-internal fun <T> encodedTar(codec: T, options: TarWriteOptions, finish: () -> Unit): ArchiveWriter
+internal fun <T> encodedTar(
+    codec: T,
+    options: TarWriteOptions,
+    finish: () -> Unit !{Throw<Throwable>}
+): ArchiveWriter
     where T : ByteSink,
           T : Closeable {
     try {

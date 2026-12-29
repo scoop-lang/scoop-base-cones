@@ -83,7 +83,7 @@ public class HttpResponse internal constructor(private val lock: ServerLock) {
     /** Appends or expires cookies as independent Set-Cookie fields. */
     public val cookies: ResponseCookies get() = ResponseCookies(this)
     private var changes: ArrayList<HeaderChange>? = None
-    private var callbacks: ArrayList<(HttpResponseDraft) -> Unit>? = None
+    private var callbacks: ArrayList<(HttpResponseDraft) -> Unit !{Throw<Throwable>}>? = None
     private var claimed: Boolean = false
     private var committed: Boolean = false
     private var finished: Boolean = false
@@ -131,11 +131,11 @@ public class HttpResponse internal constructor(private val lock: ServerLock) {
      * @throws IllegalStateException If the resource is closed or its current state does not permit
      *   this operation.
      */
-    public fun beforeCommit(callback: (HttpResponseDraft) -> Unit) {
+    public fun beforeCommit(callback: (HttpResponseDraft) -> Unit !{Throw<Throwable>}) {
         lock
             .withLock {
                 requireMutable()
-                if (!present(callbacks)) callbacks = Some(ArrayList<(HttpResponseDraft) -> Unit>())
+                if (!present(callbacks)) callbacks = Some(ArrayList<(HttpResponseDraft) -> Unit !{Throw<Throwable>}>())
                 callbacks!!.add(callback)
             }
     }
@@ -153,7 +153,7 @@ public class HttpResponse internal constructor(private val lock: ServerLock) {
             .withLock {
                 requireMutable()
                 claimed = true
-                val pending = if (present(callbacks)) callbacks!!.toArray() else []
+                val pending: Array<(HttpResponseDraft) -> Unit !{Throw<Throwable>}> = if (present(callbacks)) callbacks!!.toArray() else []
                 callbacks = None
                 return@withLock (if (present(changes)) changes!!.toArray() else [], pending)
             }

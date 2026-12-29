@@ -30,10 +30,10 @@ private class DarwinTcpCreationTest {
 }
 
 @Extern(name = "scoop_test_darwin_tcp_reset_addresses")
-private fun nativeResetAddresses(ipv6: Boolean): Int
+private fun nativeResetAddresses(ipv6: Boolean): Int !{}
 
 @Extern(name = "scoop_test_darwin_tcp_queued_resets")
-private fun nativeQueuedResets(ipv6: Boolean): Int
+private fun nativeQueuedResets(ipv6: Boolean): Int !{}
 
 @Extern(name = "scoop_test_darwin_tcp_connected_addresses")
-private fun nativeConnectedAddresses(ipv6: Boolean): Int
+private fun nativeConnectedAddresses(ipv6: Boolean): Int !{}

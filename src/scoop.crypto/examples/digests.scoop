@@ -1,5 +1,5 @@
-//! dep: scoop:scoop.std:0.1.0
-//! dep: scoop:scoop.crypto:0.1.1
+//! dep: scoop:scoop.std:0.2.0
+//! dep: scoop:scoop.crypto:0.2.0
 
 import scoop.crypto.*
 import scoop.text.toHexString

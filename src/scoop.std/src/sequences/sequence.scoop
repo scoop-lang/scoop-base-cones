@@ -8,14 +8,16 @@ public interface Sequence<T> {
     /**
      * Starts a traversal; a one-shot sequence throws when traversed again.
      */
-    public operator fun iterator(): Iterator<T>
+    public operator fun iterator(): Iterator<T> !{Throw<Throwable>}
 }
 
-internal class FactorySequence<T>(private val factory: () -> Iterator<T>) : Sequence<T> {
+internal class FactorySequence<T>(private val factory: () -> Iterator<T> !{Throw<Throwable>}) :
+    Sequence<T> {
     public override operator fun iterator(): Iterator<T> = DeferredSequenceIterator<T>(factory)
 }
 
-internal class OnceSequence<T>(private val factory: () -> Iterator<T>) : Sequence<T> {
+internal class OnceSequence<T>(private val factory: () -> Iterator<T> !{Throw<Throwable>}) :
+    Sequence<T> {
     private var used: Boolean = false
 
     public override operator fun iterator(): Iterator<T> {
@@ -33,6 +35,7 @@ private class EmptySequenceIterator<T> : Iterator<T> {
  * Creates a repeatable sequence with no elements.
  */
 public fun <T> emptySequence(): Sequence<T> = FactorySequence<T> { EmptySequenceIterator<T>() }
+
 /**
  * Creates a sequence over the supplied arguments in order.
  */
@@ -43,6 +46,7 @@ public fun <T> sequenceOf(vararg elements: T): Sequence<T> = elements.asSequence
  * Iterator receiver permits exactly one traversal.
  */
 public fun <T> Iterable<T>.asSequence(): Sequence<T> = FactorySequence<T> { iterator() }
+
 /**
  * Adapts the receiver without copying. Iterable receivers create a traversal each time; an
  * Iterator receiver permits exactly one traversal.

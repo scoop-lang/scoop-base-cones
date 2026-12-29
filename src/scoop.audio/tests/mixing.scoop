@@ -15,7 +15,7 @@ internal fun stereoPcm(values: List<Int>): Array<Float> = Array<Float>(values.si
 
 // Pull the same mix that the device callback requests, in specified buffer sizes.
 @Extern(name = "scoop_audio_mix")
-private fun renderFrames(mixer: Ptr<Unit>, samples: Ptr<Float>, frames: UInt): Int
+private fun renderFrames(mixer: Ptr<Unit>, samples: Ptr<Float>, frames: UInt): Int !{}
 
 internal fun mixed(output: AudioOutput, frames: Int): MutableArray<Float> {
     val result = MutableArray<Float>(frames.toLong() * 2L) { _ -> -0.75f }

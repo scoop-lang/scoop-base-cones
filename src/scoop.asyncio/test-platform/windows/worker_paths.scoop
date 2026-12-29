@@ -148,13 +148,13 @@ private fun checkResolution(host: String, family: Int, expected: IpAddress) {
 }
 
 @Extern(name = "scoop_test_iocp_paths")
-private fun testPaths(base: Ptr<Byte>): Int
+private fun testPaths(base: Ptr<Byte>): Int !{}
 
 @Extern(name = "scoop_test_iocp_directory")
-private fun testDirectory(base: Ptr<Byte>): Int
+private fun testDirectory(base: Ptr<Byte>): Int !{}
 
 @Extern(name = "scoop_test_iocp_queued_paths")
-private fun testQueuedPaths(base: Ptr<Byte>): Int
+private fun testQueuedPaths(base: Ptr<Byte>): Int !{}
 
 @Extern(name = "scoop_test_iocp_drain")
-private fun testWorkerDrain(loop: Ptr<Unit>): Int
+private fun testWorkerDrain(loop: Ptr<Unit>): Int !{}

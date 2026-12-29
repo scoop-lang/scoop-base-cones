@@ -89,8 +89,10 @@ internal class RuntimeEventLoop private constructor(count: Int): EventLoop, Clos
     public override suspend fun sleep(duration: Duration) {
         sleepOnLoop(owner(), duration)
     }
-    public override fun schedule(duration: Duration, completion: (Throwable?) -> Unit): Disposable =
-        scheduleOnLoop(owner(), duration, completion)
+    public override fun schedule(
+        duration: Duration,
+        completion: (Throwable?) -> Unit !{Throw<Throwable>}
+    ): Disposable = scheduleOnLoop(owner(), duration, completion)
     public override suspend fun resolve(host: OsString, port: Int, family: AddressFamily?): Array<
         SocketAddress
     > = resolveOnLoop(owner(), host, port, family)

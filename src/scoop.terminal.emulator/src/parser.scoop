@@ -7,12 +7,12 @@ public struct TerminalParserLimits(
 )
 
 internal interface VtActions {
-    fun print(character: Char)
-    fun control(code: Int)
-    fun escape(intermediate: Int, final: Int)
-    fun csi(command: VtCsi)
-    fun osc(selector: Int, bytes: Array<Byte>)
-    fun startString(kind: VtStringKind): VtStringSink?
+    fun print(character: Char): Unit !{Throw<Throwable>}
+    fun control(code: Int): Unit !{Throw<Throwable>}
+    fun escape(intermediate: Int, final: Int): Unit !{Throw<Throwable>}
+    fun csi(command: VtCsi): Unit !{Throw<Throwable>}
+    fun osc(selector: Int, bytes: Array<Byte>): Unit !{Throw<Throwable>}
+    fun startString(kind: VtStringKind): VtStringSink? !{Throw<Throwable>}
 }
 
 internal enum VtStringKind {
@@ -21,9 +21,9 @@ internal enum VtStringKind {
 
 /** A handler consumes incrementally and must release partial state when cancelled. */
 internal interface VtStringSink {
-    fun push(byte: Int)
-    fun finish()
-    fun cancel()
+    fun push(byte: Int): Unit !{Throw<Throwable>}
+    fun finish(): Unit !{Throw<Throwable>}
+    fun cancel(): Unit !{Throw<Throwable>}
 }
 
 internal struct VtCsi(

@@ -46,7 +46,7 @@ private class ChannelTest {
         val receiver = ManualExecutor()
         val sender = ManualExecutor()
         val done = TestResult<Int>()
-        context(Label(11)) {
+        handle(Context(Label(11))) {
             startDispatchedCoroutine(
                 receiver,
                 {

@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import tomllib
 from collections import Counter
 from pathlib import Path
 
@@ -18,8 +19,10 @@ HERE = Path(__file__).resolve().parent
 
 
 def fixture():
-    objects = [b"<< /Type /Catalog /Pages 2 0 R >>",
-               b"<< /Type /Pages /Count 6 /Kids [3 0 R 4 0 R 5 0 R 6 0 R 7 0 R 8 0 R] >>"]
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Count 6 /Kids [3 0 R 4 0 R 5 0 R 6 0 R 7 0 R 8 0 R] >>",
+    ]
     objects += [b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] >>"] * 6
     pdf = b"%PDF-1.4\n" + (b"% long enough for multiple writes\n" * 4200)
     xref = b"xref\n0 9\n0000000000 65535 f \n"
@@ -37,6 +40,12 @@ def build(path):
     source.mkdir(exist_ok=True)
     (source / "fixture.pdf").write_bytes(PDF)
     shutil.copyfile(HERE / "main.scoop", source / "main.scoop")
+    workspace = ROOT.parents[1]
+    overrides = tomllib.loads((workspace / "Cone.toml").read_text("utf-8"))["overrides"]
+    paths = "\n".join(
+        f'"{key}" = {{ path = {json.dumps(str(workspace / item["path"]))} }}'
+        for key, item in overrides.items()
+    )
     (path / "Cone.toml").write_text(f"""schema = 1
 [cone]
 group = "scoop.tests"
@@ -45,12 +54,14 @@ kind = "executable"
 version = "0.0.1"
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.std" = "0.1.2"
+"scoop:scoop.std" = "0.2.0"
 "scoop:scoop.printing" = {{ path = {json.dumps(str(ROOT))} }}
 [overrides]
-"scoop:scoop.platform" = {{ path = {json.dumps(str(ROOT.parent / "scoop.platform"))} }}
+{paths}
 """)
-    subprocess.run([os.environ.get("DRIVER", "scoop"), "build", ".", "--release"], cwd=path, check=True)
+    subprocess.run(
+        [os.environ.get("DRIVER", "scoop"), "build", ".", "--release"], cwd=path, check=True
+    )
     return next((path / "target").glob("*/release/scoop.tests/cups-check/cups-check"))
 
 
@@ -79,16 +90,16 @@ def read_request(data):
         offset += 1
         if tag < 16:
             continue
-        size = int.from_bytes(data[offset:offset + 2], "big")
+        size = int.from_bytes(data[offset : offset + 2], "big")
         offset += 2
         if size:
-            name = data[offset:offset + size].decode()
+            name = data[offset : offset + size].decode()
         offset += size
-        length = int.from_bytes(data[offset:offset + 2], "big")
+        length = int.from_bytes(data[offset : offset + 2], "big")
         offset += 2
-        attributes.setdefault(name, []).append((tag, data[offset:offset + length]))
+        attributes.setdefault(name, []).append((tag, data[offset : offset + length]))
         offset += length
-    return int.from_bytes(data[2:4], "big"), attributes, data[offset+1:]
+    return int.from_bytes(data[2:4], "big"), attributes, data[offset + 1 :]
 
 
 HANDLING = b"separate-documents-collated-copies"
@@ -150,12 +161,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             elif mode == "unavailable":
                 status = 0x0502
             else:
-                result = (b"\x04" + attribute(0x42, "printer-name", b"ScoopLoopback")
-                          + attribute(0x41, "printer-info", b"Local Test")
-                          + attribute(0x45, "printer-uri-supported", printer)
-                          + attribute(0x23, "printer-type", pack(0))
-                          + attribute(0x23, "printer-state", pack(3))
-                          + attribute(0x22, "printer-is-accepting-jobs", b"\1"))
+                result = (
+                    b"\x04"
+                    + attribute(0x42, "printer-name", b"ScoopLoopback")
+                    + attribute(0x41, "printer-info", b"Local Test")
+                    + attribute(0x45, "printer-uri-supported", printer)
+                    + attribute(0x23, "printer-type", pack(0))
+                    + attribute(0x23, "printer-state", pack(3))
+                    + attribute(0x22, "printer-is-accepting-jobs", b"\1")
+                )
                 if op == 11:
                     default = 2 if mode == "changed" and server.count[4] else 1
                     fmt = b"image/png" if mode == "no-pdf" else b"application/pdf"
@@ -167,12 +181,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         + attribute(0x44, "media-supported", MEDIA)
                         + attribute(0x44, "media-default", MEDIA)
                         + attribute(0x44, "sides-supported", b"two-sided-long-edge")
-                        + attribute(0x44, "multiple-document-handling-supported", HANDLING,
-                                    b"separate-documents-uncollated-copies")
+                        + attribute(
+                            0x44,
+                            "multiple-document-handling-supported",
+                            HANDLING,
+                            b"separate-documents-uncollated-copies",
+                        )
                         + attribute(0x44, "print-color-mode-supported", b"color")
                         + attribute(0x44, "print-scaling-supported", b"fit")
                         + attribute(0x23, "orientation-requested-supported", pack(3))
-                        + attribute(0x32, "printer-resolution-supported", DPI))
+                        + attribute(0x32, "printer-resolution-supported", DPI)
+                    )
         elif op in (4, 5):  # Validate-Job, Create-Job
             assert attrs["printer-uri"] == [(0x45, printer)]
             assert attrs["ipp-attribute-fidelity"] == [(0x22, b"\1")]
@@ -193,10 +212,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if op == 4:
                 assert attrs["document-format"] == [(0x49, b"application/pdf")]
                 if mode == "reject":
-                    status = 0x040b
+                    status = 0x040B
                     result = b"\x05" + attribute(0x44, "sides", b"two-sided-long-edge")
             else:
-                result = b"\x02" + attribute(0x21, "job-id", pack(73)) + attribute(0x45, "job-uri", uri)
+                result = (
+                    b"\x02" + attribute(0x21, "job-id", pack(73)) + attribute(0x45, "job-uri", uri)
+                )
         elif op in (6, 8, 9):  # Send-Document, Cancel-Job, Get-Job-Attributes
             assert attrs["printer-uri"] == [(0x45, printer)]
             assert attrs["job-id"] == [(0x21, pack(73))]
@@ -204,21 +225,31 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if mode in {"interrupt", "no-count"} and server.count[9] == 1:
                     # Let the caller register its progress observer before the first write.
                     time.sleep(0.1)
-                uuid = b"urn:uuid:other" if mode == "reused" and server.count[6] else b"urn:uuid:ours"
+                uuid = (
+                    b"urn:uuid:other" if mode == "reused" and server.count[6] else b"urn:uuid:ours"
+                )
                 if mode == "wrong-printer":
                     printer = base + b"/printers/Elsewhere"
-                result = (b"\x02" + attribute(0x21, "job-id", pack(73))
-                          + attribute(0x45, "job-uri", uri)
-                          + attribute(0x45, "job-printer-uri", printer)
-                          + (b"" if mode == "private" else attribute(0x45, "job-uuid", uuid))
-                          + attribute(0x23, "job-state", pack(7 if server.count[8] else 3))
-                          + (b"" if mode == "no-count"
-                             else attribute(0x21, "job-impressions-completed", pack(0))))
+                result = (
+                    b"\x02"
+                    + attribute(0x21, "job-id", pack(73))
+                    + attribute(0x45, "job-uri", uri)
+                    + attribute(0x45, "job-printer-uri", printer)
+                    + (b"" if mode == "private" else attribute(0x45, "job-uuid", uuid))
+                    + attribute(0x23, "job-state", pack(7 if server.count[8] else 3))
+                    + (
+                        b""
+                        if mode == "no-count"
+                        else attribute(0x21, "job-impressions-completed", pack(0))
+                    )
+                )
             elif op == 6:
                 if mode == "send-rejected":
-                    status = 0x040b
+                    status = 0x040B
                 if mode in {"interrupt", "no-count"}:
-                    assert self.close_connection and 0 < len(body) < len(PDF) and PDF.startswith(body)
+                    assert (
+                        self.close_connection and 0 < len(body) < len(PDF) and PDF.startswith(body)
+                    )
                     return
                 assert body == PDF
                 assert attrs["document-format"] == [(0x49, b"application/pdf")]
@@ -231,9 +262,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.close_connection = True
             self.connection.shutdown(socket.SHUT_RDWR)
             return
-        response = (data[:2] + struct.pack(">H", status) + data[4:8] + b"\x01"
-                    + attribute(0x47, "attributes-charset", b"utf-8")
-                    + attribute(0x48, "attributes-natural-language", b"en") + result + b"\x03")
+        response = (
+            data[:2]
+            + struct.pack(">H", status)
+            + data[4:8]
+            + b"\x01"
+            + attribute(0x47, "attributes-charset", b"utf-8")
+            + attribute(0x48, "attributes-natural-language", b"en")
+            + result
+            + b"\x03"
+        )
         self.send_response(200)
         self.send_header("Content-Type", "application/ipp")
         self.send_header("Content-Length", str(len(response)))
@@ -269,19 +307,47 @@ def exercise(binary, mode):
         print(mode, server.count, flush=True)
         assert not server.errors, server.errors
         result.check_returncode()
-        created = mode in {"normal", "defaults", "reused", "lost", "lost-create",
-                           "lost-cancel", "send-rejected", "wrong-printer", "private",
-                           "interrupt", "no-count"}
+        created = mode in {
+            "normal",
+            "defaults",
+            "reused",
+            "lost",
+            "lost-create",
+            "lost-cancel",
+            "send-rejected",
+            "wrong-printer",
+            "private",
+            "interrupt",
+            "no-count",
+        }
         assert server.count[5] == int(created)
         assert server.count[6] == int(created and mode not in {"lost-create", "wrong-printer"})
-        assert server.count[8] == int(mode in {"normal", "defaults", "lost-cancel", "send-rejected",
-                                             "interrupt", "no-count"})
+        assert server.count[8] == int(
+            mode in {"normal", "defaults", "lost-cancel", "send-rejected", "interrupt", "no-count"}
+        )
 
 
 def suite(tool):
-    for mode in ["normal", "defaults", "reject", "reused", "wrong-printer", "lost",
-                 "lost-create", "lost-cancel", "send-rejected", "no-pdf", "changed", "auth",
-                 "unavailable", "empty", "wrong-target", "private", "interrupt", "no-count"]:
+    for mode in [
+        "normal",
+        "defaults",
+        "reject",
+        "reused",
+        "wrong-printer",
+        "lost",
+        "lost-create",
+        "lost-cancel",
+        "send-rejected",
+        "no-pdf",
+        "changed",
+        "auth",
+        "unavailable",
+        "empty",
+        "wrong-target",
+        "private",
+        "interrupt",
+        "no-count",
+    ]:
         exercise(tool, mode)
 
 

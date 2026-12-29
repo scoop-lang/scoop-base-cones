@@ -83,7 +83,7 @@ public fun executablePath(): Path {
 }
 
 @Extern(name = "scoop_platform_executable_path_result")
-private fun nativeExecutablePath(): NativeOsString
+private fun nativeExecutablePath(): NativeOsString !{}
 
 /** Queries the actual current working directory, without consulting PWD. */
 public fun currentDirectory(): Path {
@@ -109,13 +109,13 @@ public fun homeDirectory(): Path? {
 }
 
 @Extern(name = "scoop_platform_environment_value_result")
-private fun nativeEnvironmentValue(name: Ptr<Byte>): NativeOsString
+private fun nativeEnvironmentValue(name: Ptr<Byte>): NativeOsString !{}
 
 @Extern(name = "scoop_platform_environment_result")
-private fun nativeEnvironment(): NativeOsString
+private fun nativeEnvironment(): NativeOsString !{}
 
 @Extern(name = "scoop_platform_current_directory_result")
-private fun nativeCurrentDirectory(): NativeOsString
+private fun nativeCurrentDirectory(): NativeOsString !{}
 
 @Extern(name = "scoop_platform_home_directory_result")
-private fun nativeHomeDirectory(): NativeOsString
+private fun nativeHomeDirectory(): NativeOsString !{}

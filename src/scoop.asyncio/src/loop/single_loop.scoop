@@ -19,7 +19,7 @@ internal class SingleLoop(private val config: LoopBlockingConfig) {
         acceptInstance()
         val native = state.open(loop, config)
         val result = LoopResult<T>()
-        context(loop) {
+        handle(Context(loop)) {
             startDispatchedCoroutine<T>(
                 state.executor,
                 {
@@ -42,14 +42,14 @@ internal class SingleLoop(private val config: LoopBlockingConfig) {
     fun attach(
         loop: EventLoop,
         host: EventLoopHost,
-        onClosed: (Throwable?) -> Unit
+        onClosed: (Throwable?) -> Unit !{Throw<Throwable>}
     ): EventLoopSession {
         if (!host.isCurrentThread())
             throw IllegalStateException(Some("attach requires the host owner thread"))
         acceptStart()
         val native = state.open(loop, config)
         val mailbox = LoopMailbox(state)
-        context(loop) {
+        handle(Context(loop)) {
             startDispatchedCoroutine<Unit>(
                 state.executor,
                 {

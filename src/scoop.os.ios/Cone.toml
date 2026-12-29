@@ -3,7 +3,7 @@ schema = 1
 [cone]
 group = "scoop"
 name = "scoop.os.ios"
-version = "0.1.1"
+version = "0.2.0"
 kind = "library"
 description = "查询 iOS 设备上的受保护数据是否可用"
 categories = ["base", "platform"]

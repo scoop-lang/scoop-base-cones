@@ -3,7 +3,7 @@ package scoop.tls.asyncio
 import scoop.tls.native.*
 
 /** Schedules at most one certificate verification task for the connection and starts it after the state lock is released. */
-internal fun planVerification(state: TlsConnection, actions: ArrayList<() -> Unit>): Boolean {
+internal fun planVerification(state: TlsConnection, actions: ArrayList<() -> Unit !{Throw<Throwable>}>): Boolean {
     if (state.verificationBusy) return false
     for (entry in requests(state)) {
         if (entry.waiting != RetryKind.Verification) continue
@@ -18,8 +18,8 @@ internal fun planVerification(state: TlsConnection, actions: ArrayList<() -> Uni
 private fun startVerification(state: TlsConnection, entry: TlsRequest) {
     val job = entry.job
     val loop = state.loop
-    context(job) {
-        context(loop) {
+    handle(Context(job)) {
+        handle(Context(loop)) {
             startCoroutine<Unit>(
                 suspend {
                     @Unsafe

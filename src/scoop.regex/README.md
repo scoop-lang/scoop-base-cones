@@ -22,7 +22,7 @@ ARMv7 Linux 与 WASI 使用各自的 PCRE2-8 归档，匹配由解释器执行�
 
 ```toml
 [dependencies]
-"scoop:scoop.regex" = "0.1.4"
+"scoop:scoop.regex" = "0.2.0"
 ```
 
 以下片段使用公开 API：

@@ -21,37 +21,37 @@ internal class ProcessPipeWorker internal constructor(
     internal fun bytes(): Array<Byte> = collected.toByteArray()
 
     internal fun start() {
-        worker =
-            Some(
-                Thread.start {
+        worker = Some(
+            Thread
+                .start {
                     var failure: Throwable? = None
                     try {
-                        state.mutex.withLock {
-                            @Unsafe
-                            {
-                                val result = nativeOpenThread()
-                                if (result.error != 0)
-                                    failOperatingSystem(
-                                        "register process pipe thread",
-                                        result.error
-                                    )
-                                native = result.handle
+                        state
+                            .mutex
+                            .withLock {
+                                @Unsafe
+                                {
+                                    val result = nativeOpenThread()
+                                    if (result.error != 0)
+                                        failOperatingSystem(
+                                            "register process pipe thread",
+                                            result.error
+                                        )
+                                    native = result.handle
+                                }
                             }
-                        }
                         when (input) {
                             case Some(val bytes) -> write(bytes)
                             case None -> read()
                         }
                     } catch (error: PlatformException) {
                         val native = error.nativeError
-                        val cancelled =
-                            state.stopping.load(MemoryOrder.Acquire) &&
-                                native?.domain ==
-                                Some(NativeErrorDomain.Win32) &&
-                                native?.code ==
-                                Some(995)
-                        if (!cancelled)
-                            failure = Some(error)
+                        val cancelled = state.stopping.load(MemoryOrder.Acquire) &&
+                            native?.domain ==
+                            Some(NativeErrorDomain.Win32) &&
+                            native?.code ==
+                            Some(995)
+                        if (!cancelled) failure = Some(error)
                     } catch (error: Throwable) {
                         failure = Some(error)
                     }
@@ -62,52 +62,53 @@ internal class ProcessPipeWorker internal constructor(
                     }
                     state.complete(failure)
                 }
-            )
+        )
     }
 
     private fun read() {
-        NativeByteBuffer.allocate(8192L).use {
-            buffer -> while (!state.stopping.load(MemoryOrder.Acquire)) {
-                buffer.clear()
-                val received = file.readInto(buffer)
-                if (received == 0L)
-                    return@use
-                collected.append(buffer.readBytes(received))
+        NativeByteBuffer
+            .allocate(8192L)
+            .use { buffer ->
+                while (!state.stopping.load(MemoryOrder.Acquire)) {
+                    buffer.clear()
+                    val received = file.readInto(buffer)
+                    if (received == 0L) return@use
+                    collected.append(buffer.readBytes(received))
+                }
             }
-        }
     }
 
     private fun write(bytes: Array<Byte>) {
         var offset = 0L
         while (offset < bytes.size && !state.stopping.load(MemoryOrder.Acquire)) {
             val left = bytes.size - offset
-            offset += file.writeFrom(
-                bytes,
-                offset,
-                if (left > 8192L)
-                    8192L
-                else
-                    left
-            )
+            offset += file
+                .writeFrom(
+                    bytes,
+                    offset,
+                    if (left > 8192L) 8192L else left
+                )
         }
     }
 
     internal fun cancel() {
-        if (isFinished)
-            return
-        state.mutex.withLock {
-            when (native) {
-                case Some(val handle) -> @Unsafe
-                {
-                    val error = nativeCancelThread(handle)
-                    if (error != 0 && !cancellationFailureReported) {
-                        cancellationFailureReported = true
-                        failOperatingSystem("cancel process pipe I/O", error)
-                    }
+        if (isFinished) return
+        state
+            .mutex
+            .withLock {
+                when (native) {
+                    case Some(val handle) ->
+                        @Unsafe
+                        {
+                            val error = nativeCancelThread(handle)
+                            if (error != 0 && !cancellationFailureReported) {
+                                cancellationFailureReported = true
+                                failOperatingSystem("cancel process pipe I/O", error)
+                            }
+                        }
+                    case None -> {}
                 }
-                case None -> {}
             }
-        }
     }
 
     internal fun finish() {
@@ -124,13 +125,13 @@ internal class ProcessPipeWorker internal constructor(
                     @Unsafe
                     {
                         val error = nativeCloseThread(handle)
-                        if (error != 0)
-                            failOperatingSystem("close process pipe thread", error)
+                        if (error != 0) failOperatingSystem("close process pipe thread", error)
                     }
                 } catch (error: Throwable) {
                     failure = Some(combineProcessFailure(failure, error))
                 }
             }
+
             case None -> {}
         }
         when (failure) {
@@ -144,10 +145,10 @@ internal class ProcessPipeWorker internal constructor(
 private struct NativePipeThread(val handle: Ptr<Unit>?, val error: Int)
 
 @Extern(name = "scoop_platform_process_pipe_thread")
-private fun nativeOpenThread(): NativePipeThread
+private fun nativeOpenThread(): NativePipeThread !{}
 
 @Extern(name = "scoop_platform_process_pipe_cancel")
-private fun nativeCancelThread(thread: Ptr<Unit>): Int
+private fun nativeCancelThread(thread: Ptr<Unit>): Int !{}
 
 @Extern(name = "scoop_platform_process_pipe_thread_close")
-private fun nativeCloseThread(thread: Ptr<Unit>): Int
+private fun nativeCloseThread(thread: Ptr<Unit>): Int !{}

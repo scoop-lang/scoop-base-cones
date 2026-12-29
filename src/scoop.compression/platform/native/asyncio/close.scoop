@@ -32,7 +32,7 @@ internal fun startCompressionClose(state: AsyncCompressionOwner) {
     if (!start) return
     val job = state.closeJob!!
     val loop = state.loop
-    context(job) { context(loop) {
+    handle(Context(job)) { handle(Context(loop)) {
         startCoroutine<Unit>(suspend {
             var failure = compressionCleanup(None) { state.resources.close() }
             when (state.owner) {
