@@ -110,7 +110,9 @@ python3 scripts/registry/test_target.py "$target" "$work" "$work/test-base"
 
 ## CI 与 registry 发布
 
-PR 和 `main` 的 CI 在 Linux x86-64、Linux ARM64、macOS ARM64 和 Windows x64 检查当前平台的工作区源码，运行标准库、平台库、归档、XML、JSON、CBOR、SemVer、命令行、并发、数据库、TOML、Handlebars 和终端模拟器测试。Linux x86-64 作业在 HotSpot 上执行 JNI 联调，并交叉编译、链接 Android 测试程序。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
+PR 和 `main` 的 CI 在 Linux x86-64 检查整个宿主工作区，运行标准库、归档、XML、JSON、CBOR、SemVer、命令行、TOML、Handlebars 和终端模拟器等通用测试。只有纯 Scoop 包（包括可发布的本地测试依赖）、根 README 或 CI 检查脚本发生变化时，CI 只使用 Linux x86-64，不启动 WebAssembly 或原生归档的交叉构建。纯 Scoop 包没有原生输入、目标限制或平台源码分支。
+
+涉及平台代码或无法确定改动范围时，CI 还会在 Linux ARM64、macOS ARM64 和 Windows x64 上检查平台相关源码，运行平台库、打印、Readline、并发和数据库集成测试。明确仅供非 Apple 平台使用的源码不会申请 macOS。macOS 作业验证 Core Audio，并链接 iOS 真机和模拟器测试程序。Linux x86-64 作业在 HotSpot 上执行 JNI 联调，并交叉编译、链接 Android 测试程序。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
 
 在 Windows 上为 OpenSSL 准备原生输入时，MSVC 配方从 `PATH` 中选择自报平台为 `MSWin32` 的 Perl。LLVM-MinGW 配方使用 `MSYS2_ROOT` 指向的 MSYS2 安装中的 Perl、Make 和 shell。未配置时，脚本优先从 `PATH` 中的 `pacman.exe` 定位工具目录，再查找系统盘上的默认安装目录。
 
@@ -121,7 +123,7 @@ git tag scoop/scoop.json/v0.2.0
 git push origin refs/tags/scoop/scoop.json/v0.2.0
 ```
 
-标签触发的 Release 会查询同一提交在 `main` 上由 push 触发的 CI。已有成功记录时直接复用，未找到或查询失败时运行完整 CI。同一提交发布多个包时，可以等 `main` 的 CI 通过后再分别推送标签。
+标签触发的 Release 会查询同一提交在 `main` 上由 push 触发的 CI。已有成功记录时直接复用，未找到或查询失败时按标签对应的 Cone 运行 CI。纯 Scoop 包只使用 Linux，原生包仍按目标平台构建所需的原生归档。同一提交发布多个包时，可以等 `main` 的 CI 通过后再分别推送标签。
 
 每个标签单独核对清单，按需从该提交的 vendor 源码构建各目标的原生输入，用 Scoop PM 生成源码包、目标包和索引。工作区引用的本地测试辅助 Cone 也可用自己的坐标发版。先发布新依赖，再发布引用它的库。发布时保留当前清单显式声明的 `supported-targets`。纯 Scoop 包默认不设平台限制。只有影响构建的平台依赖才需要限制目标，部分接口按平台选入。自带原生输入的包按源文件的平台条件选择目标。Actions 中手动运行 **Release** 并输入同样格式的坐标，即可从所选 Git ref 生成可下载的 `registry-candidate` 预演产物。
 

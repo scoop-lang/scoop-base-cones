@@ -6,6 +6,8 @@ import subprocess
 import tomllib
 from pathlib import Path
 
+from ci_hosts import portable
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -18,7 +20,10 @@ def main():
     packages = []
     for member in members["members"]:
         with (Path(member["path"]) / "Cone.toml").open("rb") as source:
-            targets = tomllib.load(source)["cone"].get("supported-targets")
+            manifest = tomllib.load(source)
+        if args.target != "x86_64-unknown-linux-gnu" and portable(manifest):
+            continue
+        targets = manifest["cone"].get("supported-targets")
         if targets is not None and args.target not in targets:
             continue
         sources = member["sources"]
