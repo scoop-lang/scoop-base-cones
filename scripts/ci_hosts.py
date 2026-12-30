@@ -22,41 +22,84 @@ def portable(manifest):
     )
 
 
-def linux_only(base, tag):
+def packages():
+    """Include path-based test dependencies published alongside workspace members."""
     workspace = tomllib.loads(Path("Cone.toml").read_text(encoding="utf-8"))["workspace"]
-    paths = set()
-    for path in workspace["members"]:
-        manifest = tomllib.loads(Path(path, "Cone.toml").read_text(encoding="utf-8"))
-        if portable(manifest):
-            cone = manifest["cone"]
-            if tag == f"{cone['group']}/{cone['name']}/v{cone['version']}":
-                return True
-            paths.add(path)
-    if tag or not base:
-        return False
+    paths = {}
+    for name in workspace["members"]:
+        path = Path(name)
+        manifest = tomllib.loads((path / "Cone.toml").read_text(encoding="utf-8"))
+        paths[path] = manifest
+        for dep in manifest.get("test-dependencies", {}).values():
+            if isinstance(dep, dict) and "path" in dep:
+                helper = Path(os.path.normpath(path / dep["path"]))
+                if helper not in paths:
+                    paths[helper] = tomllib.loads(
+                        (helper / "Cone.toml").read_text(encoding="utf-8")
+                    )
+    return paths
 
-    # Missing history or an unknown path requires the full set of hosts.
-    diff = subprocess.run(
-        [
-            "git",
-            "diff",
-            "--quiet",
-            base,
-            "HEAD",
-            "--",
-            ".",
-            ":!README.md",
-            ":!.github/workflows/ci.yml",
-            ":!scripts/ci_hosts.py",
-            ":!scripts/check_workspace.py",
-            *(f":!{path}" for path in sorted(paths)),
-        ],
-        check=False,
-    )
-    return diff.returncode == 0
+
+def needs_apple(manifest):
+    targets = manifest["cone"].get("supported-targets")
+    if targets is not None:
+        return any("-apple-" in target for target in targets)
+    sources = manifest.get("sources", [])
+    for source in sources:
+        systems = source.get("when", {}).get("os")
+        if not systems or "darwin" in systems or "ios" in systems:
+            return True
+    return not sources
+
+
+def select_hosts(base, tag):
+    manifests = packages()
+    if tag:
+        changes = [
+            m for m in manifests.values() if tag == "{group}/{name}/v{version}".format(**m["cone"])
+        ]
+        if not changes:
+            return HOSTS
+    elif base:
+        diff = subprocess.run(
+            [
+                "git",
+                "diff",
+                "--name-only",
+                "-z",
+                "--no-renames",
+                base,
+                "HEAD",
+                "--",
+                ".",
+                ":!README.md",
+                ":!.github/workflows/ci.yml",
+                ":!scripts/ci_hosts.py",
+                ":!scripts/check_workspace.py",
+            ],
+            capture_output=True,
+            check=False,
+        )
+        if diff.returncode:
+            return HOSTS
+        changes = []
+        for name in diff.stdout.split(b"\0")[:-1]:
+            # A test helper may be nested inside an unrelated native package.
+            member = next((p for p in Path(os.fsdecode(name)).parents if p in manifests), None)
+            if member is None:
+                return HOSTS
+            changes.append(manifests[member])
+    else:
+        return HOSTS
+
+    native = [m for m in changes if not portable(m)]
+    if not native:
+        return HOSTS[:1]
+    if not any(map(needs_apple, native)):
+        return [host for host in HOSTS if "-apple-" not in host["target"]]
+    return HOSTS
 
 
 if __name__ == "__main__":
     tag = os.environ["GITHUB_REF_NAME"] if os.environ["GITHUB_REF_TYPE"] == "tag" else ""
-    hosts = HOSTS[:1] if linux_only(os.environ.get("BASE_SHA"), tag) else HOSTS
-    print("include=" + json.dumps(hosts))
+    print("include=" + json.dumps(select_hosts(os.environ.get("BASE_SHA"), tag)))
