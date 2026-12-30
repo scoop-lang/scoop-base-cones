@@ -21,26 +21,30 @@ jobs:
   scoop:
     uses: ./.github/workflows/latest-scoop.yml
 
+  hosts:
+    if: ${{ !inputs.skip-tests }}
+    runs-on: ubuntu-26.04
+    outputs:
+      include: ${{ steps.select.outputs.include }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: select
+        name: Select desktop hosts for the changed Cones or release tag
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 scripts/ci_hosts.py >> "$GITHUB_OUTPUT"
+
   sources:
-    needs: scoop
+    needs: [scoop, hosts]
     if: ${{ !inputs.skip-tests }}
     name: ${{ matrix.target }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: ubuntu-26.04
-            target: x86_64-unknown-linux-gnu
-            driver: scoop
-          - runner: ubuntu-26.04-arm
-            target: aarch64-unknown-linux-gnu
-            driver: scoop
-          - runner: xcode-27
-            target: aarch64-apple-darwin
-            driver: scoop
-          - runner: windows-2025
-            target: x86_64-pc-windows-msvc-ucrt
-            driver: sco
+        include: ${{ fromJSON(needs.hosts.outputs.include) }}
     runs-on: ${{ matrix.runner }}
     env:
       DRIVER: ${{ matrix.driver }}
@@ -121,18 +125,23 @@ jobs:
           for target in aarch64-apple-ios aarch64-apple-ios-sim; do
             scoop test src/scoop.audio --target "$target" --ios-deployment-target 17.4 --release --no-run
           done
-      - name: Run release-mode Cone tests
+      - name: Run portable Cone tests
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: |
+          scoop test --release -p scoop:scoop.std -p scoop:scoop.json
+          scoop test --release -p scoop:scoop.archive -p scoop:scoop.archive.tar -p scoop:scoop.archive.zip
+          scoop test --release -p scoop:scoop.cbor -p scoop:scoop.semver -p scoop:scoop.xml
+          scoop test src/scoop.cli --release
+          scoop check --examples --release -p scoop:scoop.cli
+          scoop test --release -p scoop:scoop.toml -p scoop:scoop.handlebars -p scoop:scoop.terminal.emulator
+      - name: Run platform and native integration tests
         run: |
           cd "${TEST_WORKSPACE:-$GITHUB_WORKSPACE}"
-          "$DRIVER" test --release -p scoop:scoop.std -p scoop:scoop.platform
-          "$DRIVER" test --release -p scoop:scoop.archive -p scoop:scoop.archive.tar -p scoop:scoop.archive.zip
-          "$DRIVER" test src/scoop.json --release
-          "$DRIVER" test --release -p scoop:scoop.cbor -p scoop:scoop.semver -p scoop:scoop.xml
-          "$DRIVER" test --release -p scoop:scoop.cli -p scoop:scoop.cli.readline
-          "$DRIVER" check --examples --release -p scoop:scoop.cli -p scoop:scoop.cli.readline
+          "$DRIVER" test src/scoop.platform --release
+          "$DRIVER" test src/scoop.cli.readline --release
+          "$DRIVER" check --examples --release -p scoop:scoop.cli.readline
           "$DRIVER" test src/scoop.concurrent --release
           "$DRIVER" test --release -p scoop:scoop.db -p scoop:scoop.db.sql -p scoop:scoop.db.sqlite
-          "$DRIVER" test --release -p scoop:scoop.toml -p scoop:scoop.handlebars -p scoop:scoop.terminal.emulator
 
   wasm:
     needs: scoop
