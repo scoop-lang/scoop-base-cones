@@ -110,7 +110,7 @@ python3 scripts/registry/test_target.py "$target" "$work" "$work/test-base"
 
 ## CI 与 registry 发布
 
-PR 和 `main` 的 CI 在 Linux x86-64 检查整个宿主工作区，运行标准库、归档、XML、JSON、CBOR、SemVer、命令行、TOML、Handlebars 和终端模拟器等通用测试。只有纯 Scoop 包（包括可发布的本地测试依赖）、根 README 或 CI 检查脚本发生变化时，桌面检查只使用 Linux x86-64。纯 Scoop 包没有原生输入、目标限制或平台源码分支。
+PR 和 `main` 的 CI 在 Linux x86-64 检查整个宿主工作区，运行标准库、归档、XML、JSON、CBOR、SemVer、命令行、TOML、Handlebars 和终端模拟器等通用测试。只有纯 Scoop 包（包括可发布的本地测试依赖）、根 README 或 CI 检查脚本发生变化时，CI 只使用 Linux x86-64，不启动 WebAssembly 或原生归档的交叉构建。纯 Scoop 包没有原生输入、目标限制或平台源码分支。
 
 涉及平台代码或无法确定改动范围时，CI 还会在 Linux ARM64、macOS ARM64 和 Windows x64 上检查平台相关源码，运行平台库、打印、Readline、并发和数据库集成测试。明确仅供非 Apple 平台使用的源码不会申请 macOS。macOS 作业验证 Core Audio，并链接 iOS 真机和模拟器测试程序。Linux x86-64 作业在 HotSpot 上执行 JNI 联调，并交叉编译、链接 Android 测试程序。Linux 作业还核对文本生成器、终端能力表和 HPACK 表、打包所有工作区成员，并走一次 scoop.json 的候选包流程。
 

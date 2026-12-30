@@ -26,6 +26,7 @@ jobs:
     runs-on: ubuntu-26.04
     outputs:
       include: ${{ steps.select.outputs.include }}
+      portable-only: ${{ steps.select.outputs.portable-only }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -144,8 +145,8 @@ jobs:
           "$DRIVER" test --release -p scoop:scoop.db -p scoop:scoop.db.sql -p scoop:scoop.db.sqlite
 
   wasm:
-    needs: scoop
-    if: ${{ !inputs.skip-tests }}
+    needs: [scoop, hosts]
+    if: ${{ !inputs.skip-tests && needs.hosts.outputs.portable-only != 'true' }}
     name: wasm32-unknown-wasmgc
     runs-on: ubuntu-26.04
     env:
@@ -196,8 +197,8 @@ jobs:
           python scripts/registry/test_target.py "$TARGET" "$work" "$work/test-base"
 
   cross:
-    needs: scoop
-    if: ${{ !inputs.skip-tests }}
+    needs: [scoop, hosts]
+    if: ${{ !inputs.skip-tests && needs.hosts.outputs.portable-only != 'true' }}
     strategy:
       fail-fast: false
       matrix:

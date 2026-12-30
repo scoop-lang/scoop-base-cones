@@ -102,4 +102,7 @@ def select_hosts(base, tag):
 
 if __name__ == "__main__":
     tag = os.environ["GITHUB_REF_NAME"] if os.environ["GITHUB_REF_TYPE"] == "tag" else ""
-    print("include=" + json.dumps(select_hosts(os.environ.get("BASE_SHA"), tag)))
+    selected = select_hosts(os.environ.get("BASE_SHA"), tag)
+    print("include=" + json.dumps(selected))
+    if selected == HOSTS[:1]:
+        print("portable-only=true")
