@@ -8,7 +8,7 @@ version = "0.1.0"
 
 [dependencies]
 "scoop:scoop.core" = "0.1.0"
-"scoop:scoop.audio" = { path = "../../src/scoop.audio", version = "0.2.0" }
+"scoop:scoop.audio" = { path = "../../src/scoop.audio", version = "0.2.1" }
 "scoop:scoop.jni" = "0.2.0"
 
 [overrides]

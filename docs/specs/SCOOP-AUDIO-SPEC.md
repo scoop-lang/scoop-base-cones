@@ -1,6 +1,6 @@
-# Scoop 音频播放库规范
+# Scoop 音频库规范
 
-`scoop.audio` 是显式依赖的普通系统库，使用 miniaudio 0.11.26。Android ARM64 API 30 起通过 AAudio、macOS 和 iOS 通过 Core Audio、Linux GNU 通过 PulseAudio（含 PipeWire 的 PulseAudio 兼容服务）或 ALSA、Windows 通过共享模式 WASAPI 打开默认输出。Linux 优先尝试 PulseAudio。没有可用设备时报告打开失败。命令行与窗口程序共用接口，所有声部按设备时钟混音。[平台后端调研](../audio/DESIGN.md)
+`scoop.audio` 是显式依赖的普通系统库，使用 miniaudio 0.11.26。Android ARM64 API 30 起通过 AAudio、macOS 和 iOS 通过 Core Audio、Linux GNU 通过 PulseAudio（含 PipeWire 的 PulseAudio 兼容服务）或 ALSA、Windows 通过共享模式 WASAPI 打开音频设备。Linux 优先尝试 PulseAudio。没有可用设备时报告打开失败。命令行与窗口程序共用接口，所有声部按设备时钟混音。[平台后端调研](../audio/DESIGN.md)
 
 ## 1. 输出与短音效
 
@@ -54,3 +54,15 @@ iOS 17.4 起的 ARM64 真机和模拟器通过 Remote I/O 播放。宿主拥有�
 `AudioClip`、`AudioStream` 和 `AudioOutput` 均为 `Closeable`，三者的 `close()` 均幂等。关闭素材后不能再次播放，已开始或暂停的实例保有样本。输出持有其素材、实例和流，关闭时结束供样并协调生产者与设备回调后释放原生资源。已关闭输出上的加载、建流和已关闭素材上的新播放抛 `IllegalStateException`。`AudioException` 包含失败操作和可用的后端原因。初始化失败释放已取得的原生资源，设备失效后仍可关闭输出。自然结束的音效可在后续播放、控制或关闭时回收，游戏无需保留一次性音效句柄。
 
 用同一混音入口逐样本核对双声道、环绕后的顺序、部分写入、欠载后恢复、消费位置、应用切歌及五路叠加。覆盖缓冲满时写者等待、消费后唤醒、末块 drain、关闭中断等待、流暂停时保留数据与其他声部继续，以及短音效播放控制。真实默认设备上的双人坦克示例由生产者线程分块合成背景音乐，游戏线程独立触发两次开火和两次爆炸。
+
+## 4. 输入与录音
+
+`AudioInput.devices(): Array<AudioInputDevice>` 返回输入快照，每项提供 `id: String`、`name: String` 和 `isDefault: Boolean`。id 是后端相关的不透明标识，应用不能假定名称唯一或数组顺序固定。打开指定设备时使用标识重新匹配，选择失效时报告错误。AAudio 只报告默认输入，iOS 使用当前音频路由。Web 返回最近一次枚举结果并异步刷新，无录音接口时返回空列表。
+
+`AudioInput.open(capacityFrames: Int = 48000, device: AudioInputDevice? = None, channels: Int = 1): AudioInput` 打开并启动输入。应用负责录音授权、宿主生命周期、iOS 音频会话与路由。None 选择默认输入。缓冲容量必须为正，声道数为 1 或 2，否则抛 `IllegalArgumentException`。设备启动、数据转换或缓冲分配失败抛 `AudioException`，打开失败释放已经取得的资源。Web 在权限交互期间允许读取空队列，异步拒绝授权和媒体轨道意外结束由后续操作报告。关闭或暂停后才获准的媒体流须立即停止。
+
+`sampleRate: Int` 为 48000，`channels: Int` 为打开时请求的声道数。每帧包含一个或两个 Float，双声道按左右交错排列。回调在原生环形缓冲内写入完整帧，不进入 Scoop，不等待应用读取。`availableFrames: Int` 返回当前队列长度。缓冲写满时保留未读帧，舍弃新数据中放不下的后缀，`droppedFrames: Long` 累计因缓冲不足丢失的帧。
+
+`read` 和 `tryRead` 接受 `samples: MutableArray<Float>`、`frameOffset: Long = 0L` 和 `frameCount: Long = samples.size / channels.toLong() - frameOffset`，返回实际读入的帧数 `Long`。数组须容纳完整帧，否则抛 `IllegalArgumentException`。范围越界抛 `IndexOutOfBoundsException`。未填充的数组部分保持不变。零帧读取立即返回 0。队列为空时，`tryRead` 返回 0，非空请求的 `read` 等到有帧、暂停、关闭或设备失败。Web 上需要等待时抛 `AudioException`，应用应使用 `tryRead`。
+
+`AudioInput` 实现 `Closeable`。创建线程控制设备，工作线程可读取。并发读取和跨线程控制抛 `IllegalStateException`。`pause()` 停止采集，保留队列并唤醒等待读取，暂停期间读空返回 0。`resume()` 继续采集，暂停和恢复可重复调用。`close()` 取消等待，等待回调退出后释放设备和缓冲，重复关闭无副作用。关闭后继续读取、查询队列或控制设备抛 `IllegalStateException`，等待中被关闭的读取也抛出该异常。

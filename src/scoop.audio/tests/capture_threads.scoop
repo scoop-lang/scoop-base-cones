@@ -1,0 +1,69 @@
+package scoop.audio
+
+import scoop.platform.concurrent.Thread
+import scoop.platform.time.MonotonicTimeSource
+import scoop.platform.time.elapsedNow
+import scoop.platform.time.sleep
+import scoop.time.Duration
+import scoop.test.*
+
+// Observe the reader claim itself before testing concurrent access or cancellation.
+private fun awaitReader(input: AudioInput) {
+    val start = MonotonicTimeSource.markNow()
+    while (!input.reading && start.elapsedNow() < Duration.seconds(2L))
+        sleep(Duration.milliseconds(1L))
+    assertTrue(input.reading)
+}
+
+@Test
+private class AudioInputThreadTest {
+    @Test
+    fun `owner control and worker reads share the queue`() {
+        AudioInput(4, 1)
+            .use { input ->
+                val block = MutableArray<Float>(2L) { _ -> 0.0f }
+                val worker = Thread
+                    .start {
+                        assertFailsWith<IllegalStateException> { input.pause() }
+                        assertFailsWith<IllegalStateException> { input.resume() }
+                        assertFailsWith<IllegalStateException> { input.close() }
+                        assertEquals(1L, input.read(block))
+                    }
+                try {
+                    awaitReader(input)
+                    assertFailsWith<IllegalStateException> { input.tryRead(block) }
+                    feed(input, [0.75f])
+                    worker.join()
+                    assertEquals(0.75f, block[0L])
+                } finally {
+                    input.close()
+                    worker.dispose()
+                }
+            }
+    }
+
+    @Test
+    fun `an empty read is interrupted by pause or close`() {
+        for (terminate in [false, true]) {
+            AudioInput(2, 1)
+                .use { input ->
+                    val worker = Thread
+                        .start {
+                            val block = MutableArray<Float>(2L) { _ -> 0.0f }
+                            if (terminate)
+                                assertFailsWith<IllegalStateException> { input.read(block) }
+                            else
+                                assertEquals(0L, input.read(block))
+                        }
+                    try {
+                        awaitReader(input)
+                        if (terminate) input.close() else input.pause()
+                        worker.join()
+                    } finally {
+                        input.close()
+                        worker.dispose()
+                    }
+                }
+        }
+    }
+}

@@ -1,0 +1,124 @@
+package scoop.audio
+
+import scoop.test.*
+
+// Feed the production ring without opening a microphone or asking for permission.
+@Extern(name = "scoop_audio_capture")
+private fun feedFrames(input: Ptr<Unit>, data: Ptr<Float>, count: UInt) !{}
+
+internal fun feed(input: AudioInput, samples: Array<Float>) {
+    val width = input.channels.toLong()
+    assertEquals(0L, samples.size % width)
+    @Unsafe {
+        samples
+            .withDataPointer { data, size ->
+                @Unsafe {
+                    feedFrames(input.requireOpen(), data, (size / width).toUInt())
+                }
+            }
+    }
+}
+
+@Test
+private class AudioInputTest {
+    @Test
+    fun `mono overrun preserves unread frames and records the missing suffix`() {
+        AudioInput(3, 1)
+            .use { input ->
+                assertEquals(48000, input.sampleRate)
+                assertEquals(1, input.channels)
+                val block = MutableArray<Float>(5L) { _ -> -1.0f }
+                assertEquals(0, input.availableFrames)
+                assertEquals(0L, input.tryRead(block))
+                feed(input, [0.125f, 0.25f, 0.375f, 0.5f, 0.625f])
+                assertEquals(3, input.availableFrames)
+                assertEquals(2L, input.droppedFrames)
+                feed(input, [0.75f])
+                assertEquals(3L, input.droppedFrames)
+                assertEquals(2L, input.read(block, 1L, 2L))
+                assertEquals(1, input.availableFrames)
+                feed(input, [0.875f, 1.0f])
+                assertEquals(3L, input.tryRead(block, 2L))
+                assertEquals(-1.0f, block[0L])
+                assertEquals(0.125f, block[1L])
+                assertEquals(0.375f, block[2L])
+                assertEquals(0.875f, block[3L])
+                assertEquals(1.0f, block[4L])
+                assertEquals(0, input.availableFrames)
+                assertEquals(3L, input.droppedFrames)
+            }
+    }
+
+    @Test
+    fun `stereo read offsets use frames and never overwrite unfilled samples`() {
+        AudioInput(3, 2)
+            .use { input ->
+                val block = MutableArray<Float>(8L) { _ -> -1.0f }
+                feed(input, [0.25f, -0.25f, 0.5f, -0.5f])
+                assertEquals(1L, input.read(block, 1L, 1L))
+                assertEquals(0.25f, block[2L])
+                assertEquals(-0.25f, block[3L])
+                feed(input, [0.75f, -0.75f, 0.125f, -0.125f])
+                assertEquals(3L, input.read(block))
+                val expected = [0.5f, -0.5f, 0.75f, -0.75f, 0.125f, -0.125f, -1.0f, -1.0f]
+                for (i in 0L..<expected.size)
+                    assertEquals(expected[i], block[i])
+                assertEquals(0L, input.droppedFrames)
+            }
+    }
+
+    @Test
+    fun `pause keeps queued samples and excludes new data until resume`() {
+        val input = AudioInput(2, 1)
+        val block = MutableArray<Float>(3L) { _ -> 0.0f }
+        input
+            .use {
+                feed(input, [0.125f])
+                input.pause()
+                input.pause()
+                feed(input, [0.25f, 0.5f, 1.0f])
+                assertEquals(1L, input.read(block))
+                assertEquals(0.125f, block[0L])
+                assertEquals(0L, input.read(block))
+                assertEquals(0L, input.droppedFrames)
+                input.resume()
+                input.resume()
+                feed(input, [-0.5f])
+                assertEquals(1L, input.tryRead(block))
+                assertEquals(-0.5f, block[0L])
+            }
+        input.close()
+        assertFailsWith<IllegalStateException> { input.tryRead(block) }
+        assertFailsWith<IllegalStateException> { input.read(block) }
+        assertFailsWith<IllegalStateException> { input.pause() }
+        assertFailsWith<IllegalStateException> { input.resume() }
+        assertFailsWith<IllegalStateException> { input.availableFrames }
+        assertFailsWith<IllegalStateException> { input.droppedFrames }
+    }
+
+    @Test
+    fun `empty requests never park and bad frame ranges leave the queue intact`() {
+        assertFailsWith<IllegalArgumentException> { AudioInput.open(0) }
+        assertFailsWith<IllegalArgumentException> { AudioInput.open(channels = 0) }
+        assertFailsWith<IllegalArgumentException> { AudioInput.open(channels = 3) }
+        assertFailsWith<AudioException> { AudioInput.open(Int.MAX_VALUE) }
+        AudioInput(1, 2)
+            .use { input ->
+                val samples = MutableArray<Float>(4L) { _ -> 0.0f }
+                assertEquals(0L, input.read(samples, 2L))
+                assertEquals(0L, input.read(MutableArray<Float>(0L) { _ -> 0.0f }))
+                feed(input, [0.25f, -0.125f])
+                assertFailsWith<IllegalArgumentException> {
+                    input.tryRead(MutableArray<Float>(3L) { _ -> 0.0f })
+                }
+                assertFailsWith<IndexOutOfBoundsException> { input.read(samples, -1L, 1L) }
+                assertFailsWith<IndexOutOfBoundsException> {
+                    input.tryRead(samples, 1L, Long.MAX_VALUE)
+                }
+                assertFailsWith<IndexOutOfBoundsException> { input.read(samples, 0L, -1L) }
+                assertEquals(1L, input.tryRead(samples, 1L))
+                assertEquals(0.25f, samples[2L])
+                assertEquals(-0.125f, samples[3L])
+            }
+    }
+}

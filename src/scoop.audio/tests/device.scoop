@@ -35,4 +35,25 @@ private class AudioDeviceTest {
             }
         output.close()
     }
+
+    @Test
+    @Ignore("Requires permission to use a working microphone")
+    fun `read a short block from a selected device without persisting samples`() {
+        val devices = AudioInput.devices()
+        assertTrue(devices.size > 0L)
+        var selected = devices[0L]
+        for (device in devices)
+            if (device.isDefault) selected = device
+        AudioInput
+            .open(device = Some(selected))
+            .use { input ->
+                val block = MutableArray<Float>(480L) { _ -> 0.0f }
+                val start = MonotonicTimeSource.markNow()
+                while (input.availableFrames == 0 && start.elapsedNow() < Duration.seconds(3L))
+                    sleep(Duration.milliseconds(10L))
+                assertTrue(input.tryRead(block) > 0L)
+                input.pause()
+                input.resume()
+            }
+    }
 }

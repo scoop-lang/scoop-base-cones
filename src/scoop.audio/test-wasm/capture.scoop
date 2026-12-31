@@ -1,0 +1,25 @@
+package scoop.audio
+
+import scoop.test.*
+
+@Test
+private class WebAudioInputTest {
+    @Test
+    fun enumerationDoesNotRequestAudio() {
+        for (device in AudioInput.devices())
+            assertTrue(device.name.charLength > 0L)
+    }
+
+    @Test
+    fun emptyReadsYieldToTheHost() {
+        AudioInput(2, 1)
+            .use { input ->
+                val block = MutableArray<Float>(2L) { _ -> 0.0f }
+                assertEquals(0L, input.tryRead(block))
+                assertFailsWith<AudioException> { input.read(block) }
+                feed(input, [0.75f])
+                assertEquals(1L, input.read(block))
+                assertEquals(0.75f, block[0L])
+            }
+    }
+}

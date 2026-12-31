@@ -1,0 +1,335 @@
+package scoop.audio
+
+import scoop.platform.concurrent.currentThreadId
+import scoop.platform.concurrent.Mutex
+
+/** A snapshot of an input route. Refresh the list after hot-plug or a route change. */
+public class AudioInputDevice internal constructor(
+    /** Opaque, backend-specific identifier for matching this route between snapshots. */
+    public val id: String,
+    /** Display name provided by the audio backend. */
+    public val name: String,
+    /** Whether the backend marked this route as the default input. */
+    public val isDefault: Boolean
+)
+
+/**
+ * A single-reader microphone capture stream. Control it on the opening thread and
+ * read on that thread or a worker. Close the input to release the microphone.
+ */
+public class AudioInput internal constructor(
+    private val capacity: Int,
+    /** Number of interleaved Float samples in one captured frame, either one or two. */
+    public val channels: Int
+) : Closeable {
+    /** PCM frames per second, after any device conversion. */
+    public val sampleRate: Int = 48000
+    private val owner = currentThreadId()
+    private val reader = AtomicBoolean(false)
+    internal val reading: Boolean get() = reader.load()
+    private val waiter = Mutex()
+    private val state = Mutex()
+    private var handle: Ptr<Unit>? = None
+    init {
+        if (capacity <= 0)
+            throw IllegalArgumentException(Some("audio input capacity must be positive"))
+        if (channels != 1 && channels != 2)
+            throw IllegalArgumentException(Some("audio input requires one or two channels"))
+        @Unsafe {
+            handle = Some(createInput(capacity, channels).get("create audio input"))
+        }
+    }
+
+    /** Discovery and capture factories. */
+    public companion object {
+        /**
+         * Returns available input routes. Device selection depends on the host.
+         * Browsers return the last completed snapshot and start an asynchronous refresh.
+         *
+         * @throws AudioException If the backend cannot enumerate inputs.
+         */
+        public fun devices(): Array<AudioInputDevice> {
+            @Unsafe {
+                val list = openInputDevices().get("enumerate audio inputs")
+                try {
+                    return Array<AudioInputDevice>(inputDeviceCount(list).toLong()) { index ->
+                        @Unsafe {
+                            val i = index.toUInt()
+                            return@Array AudioInputDevice(
+                                String.fromCString(inputDeviceId(list, i)),
+                                String.fromCString(inputDeviceName(list, i)),
+                                inputDeviceDefault(list, i)
+                            )
+                        }
+                    }
+                } finally {
+                    closeInputDevices(list)
+                }
+            }
+        }
+
+        /**
+         * Starts capture. The application supplies microphone permission and manages
+         * platform lifecycle. On the web the first samples arrive after user consent.
+         *
+         * @param capacityFrames Number of unread frames retained before new samples are dropped.
+         * @param device Input snapshot to open, or None for the system default.
+         * @param channels One for mono or two for interleaved stereo.
+         * @throws IllegalArgumentException If capacityFrames or channels is invalid.
+         * @throws AudioException If the input cannot be opened or started.
+         */
+        public fun open(
+            capacityFrames: Int = 48000,
+            device: AudioInputDevice? = None,
+            channels: Int = 1
+        ): AudioInput {
+            val input = AudioInput(capacityFrames, channels)
+            try {
+                @Unsafe {
+                    val handle = input.requireOpen()
+                    val result = when (device) {
+                        case None -> startInput(handle, None)
+                        case Some(val selected) ->
+                            selected
+                                .id
+                                .withCString { id ->
+                                    @Unsafe {
+                                        return@withCString startInput(handle, Some(id))
+                                    }
+                                }
+                    }
+                    checkAudio(result, "start audio input")
+                }
+                return input
+            } catch (error: Throwable) {
+                input.close()
+                throw error
+            }
+        }
+    }
+
+    /**
+     * Whole frames ready to read without waiting.
+     *
+     * @throws IllegalStateException If the input is closed.
+     * @throws AudioException If capture failed, including a browser permission denial.
+     */
+    public val availableFrames: Int
+        get() = state
+            .withLock {
+                @Unsafe {
+                    val frames = inputAvailable(requireOpen())
+                    if (frames < 0) checkAudio(frames, "query audio input")
+                    return@withLock frames
+                }
+            }
+
+    /**
+     * Total incoming frames lost because the reader fell behind. Paused time is excluded.
+     *
+     * @throws IllegalStateException If the input is closed.
+     * @throws AudioException If capture failed.
+     */
+    public val droppedFrames: Long
+        get() = state
+            .withLock {
+                @Unsafe {
+                    val frames = inputDropped(requireOpen())
+                    if (frames < 0L) checkAudio(frames.toInt(), "query dropped frames")
+                    return@withLock frames
+                }
+            }
+
+    /**
+     * Copies up to frameCount complete frames and returns immediately, including zero when empty.
+     * Only the returned range starting at frameOffset is changed.
+     *
+     * @throws IllegalArgumentException If samples contains a partial frame.
+     * @throws IndexOutOfBoundsException If the requested range is outside samples.
+     * @throws IllegalStateException If closed or another reader is active.
+     * @throws AudioException If capture failed.
+     */
+    public fun tryRead(
+        samples: MutableArray<Float>,
+        frameOffset: Long = 0L,
+        frameCount: Long = samples.size / channels.toLong() - frameOffset
+    ): Long = transfer(samples, frameOffset, frameCount, false)
+
+    /**
+     * Waits for at least one frame for a nonempty request, then copies the available prefix.
+     * Paused inputs return zero after the queue empties. Use tryRead in UI callbacks.
+     *
+     * @throws IllegalArgumentException If samples contains a partial frame.
+     * @throws IndexOutOfBoundsException If the requested range is outside samples.
+     * @throws IllegalStateException If closed, closed while waiting, or another reader is active.
+     * @throws AudioException If capture failed or a browser read would block the event loop.
+     */
+    public fun read(
+        samples: MutableArray<Float>,
+        frameOffset: Long = 0L,
+        frameCount: Long = samples.size / channels.toLong() - frameOffset
+    ): Long = transfer(samples, frameOffset, frameCount, true)
+
+    private fun transfer(
+        samples: MutableArray<Float>,
+        offset: Long,
+        count: Long,
+        wait: Boolean
+    ): Long {
+        if (!reader.compareAndSet(false, true))
+            throw IllegalStateException(Some("audio input already has an active reader"))
+        try {
+            val width = channels.toLong()
+            val size = samples.size / width
+            if (samples.size % width != 0L)
+                throw IllegalArgumentException(Some("audio input requires complete PCM frames"))
+            if (offset < 0L || offset > size || count < 0L || count > size - offset)
+                throw IndexOutOfBoundsException()
+            val chunk = if (count < capacity.toLong()) count.toUInt() else capacity.toUInt()
+            // No managed pointer is borrowed while parked. close() cancels the wait
+            // before taking the waiter lock and releasing native storage.
+            if (wait && count > 0L)
+                waiter
+                    .withLock {
+                        val input = state.withLock { requireOpen() }
+                        @Unsafe {
+                            checkAudio(waitInput(input), "wait for captured PCM")
+                        }
+                    }
+            return state
+                .withLock {
+                    val input = requireOpen()
+                    @Unsafe {
+                        val frames = samples
+                            .withDataPointer { data, _ ->
+                                @Unsafe {
+                                    return@withDataPointer readInput(input, data, offset, chunk)
+                                }
+                            }
+                        if (frames < 0) checkAudio(frames, "read captured PCM")
+                        return@withLock frames.toLong()
+                    }
+                }
+        } finally {
+            reader.store(false)
+        }
+    }
+
+    /**
+     * Stops device capture, preserves queued samples and wakes a waiting reader.
+     *
+     * @throws IllegalStateException If closed or called outside the owning thread.
+     * @throws AudioException If the device cannot pause.
+     */
+    public fun pause() {
+        setPaused(true)
+    }
+
+    /**
+     * Restarts capture after a pause. Repeated calls have no extra effect.
+     *
+     * @throws IllegalStateException If closed or called outside the owning thread.
+     * @throws AudioException If the device cannot resume.
+     */
+    public fun resume() {
+        setPaused(false)
+    }
+
+    private fun setPaused(value: Boolean) {
+        checkThread()
+        state
+            .withLock {
+                @Unsafe {
+                    checkAudio(
+                        pauseInput(requireOpen(), value),
+                        if (value) "pause audio input" else "resume audio input"
+                    )
+                }
+            }
+    }
+
+    private fun checkThread() {
+        if (owner != currentThreadId())
+            throw IllegalStateException(Some("audio input requires its owner thread"))
+    }
+
+    internal fun requireOpen(): Ptr<Unit> = handle ?:
+        throw IllegalStateException(Some("audio input is closed"))
+
+    /**
+     * Stops capture, wakes a blocked reader, discards remaining samples and releases the device.
+     * Closing an already closed input on its owning thread is harmless.
+     *
+     * @throws IllegalStateException If called outside the owning thread.
+     */
+    public override fun close() {
+        checkThread()
+        val input = state
+            .withLock {
+                val previous = handle
+                when (previous) {
+                    case Some(val pointer) -> {
+                        handle = None
+                        @Unsafe {
+                            cancelInput(pointer)
+                        }
+                    }
+
+                    case None -> Unit
+                }
+                previous
+            } ?:
+            return
+        waiter
+            .withLock {
+                @Unsafe {
+                    destroyInput(input)
+                }
+            }
+    }
+}
+
+@Extern(name = "scoop_audio_inputs_open")
+private fun openInputDevices(): AudioResult !{}
+
+@Extern(name = "scoop_audio_inputs_close")
+private fun closeInputDevices(list: Ptr<Unit>) !{}
+
+@Extern(name = "scoop_audio_inputs_count")
+private fun inputDeviceCount(list: Ptr<Unit>): UInt !{}
+
+@Extern(name = "scoop_audio_inputs_id")
+private fun inputDeviceId(list: Ptr<Unit>, index: UInt): Ptr<Byte> !{}
+
+@Extern(name = "scoop_audio_inputs_name")
+private fun inputDeviceName(list: Ptr<Unit>, index: UInt): Ptr<Byte> !{}
+
+@Extern(name = "scoop_audio_inputs_default")
+private fun inputDeviceDefault(list: Ptr<Unit>, index: UInt): Boolean !{}
+
+@Extern(name = "scoop_audio_input_create")
+private fun createInput(capacity: Int, channels: Int): AudioResult !{}
+
+@Extern(name = "scoop_audio_input_start")
+private fun startInput(input: Ptr<Unit>, id: Ptr<Byte>?): Int !{}
+
+@Extern(name = "scoop_audio_input_available")
+private fun inputAvailable(input: Ptr<Unit>): Int !{}
+
+@Extern(name = "scoop_audio_input_dropped")
+private fun inputDropped(input: Ptr<Unit>): Long !{}
+
+@Extern(name = "scoop_audio_input_wait")
+private fun waitInput(input: Ptr<Unit>): Int !{}
+
+@Extern(name = "scoop_audio_input_read")
+private fun readInput(input: Ptr<Unit>, samples: Ptr<Float>, offset: Long, count: UInt): Int !{}
+
+@Extern(name = "scoop_audio_input_pause")
+private fun pauseInput(input: Ptr<Unit>, pause: Boolean): Int !{}
+
+@Extern(name = "scoop_audio_input_cancel")
+private fun cancelInput(input: Ptr<Unit>) !{}
+
+@Extern(name = "scoop_audio_input_destroy")
+private fun destroyInput(input: Ptr<Unit>) !{}
