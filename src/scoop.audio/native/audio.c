@@ -54,6 +54,12 @@ typedef struct {
   int32_t status;
 } AudioResult;
 
+// One sequence per device clock. A waiter always rechecks its own ring.
+typedef struct {
+  _Atomic uint32_t progress;
+  _Atomic uint32_t waiters;
+} AudioSignal;
+
 typedef struct {
   ma_engine engine;
   ma_device device;
@@ -68,8 +74,7 @@ typedef struct {
   bool closing;
 #endif
   _Atomic int status;
-  _Atomic uint32_t progress;
-  _Atomic uint32_t waiters;
+  AudioSignal signal;
 } Output;
 
 typedef struct {
@@ -96,8 +101,8 @@ AudioResult scoop_audio_create(void) {
   atomic_init(&out->active, false);
 #endif
   atomic_init(&out->status, MA_SUCCESS);
-  atomic_init(&out->progress, 0);
-  atomic_init(&out->waiters, 0);
+  atomic_init(&out->signal.progress, 0);
+  atomic_init(&out->signal.waiters, 0);
   ma_engine_config config = ma_engine_config_init();
   config.noDevice = MA_TRUE;
   config.channels = CHANNELS;
@@ -110,43 +115,42 @@ AudioResult scoop_audio_create(void) {
   return (AudioResult){out, MA_SUCCESS};
 }
 
-// One sequence for the device clock. Waiters recheck their own ring predicate.
-static void wake_producers(Output *out) {
-  if (atomic_load(&out->waiters) != 0) {
-    atomic_fetch_add(&out->progress, 1);
+static void signal_progress(AudioSignal *signal) {
+  if (atomic_load(&signal->waiters) != 0) {
+    atomic_fetch_add(&signal->progress, 1);
 #if defined(__APPLE__)
-    os_sync_wake_by_address_all(&out->progress, sizeof(out->progress),
+    os_sync_wake_by_address_all(&signal->progress, sizeof(signal->progress),
                                 OS_SYNC_WAKE_BY_ADDRESS_NONE);
 #elif defined(__linux__)
-    syscall(SYS_futex, &out->progress, FUTEX_WAKE_PRIVATE, INT_MAX, NULL, NULL,
-            0);
+    syscall(SYS_futex, &signal->progress, FUTEX_WAKE_PRIVATE, INT_MAX, NULL,
+            NULL, 0);
 #elif defined(_WIN32)
-    WakeByAddressAll(&out->progress);
+    WakeByAddressAll(&signal->progress);
 #endif
   }
 }
 
-// A timeout lets a producer notice a stopped device even without a callback.
-static ma_result wait_for_progress(Output *out, uint32_t observed) {
+// A timeout lets a waiter notice a stopped device even without a callback.
+static ma_result wait_for_progress(AudioSignal *signal, uint32_t observed) {
 #if defined(__EMSCRIPTEN__)
-  // Web Audio drains the ring on the same event thread. The caller must yield.
-  (void)out;
+  // Web Audio runs on the same event thread. The caller must yield.
+  (void)signal;
   (void)observed;
   return MA_BUSY;
 #elif defined(__APPLE__)
   int result = os_sync_wait_on_address_with_timeout(
-      &out->progress, observed, sizeof(out->progress),
+      &signal->progress, observed, sizeof(signal->progress),
       OS_SYNC_WAIT_ON_ADDRESS_NONE, OS_CLOCK_MACH_ABSOLUTE_TIME, 250000000);
   if (result < 0 && errno != EINTR && errno != ETIMEDOUT)
     return ma_result_from_errno(errno);
 #elif defined(__linux__)
   const struct timespec timeout = {.tv_nsec = 250000000};
-  long result = syscall(SYS_futex, &out->progress, FUTEX_WAIT_PRIVATE, observed,
-                        &timeout, NULL, 0);
+  long result = syscall(SYS_futex, &signal->progress, FUTEX_WAIT_PRIVATE,
+                        observed, &timeout, NULL, 0);
   if (result < 0 && errno != EAGAIN && errno != EINTR && errno != ETIMEDOUT)
     return ma_result_from_errno(errno);
 #elif defined(_WIN32)
-  if (!WaitOnAddress(&out->progress, &observed, sizeof(observed), 250)) {
+  if (!WaitOnAddress(&signal->progress, &observed, sizeof(observed), 250)) {
     DWORD error = GetLastError();
     if (error != ERROR_TIMEOUT)
       return ma_result_from_GetLastError(error);
@@ -162,7 +166,7 @@ int32_t scoop_audio_mix(Output *out, float *samples, uint32_t frames) {
       ma_engine_read_pcm_frames(&out->engine, samples, frames, NULL);
   if (result != MA_SUCCESS)
     atomic_store(&out->status, result);
-  wake_producers(out);
+  signal_progress(&out->signal);
   return result;
 }
 
@@ -188,7 +192,7 @@ static void notify(const ma_device_notification *event) {
   // The lifecycle worker owns intentional stops. Check actual route failures
   // in scoop_audio_status, including failures with no stop notification.
   if (out->activity_thread) {
-    wake_producers(out);
+    signal_progress(&out->signal);
     return;
   }
 #endif
@@ -196,7 +200,18 @@ static void notify(const ma_device_notification *event) {
     atomic_store(&out->status, MA_DEVICE_NOT_STARTED);
   else if (event->type == ma_device_notification_type_started)
     atomic_store(&out->status, MA_SUCCESS);
-  wake_producers(out);
+  signal_progress(&out->signal);
+}
+
+static ma_context_config audio_context_config(void) {
+  ma_context_config context = ma_context_config_init();
+#if defined(MA_APPLE_MOBILE)
+  // The host owns the process-wide AVAudioSession, including its lifetime.
+  context.coreaudio.sessionCategory = ma_ios_session_category_none;
+  context.coreaudio.noAudioSessionActivate = MA_TRUE;
+  context.coreaudio.noAudioSessionDeactivate = MA_TRUE;
+#endif
+  return context;
 }
 
 int32_t scoop_audio_start(Output *out) {
@@ -208,17 +223,9 @@ int32_t scoop_audio_start(Output *out) {
   config.dataCallback = render;
   config.notificationCallback = notify;
   config.pUserData = out;
-#if defined(MA_APPLE_MOBILE)
-  // The host owns the process-wide AVAudioSession, including its lifetime.
-  ma_context_config context = ma_context_config_init();
-  context.coreaudio.sessionCategory = ma_ios_session_category_none;
-  context.coreaudio.noAudioSessionActivate = MA_TRUE;
-  context.coreaudio.noAudioSessionDeactivate = MA_TRUE;
+  ma_context_config context = audio_context_config();
   ma_result result =
       ma_device_init_ex(NULL, 0, &context, &config, &out->device);
-#else
-  ma_result result = ma_device_init(NULL, &config, &out->device);
-#endif
   if (result != MA_SUCCESS)
     return result;
   out->has_device = true;
@@ -277,7 +284,7 @@ static void *device_worker(void *context) {
       atomic_store(&out->status, result);
     }
     out->switching = false;
-    wake_producers(out);
+    signal_progress(&out->signal);
   }
   pthread_mutex_unlock(&out->lock);
   disconnect_device(out);
@@ -299,7 +306,7 @@ static jboolean set_output(JNIEnv *env, jclass type, jlong handle,
   atomic_store(&out->active, active && ready);
   pthread_cond_signal(&out->changed);
   pthread_mutex_unlock(&out->lock);
-  wake_producers(out);
+  signal_progress(&out->signal);
   return ready;
 }
 
@@ -542,11 +549,11 @@ int32_t scoop_audio_stream_set_paused(PcmStream *stream, bool paused) {
 int32_t scoop_audio_stream_wait(PcmStream *stream, bool drain) {
   Output *out = stream->output;
   int32_t status = MA_SUCCESS;
-  atomic_fetch_add(&out->waiters, 1);
+  atomic_fetch_add(&out->signal.waiters, 1);
   for (;;) {
     // Snapshot before checking the predicate, so progress before parking is
     // visible.
-    uint32_t observed = atomic_load(&out->progress);
+    uint32_t observed = atomic_load(&out->signal.progress);
     if (atomic_load(&stream->closing))
       break;
     status = scoop_audio_status(out);
@@ -561,17 +568,17 @@ int32_t scoop_audio_stream_wait(PcmStream *stream, bool drain) {
       break;
     }
 #endif
-    status = wait_for_progress(out, observed);
+    status = wait_for_progress(&out->signal, observed);
     if (status != MA_SUCCESS)
       break;
   }
-  atomic_fetch_sub(&out->waiters, 1);
+  atomic_fetch_sub(&out->signal.waiters, 1);
   return status;
 }
 
 void scoop_audio_stream_cancel(PcmStream *stream) {
   atomic_store(&stream->closing, true);
-  wake_producers(stream->output);
+  signal_progress(&stream->output->signal);
 }
 
 void scoop_audio_stream_destroy(PcmStream *stream) {
@@ -579,3 +586,5 @@ void scoop_audio_stream_destroy(PcmStream *stream) {
   ma_pcm_rb_uninit(&stream->ring);
   free(stream);
 }
+
+#include "capture.h"

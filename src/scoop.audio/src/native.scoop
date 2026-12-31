@@ -11,7 +11,7 @@ internal fun decodedSamples(data: Array<Byte>): Ptr<Unit> {
     }
 }
 
-/** A WAV decoding, mixing or output device operation failed. */
+/** A WAV decoding, mixing, capture or playback operation failed. */
 public class AudioException public constructor(message: String) : Exception(Some(message))
 
 @CLayout
